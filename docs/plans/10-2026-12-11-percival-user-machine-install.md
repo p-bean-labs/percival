@@ -685,13 +685,18 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
   `config.json`; configuração recusada vira reconciliação com saída 11.
   Evidência em
   [Fase 2 — Inicialização do estado e retomada](#fase-2--inicialização-do-estado-e-retomada--2026-12-12).
-- [ ] Acrescentar uma saída estável para automação, por exemplo
+- [x] Acrescentar uma saída estável para automação, por exemplo
   `nanobot auth status --json`, com os resultados ausente, utilizável e
   inutilizável. Reusar `AccessCredential.is_usable()` e manter o texto e
   a saída padrão da CLI para seus consumidores atuais. Testar os três
   estados pelo CLI da imagem, incluindo arquivo corrompido e recusa de
   sobrescrita.
   [CLI de auth](../../nanobot/cli/auth.py) · [Teste de verificador corrompido](../../tests/access/test_credential.py)
+  **Executado em 12/12.** `nanobot auth status --json` imprime uma linha com
+  `state` (`absent`, `usable`, `unusable`) e o caminho do verificador,
+  classificado por `AccessCredential.is_usable()`, com saída 0 e sem mudar o
+  texto padrão. Evidência em
+  [Fase 2 — Saída estável da credencial](#fase-2--saída-estável-da-credencial--2026-12-12).
 - [ ] Chamar `docker compose run --rm nanobot-cli auth init`
   apenas com ausência confirmada e TTY de ponta a ponta. Exercitar o prompt
   sem eco com entrada sintética e preservar o terminal do usuário em Bash
@@ -3076,6 +3081,53 @@ IaC: `python3 -m unittest discover -s tests` com 126 testes, 10 pulados
 (`pwsh`), exit 0; assets em sincronia por `--check`. Nada rodou em Windows ou
 macOS reais. Nada foi enviado a nenhum remoto: não houve push, tag nem
 publicação.
+
+### Fase 2 — Saída estável da credencial — 2026-12-12
+
+**O que foi entregue no produto**
+
+| Arquivo | Papel |
+|---|---|
+| `nanobot/cli/auth.py` | `auth status --json`: uma linha JSON com `state` (`absent`, `usable`, `unusable`) e o caminho do verificador, classificado por `AccessCredential.is_usable()`; texto e saída padrão inalterados. |
+| `tests/cli/test_auth.py` | Três testes novos — ausente, utilizável e inutilizável com arquivo corrompido —, cada um conferindo também a saída padrão. |
+| `docs/operate/cli-reference.md` | Seção `Instance password` com o contrato do `--json`. |
+| `docs/agent-runtime-contract.md` | A linha do CLI de inspeção registra os três estados e a saída 0. |
+
+O código de saída continua 0 nos três estados, como no texto: o estado é o
+contrato e `--json` é opt-in. Um verificador inutilizável não é substituído:
+`auth init` continua recusando com saída 1 e o arquivo fica byte a byte igual.
+
+**Ensaio no Engine descartável 27.5.1** (`f63e097b-4bd5-46ee-8b7a-350e000c2b8d`)
+
+O ensaio usou a candidata preservada `0.2.1-fc0fa46` com as fontes da árvore em
+`/app/nanobot` e `PYTHONPATH=/app`, e rodou o CLI pelo entrypoint da imagem, com
+o bind `/home/nanobot/.percival` e o usuário `1000:1000`.
+
+| Situação | Resultado |
+|---|---|
+| Sem verificador | `{"state": "absent", "verifier": "/home/nanobot/.percival/auth/verifier.json"}`, saída 0, nada escrito no estado |
+| Verificador utilizável | `state=usable`, saída 0; verificador `0600` e diretório `auth` `0700` do usuário da composição; a inspeção não reescreveu o arquivo |
+| Recusa de sobrescrita | `auth init` saiu 1 com a mensagem em stderr, sem prompt, verificador byte a byte igual e `state=usable` em seguida |
+| Arquivo corrompido (`not-json`) | `state=unusable`, saída 0, texto padrão inalterado; `auth init` continuou recusando sem substituir |
+| JSON válido com schema errado | `state=unusable` |
+
+`~/.nanobot` terminou com o mesmo conteúdo, não sobrou container e o daemon do
+host não foi tocado.
+
+**Validação**
+
+Produto: `ruff check .` limpo; `pytest tests/cli tests/access` com 663 testes
+aprovados, 2 pulados e 13 falhas, exatamente as mesmas 13 que falham sem esta
+mudança: três de `webui_foreground` sem `bun` e dez de
+`test_startup_rejects_nested_sessions_before_writing_files`, cujo caminho com
+`[personal]` é impresso sem o colchete pelo markup do Rich. Os três testes novos
+falham contra o produto sem a mudança, porque a opção `--json` não existe, e
+passam com ela. O `basedpyright` local acusa 43 erros no arquivo antes da
+mudança e 45 depois, todos do mesmo tipo `Type of "…" is unknown` sobre APIs do
+Typer; a verificação completa continua sendo a da CI.
+
+Nada rodou em Windows ou macOS reais. Nada foi enviado a nenhum remoto: não
+houve push, tag nem publicação.
 
 ### Credencial do Docker Hub — 2026-12-12
 
