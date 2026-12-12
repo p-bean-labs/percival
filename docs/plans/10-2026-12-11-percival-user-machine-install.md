@@ -614,7 +614,7 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
   preflight. O ensaio usa `--expose-loopback` no fixture descartável.
   Evidência em
   [Fase 2 — Contexto e endpoint do Engine](#fase-2--contexto-e-endpoint-do-engine--2026-12-12).
-- [ ] Testar os quatro avisos do Plano 02 (CLI ausente, daemon inacessível,
+- [x] Testar os quatro avisos do Plano 02 (CLI ausente, daemon inacessível,
   containers que não são Linux e Compose v2 ausente) em pt-BR, inglês e
   espanhol, incluindo a precedência de `LC_ALL`, `LC_MESSAGES`, `LANG`,
   `$PSUICulture` no Windows e os fallbacks previstos. Conferir ausência de
@@ -2764,3 +2764,23 @@ recusando a ativação nesse 27.5.1. O fixture foi removido e o contexto
 global seguiu `default`.
 
 `python3 -m unittest tests/test_bundle.py tests/test_package_bundle.py tests/test_preflight.py tests/test_install_assets.py tests/test_attestation_offline.py tests/test_distribution_compose.py tests/test_engine_selection.py`: 74 testes, 8 pulados, exit 0. Assets regerados: `install-percival.sh` 144620 bytes, SHA-256 `41dd56a9fcd495092fa491ed381858cc87ffbe5f0616b2785fac3891a54e032e`; `install-percival.ps1` 148362 bytes, SHA-256 `5ec07b63627936678bf2f2a2d19bd2f6eac2e4e12566f8b9a684d61fda795663`. Commit da IaC: `abcaa52`. O mecanismo do fixture está no commit `286bdd1e`. Nada foi enviado ao remoto da IaC nem ao remoto do plano.
+
+### Fase 2 — Avisos localizados e recusas sem efeitos — 2026-12-12
+
+Executado no commit da IaC `193e402` (`test installer refusal warnings across locales`).
+O bootstrap e os assets publicados agora selecionam o idioma pela precedência
+`LC_ALL`, `LC_MESSAGES`, `LANG` e, no adaptador PowerShell, `$PSUICulture`;
+prefixos `pt` e `es` escolhem pt-BR e espanhol, enquanto valores vazios,
+`C`, `POSIX` ou desconhecidos usam inglês. Os quatro avisos foram cobertos:
+CLI Docker ausente, daemon inacessível, backend de containers não Linux e
+Compose v2 ausente, incluindo a nota traduzida para `docker-compose` v1.
+
+`python3 -m unittest discover -s tests -p test_install_assets.py`: 38 testes,
+10 pulados, exit 0. A suíte completa `python3 -m unittest discover -s tests`:
+88 testes, 10 pulados, exit 0. As fixtures verificam saída 2, ausência de
+`stage=pull`, ausência de claim e de estado gravado e ausência de execução do
+payload em cada recusa. O teste de precedência simula também `$PSUICulture`,
+e os assets Shell/PowerShell são conferidos byte a byte contra o gerador.
+`pwsh` não está instalado neste host; a execução direta do adaptador Windows
+permanece uma prova posterior, embora seu código nativo e o encaminhamento de
+`$PSUICulture` tenham sido validados estaticamente e pelo asset gerado.
