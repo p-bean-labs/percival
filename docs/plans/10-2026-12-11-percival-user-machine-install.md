@@ -619,7 +619,7 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
   espanhol, incluindo a precedência de `LC_ALL`, `LC_MESSAGES`, `LANG`,
   `$PSUICulture` no Windows e os fallbacks previstos. Conferir ausência de
   pull, claim e escrita em cada recusa.
-- [ ] Para Apple Silicon, enviar a plataforma OCI explicitamente e
+- [x] Para Apple Silicon, enviar a plataforma OCI explicitamente e
   validar uma execução curta do CLI da imagem, sem bind
   de estado, antes de inicializar dados. Erro de emulação ou de
   compartilhamento orienta o usuário a revisar o Docker Desktop.
@@ -2784,3 +2784,24 @@ e os assets Shell/PowerShell são conferidos byte a byte contra o gerador.
 `pwsh` não está instalado neste host; a execução direta do adaptador Windows
 permanece uma prova posterior, embora seu código nativo e o encaminhamento de
 `$PSUICulture` tenham sido validados estaticamente e pelo asset gerado.
+
+### Fase 2 — Apple Silicon: plataforma e prova curta do CLI — 2026-12-12
+
+Executado no commit da IaC `9612802` (`probe Apple Silicon CLI with explicit platform`).
+O pull direto agora envia `--platform linux/amd64`, além da plataforma já fixada
+nos dois serviços Compose. Antes de iniciar o gateway ou criar o bind de
+`~/.percival`, o instalador executa `docker run --rm --pull never --platform linux/amd64`
+com o CLI e o comando `status`. Essa prova não contém `--volume` nem `--mount`
+e usa `--pull never` depois do pull explícito do digest local.
+
+Falhas de `exec format`, manifesto/plataforma, emulação ou compartilhamento são
+recusadas na etapa `probe` com orientação para revisar virtualização, emulação
+e compartilhamento de arquivos no Docker Desktop. O teste unitário confirma a
+mensagem e a ausência de bind; a execução real em Apple Silicon continua
+dependente de uma máquina Apple Silicon com Docker Desktop, que não está
+disponível neste host.
+
+Validação: `python3 -m unittest discover -s tests` — 90 testes, 12 pulados,
+exit 0. A matriz específica de Compose/instalação teve 49 testes, 11 pulados,
+exit 0. Nenhuma imagem real foi puxada nem houve inicialização de dados nesta
+execução local.
