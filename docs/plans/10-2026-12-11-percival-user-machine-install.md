@@ -472,7 +472,7 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
   as fixtures exercitam o fonte e os assets gerados no host, sob Bash 3.2 e
   sob PowerShell 7 x64. Evidência em
   [Fase 2 — Entradas geradas e ensaiadas](#fase-2--entradas-geradas-e-ensaiadas--2026-12-12).
-- [ ] Checar Docker, Compose v2, GitHub CLI e Python disponíveis, com
+- [x] Checar Docker, Compose v2, GitHub CLI e Python disponíveis, com
   orientação específica quando faltar um deles. A entrada Windows usa
   Python e Docker CLI do próprio Windows e preserva o terminal para
   `auth init`. Documentar a resolução de `python3` no Unix e
@@ -484,6 +484,15 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
   passo. Se a matriz qualificar PowerShell 7, atualizar o exemplo para
   `pwsh` antes de copiá-lo para a página. A versão mínima oferecida reflete
   os testes executados.
+  **Executado em 12/12.** As quatro checagens rodam antes de qualquer
+  download, claim ou escrita de estado, com orientação específica por
+  ferramenta e saída 2, e o terminal fica preservado para `auth init`. O piso
+  3.11 passou a refletir os ensaios executados (3.11.18, 3.11.2, 3.12.14 e
+  3.14.10), com `py -3.12` como referência documentada no Windows. O exemplo
+  do Plano 02 **não** foi trocado para `pwsh`: a matriz ainda não qualificou
+  PowerShell 7 em Windows, e a entrada foi ajustada ao `powershell` que o
+  exemplo chama. Evidência em
+  [Fase 2 — Requisitos de host e resolução do interpretador](#fase-2--requisitos-de-host-e-resolução-do-interpretador--2026-12-12).
 - [ ] O [bundle v1](../../../positronic-bean-IaC/docs/deployment-bundle-v1.md)
   exige hoje entrypoint Shell validado com `bash -n`. Implementar suporte
   comum a payload Python por schema 2 com entrypoint fixado, por exemplo
@@ -2457,3 +2466,92 @@ schema 1; o schema 2, a atestação, os quatro avisos, os modos de inspeção e 
 composição de distribuição são tasks seguintes da Fase 2. Os logs de ensaio
 ficam em `.worktrees/iac-install-assets/`, fora do checkout. Nada foi enviado
 a nenhum remoto: não houve push, tag nem publicação.
+
+### Fase 2 — Requisitos de host e resolução do interpretador — 2026-12-12
+
+**O que foi entregue na IaC** (commit `0d1e0cb`, sobre `885b45b`)
+
+| Arquivo | Papel |
+|---|---|
+| `scripts/install_bootstrap.py` | Checagem dos requisitos de host antes de qualquer efeito: Python selecionado, CLI do Docker, Compose v2 e GitHub CLI, com orientação específica por ferramenta. |
+| `scripts/templates/install-percival.ps1` | Plataforma lida do runtime, sem a variável automática que só existe no PowerShell 7. |
+| `scripts/templates/install-percival.sh` | Resolução de `python3` e terminal preservado documentados no cabeçalho. |
+| `scripts/build_install_assets.py` | Piso de Python derivado da fonte do bootstrap, sem literal duplicado. |
+| `docs/install-entry-assets.md` | Resolução do interpretador, requisitos de host, orientação de cada recusa e o que foi ensaiado. |
+| `tests/test_install_assets.py` · `tests/test_preflight.py` | Recusas por requisito nas três entradas; dublê do Docker com as sondas de versão. |
+| `bootstrap/install-percival.sh` | Asset regerado, 32 929 bytes, SHA-256 `47ae9d24…`. |
+| `bootstrap/install-percival.ps1` | Asset regerado, 35 874 bytes, SHA-256 `4e266782…`. |
+
+**Como os requisitos se comportam**
+
+As checagens rodam antes do download do bundle, antes do claim do daemon e
+antes de qualquer escrita de estado. Cada sonda é somente leitura, não
+imprime nada em sucesso e nunca lê a entrada padrão, de modo que o terminal
+continua preso ao payload para passos interativos como `auth init`. A recusa
+imprime uma linha afirmando que nada foi baixado, nenhum recurso Docker foi
+reservado e nenhum estado foi alterado, depois uma linha por requisito
+faltante, e sai com código 2. Todos os requisitos faltantes são relatados na
+mesma execução; o Compose só é sondado quando a CLI do Docker responde.
+
+A resolução do interpretador ficou documentada: no Unix, `PERCIVAL_PYTHON` é
+autoritativo e, sem ele, usa-se `python3` do `PATH`; no Windows,
+`PERCIVAL_PYTHON` é autoritativo e, sem ele, a ordem é `py -3.12`, `py -3` e
+`python`, com `py -3.12` como referência documentada. A versão selecionada é
+validada contra o piso do produto (`>= 3.11`) antes de materializar o
+bootstrap, e o bootstrap gerado recusa de novo uma versão inferior ao iniciar.
+A entrada Windows usa Python e Docker CLI do próprio Windows e não chama WSL
+nem shell POSIX.
+
+**Defeito encontrado e corrigido**
+
+A entrada PowerShell decidia a plataforma com `$IsWindows`, que não existe no
+Windows PowerShell 5.1. Como o exemplo do Plano 02 chama `powershell`, nesse
+host a entrada cairia no ramo POSIX: resolveria `python3`/`python` em vez de
+`py -3.12` e tentaria `chmod` no diretório temporário. A plataforma agora vem
+do runtime (`[System.Environment]::OSVersion.Platform`), e a entrada passou a
+ser coerente com o `powershell` que o exemplo chama — o que continua sem prova
+em Windows real.
+
+**Exemplo do Plano 02**
+
+O exemplo **não** foi trocado para `pwsh`. A troca depende de a matriz
+qualificar PowerShell 7 no Windows, e a única execução de PowerShell 7 até
+aqui foi sobre Linux, em container. O exemplo segue com `powershell`, e a
+entrada foi ajustada para esse host. A troca para `pwsh` continua pendente de
+qualificação e precisa acontecer antes de copiar o exemplo para a página.
+
+**Ensaios**
+
+Todos em Engine descartável 27.5.1, com HOME de ensaio fora do HOME do
+operador; o daemon do host não foi tocado.
+
+| Ambiente | Resultado |
+|---|---|
+| Host, Bash 5.3, Python 3.14.10 | 38 testes, 7 pulados por ausência de `pwsh` |
+| Host, Python 3.11.18 | 38 testes, 7 pulados |
+| Host, Python 3.12.14 gerenciado pelo `uv` | 38 testes, 7 pulados |
+| Bash 3.2.57 com Python 3.14.11, em container | 22 testes, 7 pulados |
+| PowerShell 7.4.6 x64 com Python 3.11.2, em container | 22 testes, todos executados |
+| ShellCheck `koalaman/shellcheck@sha256:c9a9cafa…`, `--shell=bash` | exit 0 nos dois scripts shell |
+| Conta limpa sem CLI do Docker e sem `gh`, nas duas entradas | orientação específica, saída 2, sem temporário e sem estado |
+
+As fixtures provam, nas três entradas: recusa por CLI do Docker ausente, por
+Compose v2 ausente — nomeando `docker-compose` v1 quando ele está no `PATH` —
+e por `gh` ausente, cada uma sem pedir proveniência, sem tocar o preflight e
+sem rodar o payload; e que os assets commitados continuam iguais ao que o
+gerador produz. A conta limpa foi exercitada em container, nas duas entradas,
+com um bundle inexistente como argumento: a recusa acontece antes de qualquer
+tentativa de aquisição. No HOME da entrada PowerShell aparecem apenas `.cache`
+e `.local`, criados pelo próprio `pwsh` — uma sonda isolada, sem o instalador,
+produziu as mesmas duas entradas.
+
+**O que não foi executado**
+
+Nada rodou em Windows real: caminhos com drive e barras invertidas, ACL do
+diretório temporário, named pipe e o próprio Windows PowerShell 5.1 seguem sem
+prova. Nada rodou em macOS real. Os avisos de daemon indisponível e de
+`OSType` diferente de `linux`, e a versão em pt-BR, inglês e espanhol com a
+precedência de `LC_ALL`, `LC_MESSAGES`, `LANG` e `$PSUICulture`, são a task
+seguinte. O payload continua sendo o entrypoint Bash do bundle schema 1. Os
+logs de ensaio ficam em `.worktrees/iac-install-assets/`, fora do checkout.
+Nada foi enviado a nenhum remoto: não houve push, tag nem publicação.
