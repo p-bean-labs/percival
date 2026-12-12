@@ -2645,4 +2645,4 @@ também é recusado pelo bootstrap.
 
 **Ensaio na IaC**
 
-`python3 -m unittest tests/test_bundle.py tests/test_package_bundle.py tests/test_preflight.py tests/test_install_assets.py tests/test_attestation_offline.py`: 50 testes, 7 pulados, exit 0. Os assets foram regerados: `install-percival.sh` 103167 bytes, SHA-256 `5df85a1b286ed742…`; `install-percival.ps1` 106112 bytes, SHA-256 `3096a3ffd2f3870e…`. Nada desta alteração da IaC foi commitado.
+`python3 -m unittest tests/test_bundle.py tests/test_package_bundle.py tests/test_preflight.py tests/test_install_assets.py tests/test_attestation_offline.py`: 50 testes, 7 pulados, exit 0. Os assets foram regerados: `install-percival.sh` 103167 bytes, SHA-256 `5df85a1b286ed742…`; `install-percival.ps1` 106112 bytes, SHA-256 `3096a3ffd2f3870e…`. Commit da IaC: `020a77d`. Nada foi enviado ao remoto da IaC nem ao remoto do plano.
