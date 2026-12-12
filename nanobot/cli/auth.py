@@ -8,8 +8,10 @@ are never echoed, written to flags, or stored in shell history.
 from __future__ import annotations
 
 import getpass
+import json
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import typer
 
@@ -20,6 +22,9 @@ from nanobot.access.password import (
     PasswordTooLongError,
     PasswordTooShortError,
 )
+
+if TYPE_CHECKING:  # pragma: no cover - typing only
+    from nanobot.webui.gateway_auth import AccessController
 
 app = typer.Typer(help="Percival instance password administration")
 
@@ -142,15 +147,40 @@ def reset(
     typer.echo("Password reset; existing sessions were revoked.")
 
 
+def _verifier_state(controller: AccessController) -> str:
+    """Classify the persisted verifier for automation.
+
+    ``absent`` means no verifier file exists, ``unusable`` means the file is
+    there but ``AccessCredential.is_usable()`` rejects its structure, and
+    ``usable`` means it can verify a password.
+    """
+    if not controller.has_password():
+        return "absent"
+    return "usable" if controller.is_password_usable() else "unusable"
+
+
 @app.command("status")
 def status(
     config: Path | None = typer.Option(None, "--config", help="Path to this instance's config.json"),
+    json_output: bool = typer.Option(False, "--json", help="Machine-readable result"),
 ) -> None:
-    """Report whether an instance password is configured."""
+    """Report whether an instance password is configured.
+
+    ``--json`` prints one line with the stable ``state`` field (``absent``,
+    ``usable`` or ``unusable``) and the verifier path. The exit code stays 0
+    for every state, exactly like the default text output.
+    """
     from nanobot.webui.gateway_auth import AccessController
 
     data_dir = _resolve_data_dir(config)
     controller = AccessController.from_data_dir(data_dir)
+    if json_output:
+        payload = {
+            "state": _verifier_state(controller),
+            "verifier": str(controller.credential.path),
+        }
+        typer.echo(json.dumps(payload, sort_keys=True))
+        return
     if controller.has_password():
         typer.echo("Percival instance password is configured.")
     else:

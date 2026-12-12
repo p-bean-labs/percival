@@ -140,6 +140,30 @@ Default paths:
 
 An existing `~/.nanobot` tree is not opened or copied. Previous data stays there until an explicit operator migration.
 
+## Instance password
+
+| Command | Description |
+|---|---|
+| `nanobot auth init` | Create the instance password; refuses to overwrite an existing verifier |
+| `nanobot auth change` | Rotate it, requiring the current password |
+| `nanobot auth reset` | Replace a lost password through local recovery |
+| `nanobot auth status` | Report whether a password is configured |
+| `nanobot auth status --json` | Print one machine-readable line for automation |
+
+`nanobot auth status --json` prints a single JSON object with the stable `state` field and the verifier path:
+
+```json
+{"state": "absent", "verifier": "/home/you/.percival/auth/verifier.json"}
+```
+
+| `state` | Meaning |
+|---|---|
+| `absent` | No verifier file exists; run `nanobot auth init` |
+| `usable` | The verifier exists and `AccessCredential.is_usable()` accepts its structure |
+| `unusable` | The verifier file exists but is corrupted or unreadable; reconcile before starting the gateway |
+
+The exit code stays 0 for the three states, and the default text output of `nanobot auth status` is unchanged: `--json` is opt-in.
+
 ## Status
 
 | Command | Description |
