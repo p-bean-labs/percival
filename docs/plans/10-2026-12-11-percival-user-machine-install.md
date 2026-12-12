@@ -493,7 +493,7 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
   PowerShell 7 em Windows, e a entrada foi ajustada ao `powershell` que o
   exemplo chama. Evidência em
   [Fase 2 — Requisitos de host e resolução do interpretador](#fase-2--requisitos-de-host-e-resolução-do-interpretador--2026-12-12).
-- [ ] O [bundle v1](../../../positronic-bean-IaC/docs/deployment-bundle-v1.md)
+- [x] O [bundle v1](../../../positronic-bean-IaC/docs/deployment-bundle-v1.md)
   exige hoje entrypoint Shell validado com `bash -n`. Implementar suporte
   comum a payload Python por schema 2 com entrypoint fixado, por exemplo
   `install.py`, e preservar a leitura v1 e seus testes. Criar o empacotador
@@ -510,6 +510,11 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
   e nomes alternativos no Windows, além de conteúdo ou identidade
   divergentes. O bundle é publicado em `p-bean-labs/positronic-apps`, e
   os metadados registram a revisão da IaC e a revisão do produto.
+  **Executado em 12/12.** Commit `63b97e7` na IaC, sobre `0d1e0cb`.
+  Schema 2 fixa `install.py`, confere a sintaxe com `ast.parse` e mantém a
+  leitura v1. O empacotador deriva o manifesto, `release.json`, o modelo
+  Compose e o texto da entrada da ficha da candidata. Evidência em
+  [Fase 2 — Bundle schema 2 e empacotador](#fase-2--bundle-schema-2-e-empacotador--2026-12-12).
 - [ ] Fazer download sem token e verificar a atestação conforme
   [A-011](../../../positronic-bean-IaC/docs/decisions/2026-10-30-iac-a011-bundle-provenance.md)
   antes de abrir o arquivo. O v1 chama `gh attestation verify` com
@@ -2552,6 +2557,51 @@ diretório temporário, named pipe e o próprio Windows PowerShell 5.1 seguem se
 prova. Nada rodou em macOS real. Os avisos de daemon indisponível e de
 `OSType` diferente de `linux`, e a versão em pt-BR, inglês e espanhol com a
 precedência de `LC_ALL`, `LC_MESSAGES`, `LANG` e `$PSUICulture`, são a task
-seguinte. O payload continua sendo o entrypoint Bash do bundle schema 1. Os
-logs de ensaio ficam em `.worktrees/iac-install-assets/`, fora do checkout.
+seguinte. O payload de schema 2 passou a ser `install.py`; a leitura do
+schema 1 permanece. Os logs de ensaio ficam em
+`.worktrees/iac-install-assets/`, fora do checkout.
 Nada foi enviado a nenhum remoto: não houve push, tag nem publicação.
+
+### Fase 2 — Bundle schema 2 e empacotador — 2026-12-12
+
+**O que foi entregue na IaC** (commit `63b97e7`, sobre `0d1e0cb`)
+
+| Arquivo | Papel |
+|---|---|
+| `scripts/bundle.py` | Schema 2 com entrada fixa `install.py`, conferência sintática por `ast.parse` e o mesmo extrator do schema 1. O schema 1 continua com `bash -n`. |
+| `scripts/package_bundle.py` | Empacotador. Lê a ficha da candidata e a revisão da IaC e grava o archive. |
+| `scripts/install_bootstrap.py` | O schema escolhe o interpretador: Bash no schema 1 e o Python já aceito no schema 2. |
+| `docs/deployment-bundle-v2.md` | Contrato dos três arquivos do payload, da igualdade e dos nomes recusados. |
+| `docs/deployment-bundle-v1.md` | A leitura v1 permanece; o texto aponta o schema 2. |
+| `tests/test_bundle.py` · `tests/test_package_bundle.py` | Colisão de caixa, nome reservado, nome alternativo no Windows, hash divergente e identidade divergente. |
+| `bootstrap/install-percival.sh` | Asset regerado, 44 440 bytes, SHA-256 `142631e72310df29…`. |
+| `bootstrap/install-percival.ps1` | Asset regerado, 47 385 bytes, SHA-256 `bd4dcbc247c5fae8…`. |
+
+**Contrato do payload**
+
+O archive schema 2 publica em `p-bean-labs/positronic-apps` e traz exatamente
+`install.py`, `release.json` e `compose/core.yml`, todos listados no
+manifesto com SHA-256. A ficha da candidata fornece produto, versão, revisão
+do produto, referência OCI e plataforma. A revisão da IaC entra à parte. O
+manifesto, `release.json`, as duas imagens do modelo Compose e as constantes
+que `summary()` exibe têm de ser a mesma identidade. O modelo Compose fixa
+`gateway` e `nanobot-cli` na mesma referência `tag@sha256:…` e em
+`linux/amd64`. Ele não é a receita de distribuição: portas, mounts e limites
+continuam na task seguinte. A tag OCI é a versão ou começa com `<versão>-`.
+
+A validação do Python não importa nem executa a entrada. Uma fixture grava
+um arquivo se o módulo fosse executado; o arquivo não aparece. O download
+HTTPS, os limites de tamanho, a lista exata, os hashes e a extração de
+arquivos regulares são os do schema 1. Colisão de caixa, `NUL.txt` e um
+componente com ponto final são recusados antes da extração.
+
+**Ensaio**
+
+`python3 -m unittest tests/test_bundle.py tests/test_package_bundle.py tests/test_preflight.py tests/test_install_assets.py`: 45 testes, 7 pulados, exit 0. Os 7 pulados são os que já dependiam de `pwsh` no host. Não houve download, atestação, pull nem publicação.
+
+**O que não foi executado**
+
+A ficha usada no teste é sintética. A candidata `0.2.1-fc0fa46` ainda não foi
+empacotada com o digest homologado `sha256:cd1807958ab6b494…`, porque esse
+digest é de registry descartável e a publicação continua na Fase 5. Nada foi
+enviado a nenhum remoto.
