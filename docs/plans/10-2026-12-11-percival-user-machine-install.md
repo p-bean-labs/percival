@@ -623,7 +623,7 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
   validar uma execução curta do CLI da imagem, sem bind
   de estado, antes de inicializar dados. Erro de emulação ou de
   compartilhamento orienta o usuário a revisar o Docker Desktop.
-- [ ] Corrigir o preflight compartilhado que usa a reserva
+- [x] Corrigir o preflight compartilhado que usa a reserva
   `pblabs-installation-claim-v1` e o writer
   `pblabs-installation-writer-v1` do
   [preflight](../../../positronic-bean-IaC/docs/preflight.md). Serializar
@@ -637,6 +637,12 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
   de liberar o percurso caso a rede sozinha não ofereça essa garantia.
   Manter o bootstrap v1 e os demais consumidores sob a mesma exclusão.
   [Comportamento de nomes de redes no Docker Engine](https://docs.docker.com/reference/cli/docker/network/create/)
+  **Executado em 12/12.** A criação de rede por nome é a única etapa atômica
+  que o Engine oferece, e ela passou a ser a aquisição do writer: o claim é
+  resolvido com a exclusão já tomada, validado pelo ID que o Engine devolveu
+  (nome, owner, instalação e Engine ID) e o writer é removido pelo ID que
+  este processo criou. O contrato compartilhado foi reescrito. Evidência em
+  [Fase 2 — Exclusão do preflight](#fase-2--exclusão-do-preflight--2026-12-12).
 - [ ] Exercitar duas invocações sincronizadas em Engine descartável, com o
   mesmo ID e com IDs distintos. Exigir que apenas uma alcance o trecho
   protegido. Testar erro de inspeção e interrupção, inclusive com filho
@@ -2805,3 +2811,61 @@ Validação: `python3 -m unittest discover -s tests` — 90 testes, 12 pulados,
 exit 0. A matriz específica de Compose/instalação teve 49 testes, 11 pulados,
 exit 0. Nenhuma imagem real foi puxada nem houve inicialização de dados nesta
 execução local.
+
+### Fase 2 — Exclusão do preflight — 2026-12-12
+
+**O que foi entregue na IaC** (commit `f01ca5c`, sobre `bcdd854`)
+
+| Arquivo | Papel |
+|---|---|
+| `scripts/preflight.py` | Writer primeiro; claim resolvido sob exclusão; validação por ID; falha de consulta distinta de ausência; recusa de mais de um ID; remoção do writer pelo ID criado. |
+| `docs/preflight.md` | Contrato compartilhado reescrito com a ordem e as garantias. |
+| `tests/test_preflight.py` | Dublê com IDs e listagem por nome; quatro testes novos. |
+| `bootstrap/install-percival.sh` | Asset regerado, 156 338 bytes, SHA-256 `ec4d667a…`. |
+| `bootstrap/install-percival.ps1` | Asset regerado, 160 429 bytes, SHA-256 `ec151ae4…`. |
+
+**Mecanismo atômico validado no Engine**
+
+Em Engine descartável 27.5.1, doze criações concorrentes de rede com o mesmo
+nome produziram exatamente uma rede; as onze perdedoras receberam
+`network with name … already exists`. A criação por nome é, portanto, a
+aquisição atômica disponível, e ela passou a ser o writer. A sequência
+consulta → criação → inspeção continua sem garantia própria, e por isso roda
+com o writer já tomado. O filtro `name=` da listagem casa por substring, então
+a listagem é lida inteira e comparada por nome exato.
+
+**Como o percurso ficou**
+
+Uma consulta somente leitura recusa um claim de outra instalação antes de
+qualquer mutação. Em seguida o writer é criado e validado pelo ID devolvido.
+Com a exclusão tomada, o claim é consultado por nome exato, criado quando
+ausente e validado pelo ID que o Engine reportou — nome, owner, instalação e
+Engine ID. O payload roda sob a mesma exclusão e o writer é removido pelo ID
+que este processo criou, no Engine fixado. Falha de consulta interrompe a
+operação e não é lida como ausência; mais de um ID para o mesmo nome é
+recusado.
+
+**Ensaios**
+
+`python3 -m unittest discover -s tests` na IaC: 94 testes, 10 pulados,
+exit 0; os 10 pulados dependem de `pwsh`. No Engine descartável 27.5.1
+(`a2ce9207-8019-4812-86d1-df803728e3e8`), uma instalação `percival-local`
+saiu com 0 e deixou o claim com os três labels, o `daemon-id` igual ao Engine;
+um ID diferente foi recusado sem alterar o daemon e sem rodar o payload; duas
+invocações sincronizadas com o mesmo ID alcançaram o trecho protegido uma
+única vez, com o claim preservado e nenhum writer residual.
+
+**Produto**
+
+`tests/mcp_docker/test_a011_consumer.py` continuava sob o mesmo preflight, sem
+segunda implementação de lock, mas o dublê não respondia `context inspect` e
+o teste já falhava antes desta task, desde o commit `abcaa52` da IaC. O dublê
+foi atualizado para o contrato atual — contexto, listagem por nome e inspeção
+por ID — e o teste passou a passar contra o preflight compartilhado.
+
+**O que não foi executado**
+
+O ensaio formal de duas invocações sincronizadas com IDs distintos, erro de
+inspeção e interrupção com filho ativo, e a atualização do runbook de writer
+residual continuam na task seguinte. Nada rodou em Windows ou macOS reais.
+Nada foi enviado a nenhum remoto: não houve push, tag nem publicação.
