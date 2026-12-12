@@ -594,7 +594,7 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
   `docker compose config` antes do pull, e o ensaio Linux provou o limite
   de loopback no Engine 29.10.1. Evidência em
   [Fase 2 — Compose de distribuição](#fase-2--compose-de-distribuição--2026-12-12).
-- [ ] Resolver e fixar contexto, endpoint local e Engine ID desde a
+- [x] Resolver e fixar contexto, endpoint local e Engine ID desde a
   primeira leitura até a última operação, inclusive no payload e na
   recuperação. Passar a mesma seleção explícita ao Compose e ao preflight,
   inclusive para a inspeção e liberação do writer. Conferir a identidade
@@ -610,6 +610,10 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
   canônicas do loopback do host, para que a verificação de saúde seja feita no
   host sem alterar o Compose de distribuição; o mecanismo é escolhido nesta
   fase.
+  **Executado em 12/12.** A seleção local fica fixa no bootstrap e no
+  preflight. O ensaio usa `--expose-loopback` no fixture descartável.
+  Evidência em
+  [Fase 2 — Contexto e endpoint do Engine](#fase-2--contexto-e-endpoint-do-engine--2026-12-12).
 - [ ] Testar os quatro avisos do Plano 02 (CLI ausente, daemon inacessível,
   containers que não são Linux e Compose v2 ausente) em pt-BR, inglês e
   espanhol, incluindo a precedência de `LC_ALL`, `LC_MESSAGES`, `LANG`,
@@ -2726,3 +2730,37 @@ o endereço global da máquina. O container de prova foi removido. As portas
 canônicas não ficaram ocupadas.
 
 `python3 -m unittest tests/test_bundle.py tests/test_package_bundle.py tests/test_preflight.py tests/test_install_assets.py tests/test_attestation_offline.py tests/test_distribution_compose.py`: 66 testes, 8 pulados, exit 0. Os 8 pulados dependem de `pwsh`. Assets regerados: `install-percival.sh` 133785 bytes, SHA-256 `0aa81d9d6d825ecad32d1f7b7355d495ceb8f175eeec66173dbba129fc69853c`; `install-percival.ps1` 137527 bytes, SHA-256 `7d18eee54b7c132959e7bd169c22b0cbdd0bd44aea9cf2653a187230398c4960`. Commit da IaC: `c41dfa7`. Nada foi enviado ao remoto da IaC nem ao remoto do plano.
+
+### Fase 2 — Contexto e endpoint do Engine — 2026-12-12
+
+O instalador faz uma consulta `docker context inspect` e não muda o
+contexto global. A partir daí, Compose, preflight, payload, recuperação
+e a remoção do writer usam o mesmo `--host` e o mesmo Engine ID. A
+identidade é relida antes da primeira mutação, na retomada, antes da
+etapa de saúde e antes de apagar o writer. Se o ID mudar, a exclusão
+permanece e a operação é recusada.
+
+`DOCKER_HOST` sozinho seleciona o endpoint deste processo. Junto com
+`DOCKER_CONTEXT`, os dois têm de apontar para o mesmo endpoint. O
+transporte aceito é um socket Unix que existe no host ou, no Windows,
+`npipe:////./pipe/<nome>`. TCP, SSH e backend de containers Windows são
+recusados.
+
+O mecanismo do ensaio é `--expose-loopback` em
+`scripts/percival-disposable-env.sh`. O Compose de distribuição continua
+publicando `127.0.0.1`. O fixture publica essas portas no loopback do
+host e, no namespace do Engine descartável, redireciona o que chega no
+endereço do container para `127.0.0.1`. O HOME de ensaio é montado no
+mesmo caminho absoluto. Ele não pode ficar em `/tmp`: a imagem do Engine
+descartável monta um tmpfs ali e esconde o socket.
+
+No ensaio deste host o contexto global permaneceu `default`. O socket
+`unix://…/.engine/docker.sock` respondeu o Engine `d40cdc68-0a05-49fa-9f5c-5e1007e4146e`,
+versão 27.5.1, `OSType` linux, nas duas leituras. Um bind de
+`$HOME/.percival` resolvido pelo Engine interno leu o mesmo arquivo que
+o host gravou. Um listener em `127.0.0.1:18790` dentro do Engine aceitou
+conexão em `127.0.0.1:18790` do host. A política do core continuou
+recusando a ativação nesse 27.5.1. O fixture foi removido e o contexto
+global seguiu `default`.
+
+`python3 -m unittest tests/test_bundle.py tests/test_package_bundle.py tests/test_preflight.py tests/test_install_assets.py tests/test_attestation_offline.py tests/test_distribution_compose.py tests/test_engine_selection.py`: 74 testes, 8 pulados, exit 0. Assets regerados: `install-percival.sh` 144620 bytes, SHA-256 `41dd56a9fcd495092fa491ed381858cc87ffbe5f0616b2785fac3891a54e032e`; `install-percival.ps1` 148362 bytes, SHA-256 `5ec07b63627936678bf2f2a2d19bd2f6eac2e4e12566f8b9a684d61fda795663`. Commit da IaC: `abcaa52`. O mecanismo do fixture está no commit `286bdd1e`. Nada foi enviado ao remoto da IaC nem ao remoto do plano.
