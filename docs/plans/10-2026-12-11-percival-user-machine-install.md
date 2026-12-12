@@ -440,13 +440,11 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
   `docker.io/pbeanlabs/percival`, sob tag descartável a remover depois, fica
   pendente até a decisão de publicação após o B13. Esta pendência não bloqueia
   as Fases 2 a 4. Ver o [registro do login](#credencial-do-docker-hub--2026-12-12).
-- [ ] **Token de API da conta dona `p-bean-labs` (operador).** Bill fornece um
-  PAT de escopo mínimo, com `repo` e `workflow`, usado apenas no momento da
-  ação; o `gh` continua autenticado como `bill-kopp-ai-dev` e nada é gravado
-  em arquivo de plano ou commit. O token destrava a criação e a alteração de
-  workflows, segredos, ambiente protegido, permissões de Actions, releases e
-  atestação, que hoje respondem 403 para a conta pessoal; sem ele, essas ações
-  ficam com o operador.
+- [x] **Token de API da conta dona `p-bean-labs` (operador).** Bill validou
+  o PAT clássico com os escopos `repo` e `workflow` previstos no plano. Usar
+  `GH_TOKEN` apenas na ação que exige a conta dona. A sessão salva do `gh`
+  continua como `bill-kopp-ai-dev`. Ver o
+  [registro da validação](#token-de-api-da-conta-dona--2026-12-12).
 
 ## Fase 2 — Implementar a instalação na IaC
 
@@ -835,11 +833,12 @@ aqui fica o detalhe da execução na promoção.
   de push em `docker.io/pbeanlabs/percival` com uma tag descartável e removê-la
   em seguida. Ver o [registro do login](#credencial-do-docker-hub--2026-12-12) e
   o [destino canônico](../releasing.md#docker-image-and-installation-bundle-registry).
-- [ ] **Token de API da conta dona.** Autenticar o `gh` também como
-  `p-bean-labs`, com escopos `repo` e `workflow`, para criar e alterar
-  workflows, segredos, ambiente protegido e releases. Sem esse token, essas
-  ações ficam com o operador. Registrar a conta publicadora em
-  [releasing.md](../releasing.md#docker-image-and-installation-bundle-registry).
+- [x] **Token de API da conta dona.** Identidade e acessos de leitura
+  validados com `GH_TOKEN` temporário. Ver o
+  [registro da validação](#token-de-api-da-conta-dona--2026-12-12).
+  Registrar a conta publicadora em
+  [releasing.md](../releasing.md#docker-image-and-installation-bundle-registry)
+  ao executar a promoção.
 - [ ] **Segredos e ambiente protegido.** A rotina de publicação vive em
   `p-bean-labs/positronic-apps`, por decisão de Bill em 11/12; criar ali o
   ambiente protegido de release, com
@@ -3133,5 +3132,20 @@ houve push, tag nem publicação.
 
 Bill confirmou `Login Succeeded` para a conta `pbeanlabs` na máquina de
 ensaio, após inicializar o cofre local `pass` com a chave GPG. A autenticação
-está confirmada. A permissão de push em `docker.io/pbeanlabs/percival` fica
+está confirmada. A configuração local do Docker lista
+`https://index.docker.io/v1/` como registry configurado e usa o helper
+`desktop`. A permissão de push em `docker.io/pbeanlabs/percival` fica
 pendente até a decisão de publicação após o B13.
+
+### Token de API da conta dona — 2026-12-12
+
+Bill confirmou que a consulta `GET /user` com o PAT retornou
+`p-bean-labs`. A consulta de permissões de Actions em
+`p-bean-labs/percival` retornou `enabled: true`, `allowed_actions: all`
+e `sha_pinning_required: false`. A consulta do repositório
+`p-bean-labs/positronic-apps` retornou `permissions.admin: true`.
+
+Após o teste, `gh auth status` e `GET /user` sem o PAT temporário
+confirmaram a sessão de `bill-kopp-ai-dev`. As operações de escrita e a
+verificação da política de Actions do repositório da rotina seguem na
+Fase 5.
