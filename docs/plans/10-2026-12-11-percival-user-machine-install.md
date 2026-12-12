@@ -435,14 +435,11 @@ aqui, entre as fases de implementação, para não se perderem. Nenhum segredo
 entra em commit, log, plano ou conversa, e o detalhe de execução na promoção
 continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
 
-- [ ] **Credencial do Docker Hub (operador, antes da Fase 5).** Bill executa
-  `docker login` na máquina de ensaio com a conta `pbeanlabs`, sem expor o
-  token em flag, log ou plano. Em seguida, verificar a permissão de push no
-  namespace `pbeanlabs` com um push de prova sob tag descartável em
-  `docker.io/pbeanlabs/percival`, removida depois; se Bill preferir não
-  publicar nada antes do B13, registrar a verificação como pendente. Esta
-  tarefa não bloqueia as Fases 2 a 4: até ela, os ensaios de pull usam
-  registry descartável com identidade de teste.
+- [ ] **Credencial do Docker Hub (operador, antes da Fase 5).** Login de
+  `pbeanlabs` confirmado em 12/12 na máquina de ensaio. O push de prova em
+  `docker.io/pbeanlabs/percival`, sob tag descartável a remover depois, fica
+  pendente até a decisão de publicação após o B13. Esta pendência não bloqueia
+  as Fases 2 a 4. Ver o [registro do login](#credencial-do-docker-hub--2026-12-12).
 - [ ] **Token de API da conta dona `p-bean-labs` (operador).** Bill fornece um
   PAT de escopo mínimo, com `repo` e `workflow`, usado apenas no momento da
   ação; o `gh` continua autenticado como `bill-kopp-ai-dev` e nada é gravado
@@ -828,16 +825,11 @@ tarefas do operador em
 [Preparação de credenciais do operador](#preparação-de-credenciais-do-operador-entre-as-fases-1-e-4);
 aqui fica o detalhe da execução na promoção.
 
-- [ ] **Docker Hub.** Executar `docker login` na máquina de ensaio com a conta
-  `pbeanlabs`, pelo próprio operador, sem expor o token em flag, log ou
-  plano. Confirmar o usuário autenticado pelo host registrado em
-  `~/.docker/config.json` e verificar a permissão de push no namespace
-  pretendido com um push de prova em tag descartável, removida em seguida; se
-  Bill preferir não publicar nada antes do B13, registrar a verificação como
-  pendente. O nome canônico do repositório da imagem foi decidido em 11/12 e
-  está registrado em
-  [releasing.md](../releasing.md#docker-image-and-installation-bundle-registry);
-  o alvo do push de prova é `docker.io/pbeanlabs/percival`.
+- [ ] **Docker Hub.** Login de `pbeanlabs` confirmado na máquina de ensaio
+  em 12/12. Após a decisão de publicação que sucede o B13, verificar a permissão
+  de push em `docker.io/pbeanlabs/percival` com uma tag descartável e removê-la
+  em seguida. Ver o [registro do login](#credencial-do-docker-hub--2026-12-12) e
+  o [destino canônico](../releasing.md#docker-image-and-installation-bundle-registry).
 - [ ] **Token de API da conta dona.** Autenticar o `gh` também como
   `p-bean-labs`, com escopos `repo` e `workflow`, para criar e alterar
   workflows, segredos, ambiente protegido e releases. Sem esse token, essas
@@ -3084,3 +3076,10 @@ IaC: `python3 -m unittest discover -s tests` com 126 testes, 10 pulados
 (`pwsh`), exit 0; assets em sincronia por `--check`. Nada rodou em Windows ou
 macOS reais. Nada foi enviado a nenhum remoto: não houve push, tag nem
 publicação.
+
+### Credencial do Docker Hub — 2026-12-12
+
+Bill confirmou `Login Succeeded` para a conta `pbeanlabs` na máquina de
+ensaio, após inicializar o cofre local `pass` com a chave GPG. A autenticação
+está confirmada. A permissão de push em `docker.io/pbeanlabs/percival` fica
+pendente até a decisão de publicação após o B13.
