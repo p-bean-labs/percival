@@ -516,6 +516,95 @@ def test_onboard_wizard_preserves_explicit_config_in_next_steps(tmp_path, monkey
     assert f'nanobot webui -c "{resolved_config}"' in result.stdout
 
 
+def test_onboard_writes_the_config_before_syncing_the_workspace_templates(tmp_path, monkeypatch):
+    """The interruption window is the gap between the config write and the templates."""
+    config_path = tmp_path / "instance" / "config.json"
+    workspace_path = tmp_path / "workspace"
+
+    monkeypatch.setattr("nanobot.channels.registry.discover_plugins", lambda: {})
+    seen: list[bool] = []
+
+    def _record(path):
+        seen.append(config_path.exists())
+        return []
+
+    monkeypatch.setattr("nanobot.cli.commands.sync_workspace_templates", _record)
+
+    result = runner.invoke(
+        app,
+        ["onboard", "--config", str(config_path), "--workspace", str(workspace_path)],
+    )
+
+    assert result.exit_code == 0
+    assert seen == [True]
+    assert f"workspace={workspace_path} templates=0" in result.stdout
+
+
+def test_workspace_sync_completes_the_workspace_and_preserves_the_config(tmp_path):
+    config_path = tmp_path / "instance" / "config.json"
+    workspace_path = tmp_path / "workspace"
+    config_path.parent.mkdir()
+    config_path.write_text(
+        json.dumps({"agents": {"defaults": {"workspace": str(workspace_path)}}}),
+        encoding="utf-8",
+    )
+    before = config_path.read_bytes()
+
+    result = runner.invoke(app, ["workspace", "sync", "--config", str(config_path)])
+
+    assert result.exit_code == 0
+    assert f"workspace={workspace_path} templates=" in result.stdout
+    assert (workspace_path / "AGENTS.md").exists()
+    assert (workspace_path / "memory" / "MEMORY.md").exists()
+    assert config_path.read_bytes() == before
+
+
+def test_workspace_sync_repeats_without_touching_the_config_or_the_workspace(tmp_path):
+    config_path = tmp_path / "instance" / "config.json"
+    workspace_path = tmp_path / "workspace"
+    config_path.parent.mkdir()
+    workspace_path.mkdir()
+    (workspace_path / "AGENTS.md").write_text("mine", encoding="utf-8")
+    config_path.write_text(
+        json.dumps({"agents": {"defaults": {"workspace": str(workspace_path)}}}),
+        encoding="utf-8",
+    )
+    before = config_path.read_bytes()
+
+    first = runner.invoke(app, ["workspace", "sync", "--config", str(config_path)])
+    second = runner.invoke(app, ["workspace", "sync", "--config", str(config_path)])
+
+    assert first.exit_code == 0
+    assert second.exit_code == 0
+    assert f"workspace={workspace_path} templates=0" in second.stdout
+    assert (workspace_path / "AGENTS.md").read_text(encoding="utf-8") == "mine"
+    assert config_path.read_bytes() == before
+
+
+def test_workspace_sync_refuses_an_invalid_config_and_preserves_it(tmp_path):
+    config_path = tmp_path / "instance" / "config.json"
+    config_path.parent.mkdir()
+    config_path.write_text("{not json", encoding="utf-8")
+    before = config_path.read_bytes()
+
+    result = runner.invoke(app, ["workspace", "sync", "--config", str(config_path)])
+
+    assert result.exit_code == 1
+    assert "config=invalid" in result.stdout
+    assert config_path.read_bytes() == before
+    assert not (tmp_path / "instance" / "workspace").exists()
+
+
+def test_workspace_sync_refuses_a_missing_config(tmp_path):
+    config_path = tmp_path / "instance" / "config.json"
+
+    result = runner.invoke(app, ["workspace", "sync", "--config", str(config_path)])
+
+    assert result.exit_code == 1
+    assert "config=missing" in result.stdout
+    assert not config_path.exists()
+
+
 def test_config_matches_github_copilot_codex_with_hyphen_prefix():
     config = Config()
     config.agents.defaults.model = "github-copilot/gpt-5.3-codex"

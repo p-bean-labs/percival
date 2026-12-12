@@ -11,6 +11,7 @@ Use this page when you know what you want to run and need the command shape. For
 | Check the install | `nanobot --version` | If this fails, try `python -m nanobot --version` |
 | Create or refresh config | `nanobot onboard` | Creates `~/.percival/config.json` and `~/.percival/workspace/` |
 | Refresh config non-interactively | `nanobot onboard --refresh` | Preserves existing values and adds missing default fields without prompting |
+| Finish an interrupted setup | `nanobot workspace sync` | Validates the existing config and completes the workspace; never rewrites `config.json` |
 | Use guided setup | `nanobot onboard --wizard` | Best when you prefer prompts over hand-editing JSON |
 | Open the browser workbench | `nanobot webui` | Prepares local WebUI settings, starts the gateway, and opens the browser |
 | Check readiness without calling a model | `nanobot status` | Summarizes config/workspace and validates the active provider/model configuration |
@@ -127,6 +128,8 @@ with `--background`, use `nanobot gateway stop`.
 | `nanobot onboard --refresh` | Refresh an existing config without prompting, preserving existing values |
 | `nanobot onboard --wizard` | Use the interactive setup wizard |
 | `nanobot onboard --config <path> --workspace <path>` | Initialize or refresh a specific instance |
+| `nanobot workspace sync` | Validate the existing config and complete the workspace without rewriting `config.json` |
+| `nanobot workspace sync --config <path>` | Complete the workspace of a specific instance |
 
 Default paths:
 

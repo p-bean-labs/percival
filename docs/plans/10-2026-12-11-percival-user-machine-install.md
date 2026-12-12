@@ -670,7 +670,7 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
   o registro é criado antes do claim e a preparação do estado roda sob a
   exclusão do preflight. Evidência em
   [Fase 2 — Registro privado e preparação do estado](#fase-2--registro-privado-e-preparação-do-estado--2026-12-12).
-- [ ] Com os escritores parados, executar `onboard` somente quando faltar
+- [x] Com os escritores parados, executar `onboard` somente quando faltar
   `config.json` em estado novo ou reconhecido como inicialização incompleta.
   Em configuração existente, a CLI pode oferecer sobrescrita e `--refresh`
   grava o arquivo. Usar a validação do produto para recusar configuração
@@ -682,6 +682,12 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
   o workspace incompleto dentro do mesmo estado reconhecido e preserve a
   configuração já gravada.
   [Onboard](../../nanobot/cli/commands.py) · [Configuração](../../nanobot/config/loader.py)
+  **Executado em 12/12.** O stage protegido roda `onboard` só quando falta
+  `config.json` e, com configuração existente, a retomada do produto
+  `nanobot workspace sync`, que valida com o loader e nunca reescreve
+  `config.json`; configuração recusada vira reconciliação com saída 11.
+  Evidência em
+  [Fase 2 — Inicialização do estado e retomada](#fase-2--inicialização-do-estado-e-retomada--2026-12-12).
 - [ ] Acrescentar uma saída estável para automação, por exemplo
   `nanobot auth status --json`, com os resultados ausente, utilizável e
   inutilizável. Reusar `AccessCredential.is_usable()` e manter o texto e
@@ -3012,3 +3018,69 @@ com o próprio payload e não roda a prova de bind; a recuperação não puxa im
 e reporta `bind=unproven`. Nada rodou em Windows ou macOS reais: o caminho
 nativo da conta e as proteções efetivas do Docker Desktop seguem por provar.
 Nada foi enviado a nenhum remoto: não houve push, tag nem publicação.
+
+### Fase 2 — Inicialização do estado e retomada — 2026-12-12
+
+**O que foi entregue no produto**
+
+| Arquivo | Papel |
+|---|---|
+| `nanobot/cli/commands.py` | `nanobot workspace sync`: valida a configuração existente com o loader do produto, conclui workspace e templates e nunca reescreve `config.json`. `onboard` passou a imprimir a linha estável `workspace=<caminho> templates=<n>`. |
+| `tests/cli/test_commands.py` | Cinco testes novos: ordem `config.json` antes dos templates, conclusão, repetição idempotente, recusa de configuração inválida e de configuração ausente. |
+| `docs/operate/cli-reference.md` | O comando novo na referência da CLI. |
+
+A retomada é um comando separado de propósito: a reexecução do instalador não
+chama `onboard` quando existe configuração, e o prompt de sobrescrita e
+`--refresh` continuam sendo da CLI, para o operador que os quiser. Uma
+configuração que o produto recusa sai com `config=invalid`, código 1 e nada
+escrito.
+
+**O que foi entregue na IaC**
+
+| Arquivo | Papel |
+|---|---|
+| `scripts/installation_record.py` | `initialize_state()` no stage protegido: `onboard` só quando falta `config.json`, `workspace sync` quando existe; conferência no lado do host do mesmo bind; `ReconcileError` e saída 11. |
+| `scripts/install_bootstrap.py` | A reconciliação vinda do stage passa a sair como `result=reconciliation` com `diagnosis stage=reconcile`. |
+| `docs/installation-record.md` | Contrato da inicialização, das três conferências e da retomada. |
+| `tests/test_installation_record.py` | Dublê de Docker com o CLI do produto; seis testes novos. |
+| `bootstrap/install-percival.sh` e `.ps1` | Assets regerados. |
+
+O stage confere, no lado do host do mesmo bind: o workspace reportado fica
+dentro de `/home/nanobot/.percival`, o diretório existe no estado, e
+`config.json` existe depois de um `onboard` e fica byte a byte igual depois de
+um `workspace sync`. Uma execução que não imprime a linha estável é recusada.
+
+**Ensaio no Engine descartável 27.5.1** (`f4d2690e-b67d-4fb6-ae12-07c6ac26815b`)
+
+O ensaio usou a candidata preservada `0.2.1-fc0fa46` carregada no Engine
+descartável com as fontes da árvore de trabalho montadas em `/app/nanobot` e
+`PYTHONPATH=/app`: é um artefato de ensaio, não uma nova candidata, e a
+dependência `nanobot.__file__` foi conferida dentro do container.
+
+| Situação | Resultado |
+|---|---|
+| Estado novo | `init=onboard config=created workspace=…/.percival/workspace templates=7`; `config.json` `0600` e workspace `1000:1000` no bind |
+| Interrupção real no intervalo | `SIGKILL` no `onboard` assim que `config.json` apareceu: estado com apenas `config.json`, sem workspace |
+| Retomada no mesmo estado reconhecido | `init=sync config=preserved`, `config.json` com o mesmo SHA-256, workspace concluído |
+| Repetição da mesma versão | `templates=0`; `config.json`, `auth/verifier.json` sintético e um `AGENTS.md` do operador preservados |
+| Configuração recusada pelo produto | saída 11, `outcome=reconciliation`, payload não executado, configuração e workspace preservados |
+| Recuperação | `state=present bind=unproven init=skipped` |
+
+`~/.nanobot` terminou com o mesmo conteúdo, não sobrou container e o daemon
+do host não foi tocado.
+
+**Validação**
+
+Produto: `ruff check .` limpo; `pytest tests/cli tests/config` com 752 testes
+aprovados e 3 falhas pré-existentes de `webui_foreground`, que já falham sem
+esta mudança porque o `bun` não está instalado neste host. Os cinco testes
+novos falham contra o produto sem a mudança e passam com ela. O `basedpyright`
+local roda num ambiente sem as dependências opcionais e acusa 223 erros no
+arquivo antes da mudança e 243 depois, todos do mesmo tipo `Type of "…" is
+unknown` sobre APIs do Typer e do Rich já usadas pelo resto do arquivo; a
+verificação completa continua sendo a da CI.
+
+IaC: `python3 -m unittest discover -s tests` com 126 testes, 10 pulados
+(`pwsh`), exit 0; assets em sincronia por `--check`. Nada rodou em Windows ou
+macOS reais. Nada foi enviado a nenhum remoto: não houve push, tag nem
+publicação.

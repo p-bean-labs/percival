@@ -231,13 +231,15 @@ def onboard(
         workspace_path.mkdir(parents=True, exist_ok=True)
         console.print(f"[green]✓[/green] Created workspace at {workspace_path}")
 
-    sync_workspace_templates(workspace_path)
+    added = sync_workspace_templates(workspace_path)
 
     webui_cmd = "nanobot webui"
     if explicit_config:
         webui_cmd += f' -c "{config_path}"'
 
     typer.echo(f"\n✓ nanobot is ready. Run: {webui_cmd}")
+    # Stable line for automation: config.json is already written at this point.
+    typer.echo(f"workspace={workspace_path} templates={len(added)}")
 
 
 def _onboard_plugins(config_path: Path) -> None:
@@ -265,6 +267,59 @@ def _onboard_plugins(config_path: Path) -> None:
 
     with open(config_path, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
+
+
+workspace_app = typer.Typer(help="Manage the agent workspace directory")
+app.add_typer(workspace_app, name="workspace")
+
+
+@workspace_app.command("sync")
+def workspace_sync(
+    config: str | None = typer.Option(None, "--config", "-c", help="Path to config file"),
+) -> None:
+    """Finish an interrupted initialization without touching config.json.
+
+    ``onboard`` writes config.json before it syncs the workspace templates, so an
+    interrupted run can leave a configuration without a complete workspace. This
+    command validates the existing configuration with the product loader and only
+    completes the workspace: the configuration file is never rewritten, and an
+    invalid one is refused and left exactly as it is.
+    """
+    from nanobot.config.errors import ConfigLoadError
+    from nanobot.config.loader import get_config_path, load_config, set_config_path
+
+    if config:
+        config_path = Path(config).expanduser().resolve()
+        set_config_path(config_path)
+    else:
+        config_path = get_config_path()
+
+    if not config_path.exists():
+        typer.echo("config=missing")
+        console.print(f"[red]Error: config file not found: {escape(str(config_path))}[/red]")
+        console.print("Nothing was changed. Run [cyan]nanobot onboard[/cyan] to create it.")
+        raise typer.Exit(1)
+
+    try:
+        loaded = load_config(config_path)
+    except ConfigLoadError as exc:
+        typer.echo("config=invalid")
+        _print_config_error(exc)
+        console.print(
+            "The configuration was preserved. Fix it, or reconcile the state by hand; "
+            "this command never rewrites config.json."
+        )
+        raise typer.Exit(1) from exc
+    except ValueError as exc:
+        typer.echo("config=invalid")
+        console.print(f"[red]Error: {escape(str(exc))}[/red]")
+        console.print("The configuration was preserved; this command never rewrites config.json.")
+        raise typer.Exit(1) from exc
+
+    workspace_path = get_workspace_path(loaded.workspace_path)
+    added = sync_workspace_templates(workspace_path)
+    console.print(f"[green]✓[/green] Workspace ready at {workspace_path}")
+    typer.echo(f"workspace={workspace_path} templates={len(added)}")
 
 
 def _print_enable_options(
