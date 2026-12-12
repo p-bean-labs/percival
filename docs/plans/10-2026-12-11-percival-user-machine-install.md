@@ -708,7 +708,7 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
   confirmada e com terminal, a inspeção roda de novo depois do prompt e o
   gateway só sobe com o verificador utilizável. Evidência em
   [Fase 2 — Gate da credencial](#fase-2--gate-da-credencial--2026-12-12).
-- [ ] Correlacionar projeto, container, image ID/digest, mount e bind
+- [x] Correlacionar projeto, container, image ID/digest, mount e bind
   de porta no Engine escolhido. Consultar `GET /health` diretamente no
   loopback do host, sem proxy, com tempo limite e novas tentativas durante
   o startup. Exigir 200, `ready: true`, `websocket: "running"` e resposta
@@ -716,6 +716,12 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
   desativado e 200 de um serviço alheio. Ao repetir o mesmo digest, um
   gateway saudável com a identidade esperada segue ativo e o instalador
   devolve a URL. A verificação de login pertence ao ensaio da Fase 1.
+  **Executado em 12/12.** O gate da saúde roda dentro do stage protegido,
+  depois do `compose up` e antes do payload: a correlação do publicador da
+  porta vem antes da leitura da resposta, e a recusa de 503, de 200 sem o
+  canal WebSocket e de um serviço alheio foi provada no mesmo Engine.
+  Evidência em
+  [Fase 2 — Gate da saúde](#fase-2--gate-da-saúde--2026-12-12).
 - [ ] Definir e versionar a estrutura de `deployment.lock` na IaC e
   gravá-lo por substituição atômica após a prontidão esperada, sob a mesma
   exclusão. Registrar versão, SHA do produto, referência OCI, digest do
@@ -3168,6 +3174,79 @@ Na IaC: `python3 -m unittest discover -s tests` com 139 testes, 10 pulados (`pws
 **O que não foi executado**
 
 O percurso completo do instalador não foi ensaiado neste Engine: a política do core recusa 27.5.1, então o ensaio cobriu o gate da credencial e o início do gateway. O caminho legado do payload (sem terminal, sem `--non-interactive`) continua existindo: ele não pede a senha nem inicia o gateway. O `compose run` do host é a versão v5.8.1, e o `--no-build` que a receita antiga usava no CLI foi removido porque `compose run` não aceita essa flag.
+
+### Fase 2 — Gate da saúde — 2026-12-12
+
+**O que foi entregue na IaC**
+
+| Arquivo | Papel |
+|---|---|
+| `scripts/health_gate.py` | Correlação do publicador da porta com a instalação, leitura do `/health` e da WebUI no loopback do host sem proxy, e as recusas. |
+| `scripts/installation_record.py` | O stage protegido espera o gateway depois do `compose up`, grava a URL com o resultado e mapeia a recusa do gate para o stage `health`. |
+| `scripts/install_bootstrap.py` | O instalador devolve a URL da WebUI e distingue a falha do payload depois de um gateway saudável. |
+| `scripts/build_install_assets.py` | Embute `health_gate` e expõe as fontes ao bootstrap. |
+| `docs/health-gate.md` | O contrato do gate: a identidade, a resposta, as recusas e a URL. |
+| `tests/test_health_gate.py` | 16 testes do gate, com serviço real no loopback. |
+| `tests/test_installation_record.py` | O stage aceita o gateway correlacionado, recusa 503, recusa 200 sem o canal e recusa um publicador que não é o gateway. |
+| `tests/test_install_assets.py` | A URL no resultado e a falha do payload depois de um gateway saudável. |
+| `bootstrap/install-percival.sh` e `.ps1` | Assets regerados. |
+
+**Correlação antes da resposta**
+
+O gate correlaciona o container que publica a porta do gateway no Engine
+escolhido: projeto Compose `percival`, serviço `nanobot-gateway`, label da
+instalação, estado em execução, referência da imagem e o image ID que o Engine
+devolve, o digest do manifesto quando a referência fixa um, o bind do estado em
+`/home/nanobot/.percival` e as portas `127.0.0.1:18790` e
+`127.0.0.1:8765`, sem nenhuma outra. A recusa nomeia cada divergência.
+
+O publicador da porta é o dono da resposta: um serviço sem essa identidade é
+recusado antes de a resposta ser lida. A leitura vai ao loopback do host por
+um cliente HTTP cru, que nunca lê `http_proxy` nem `ALL_PROXY`, com tempo
+limite e novas tentativas até 180 s. O aceito é 200 com `ready: true` e
+`websocket: "running"`, mais a página da WebUI na porta 8765. Um 503 com o
+canal ainda `starting` é transitório e o gate tenta de novo; um 503
+degradado, um 200 sem o canal em `running` e qualquer outro status são
+recusas.
+
+**Ensaio no Engine descartável 27.5.1** (`32878d9d-c6bc-4587-8c0e-6ebab72bdbed`)
+
+O ensaio usou a candidata preservada `0.2.1-fc0fa46` com as fontes da árvore
+em `/app/nanobot` e `PYTHONPATH=/app` — imagem de ensaio
+`percival-install-rehearsal:dev`, image ID `sha256:041aa7a3b574` — e a
+receita de distribuição renderizada com a tag da imagem de ensaio: a imagem de
+ensaio não tem digest de manifesto publicado, e o restante da receita é o
+renderizado.
+
+| Situação | Resultado |
+|---|---|
+| Stage protegido | `health=ready container=9d1e7e311043 image=sha256:041aa7a3b574 webui=http://127.0.0.1:8765`; o stage gravou `outcome=activated`, `stage=health` e a URL |
+| Loopback do host | a WebUI respondeu 200 com a página e `/health` respondeu 200 com `websocket: "running"` |
+| Mesmo digest de novo | o container continuou `9d1e7e311043`, sem recriar, e a URL foi devolvida outra vez |
+| 503 | o canal WebSocket sem listener (`unix_socket_path` em `/proc`) devolveu 503 com `websocket: "failed"`; o gate recusou com `the gateway answered 503 degraded` |
+| 200 sem o canal | com `channels.websocket.enabled` desligado e um provider nomeado, `/health` respondeu 200 com `websocket: "disabled"`; o gate recusou com `instead of running` |
+| Serviço alheio | um container que publica `127.0.0.1:18790` e `127.0.0.1:8765` respondeu 200 no loopback do host; o gate recusou com `is not the gateway of this installation; its answer is not read`, e o log do serviço alheio mostrou apenas o pedido de diagnóstico, nenhum `GET /health` |
+
+Sem o WebUI o produto recusa o gateway sem provider configurado; por isso o
+caso do canal desligado nomeou um provider de ensaio. O `~/.nanobot` do host
+não foi tocado, o ambiente descartável foi removido com `down --purge-home` e
+o daemon do host não foi tocado.
+
+**Validação**
+
+Na IaC: `python3 -m unittest discover -s tests` com 160 testes, 10 pulados
+(`pwsh`), exit 0; assets em sincronia por `--check`; `ruff check --select
+F,E9` sobre `scripts/` e `tests/` sem erro. Nada rodou em Windows ou macOS
+reais.
+
+**O que não foi executado**
+
+A imagem de ensaio não tem digest de manifesto publicado, então a parte do
+digest da correlação não foi exercitada no Engine descartável: ela exige uma
+imagem fixada por digest. A política do core recusa o Engine 27.5.1, então o
+percurso completo do instalador — bundle, atestação e pull — continua por
+ensaiar. O login da WebUI pertence ao ensaio da Fase 1 e não foi exercitado
+aqui.
 
 ### Credencial do Docker Hub — 2026-12-12
 
