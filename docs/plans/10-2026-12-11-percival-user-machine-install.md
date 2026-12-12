@@ -1,6 +1,6 @@
 # Percival 10 — Implementação da instalação na máquina do usuário
 
-**Data** 2026-12-11 · **Estado** aberto, Fase 0 e Fase 1 concluídas, Fases 2 a 5 por iniciar
+**Data** 2026-12-11 · **Estado** aberto, Fases 0 e 1 concluídas, Fase 2 iniciada em 12/12, Fases 3 a 5 por iniciar
 
 **Revisão técnica** 2026-12-11, a partir dos checkouts locais registrados abaixo
 
@@ -455,7 +455,7 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
 
 ### Entradas, bundle e operação comum
 
-- [ ] Criar `bootstrap/install-percival.sh` para Linux/macOS e
+- [x] Criar `bootstrap/install-percival.sh` para Linux/macOS e
   `bootstrap/install-percival.ps1` para Windows. Cada script leva uma cópia
   do mesmo bootstrap em Python na faixa do produto (`>= 3.11`, com 3.12 como
   referência testada), gerada na preparação dos assets
@@ -468,6 +468,10 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
   Os assets rodam fora do checkout. As fixtures exercitam o fonte e os
   assets gerados. Usar o Bash do macOS no ensaio e PowerShell 7 x64 como
   referência inicial no Windows.
+  **Executado em 12/12.** Os dois assets foram gerados e commitados na IaC, e
+  as fixtures exercitam o fonte e os assets gerados no host, sob Bash 3.2 e
+  sob PowerShell 7 x64. Evidência em
+  [Fase 2 — Entradas geradas e ensaiadas](#fase-2--entradas-geradas-e-ensaiadas--2026-12-12).
 - [ ] Checar Docker, Compose v2, GitHub CLI e Python disponíveis, com
   orientação específica quando faltar um deles. A entrada Windows usa
   Python e Docker CLI do próprio Windows e preserva o terminal para
@@ -2385,3 +2389,71 @@ executado aqui e segue no
 O bundle do core contém gateway e CLI: o perfil `cli` do ensaio de instalação
 já rodou como serviço pontual não root sobre o mesmo bind de estado. Nada foi
 enviado a nenhum remoto: não houve push de imagem, tag nem publicação.
+
+### Fase 2 — Entradas geradas e ensaiadas — 2026-12-12
+
+**O que foi entregue na IaC**
+
+| Arquivo | Papel |
+|---|---|
+| `scripts/install_bootstrap.py` | Fonte do bootstrap compartilhado: valida os argumentos, prepara o bundle com `bundle.prepare` e roda o entrypoint sob `preflight.main`. |
+| `scripts/build_install_assets.py` | Preparação dos assets: embute as fontes, aplica os templates e acusa deriva com `--check`. |
+| `scripts/templates/install-percival.sh` · `.ps1` | Templates das duas entradas. |
+| `bootstrap/install-percival.sh` | Asset gerado, 27 993 bytes, SHA-256 `2c2491a7…`. |
+| `bootstrap/install-percival.ps1` | Asset gerado, 30 455 bytes, SHA-256 `22ad2996…`. |
+| `tests/test_install_assets.py` | Fixtures do fonte e dos assets gerados. |
+
+**Como os assets se comportam**
+
+Cada asset carrega o mesmo bootstrap Python gerado, com cópias byte a byte de
+`bundle.py`, `preflight.py` e `install_bootstrap.py` e o SHA-256 de cada uma
+no cabeçalho. O interpretador é validado na faixa do produto (`>= 3.11`) antes
+de qualquer materialização, e o próprio bootstrap recusa versão inferior ao
+iniciar. O código é escrito em diretório privado `0700` com `bootstrap.py`
+`0600`, criado antes do download do bundle; a invocação preserva stdin,
+stdout, stderr, argumentos e código de saída, e o temporário é removido em
+sucesso e em falha recuperável — ele só sobra quando o processo é morto sem
+chance de limpeza, e nesse caso o diretório continua privado. `PERCIVAL_PYTHON`
+é autoritativo nas duas entradas: não há fallback silencioso para outro
+interpretador.
+
+**Ensaios**
+
+Todos em Engine descartável 27.5.1
+([percival-disposable-env.sh](../../scripts/percival-disposable-env.sh)), com
+HOME de ensaio fora do HOME do operador. Nada tocou o daemon do host e o
+ambiente foi desmontado ao fim.
+
+| Ambiente | Resultado |
+|---|---|
+| Host, Bash 5.3 e Python 3.14 | 28 testes, 4 pulados por ausência de `pwsh` |
+| Bash 3.2.57, a linha do macOS, em container | 12 testes, 4 pulados |
+| PowerShell 7.4.6 x64, Debian 12, em container | 12 testes, incluindo os 4 do asset `.ps1` |
+| ShellCheck `koalaman/shellcheck@sha256:c9a9cafa…`, `--shell=bash` | exit 0 nos dois scripts shell |
+
+As fixtures provam: execução fora do checkout; stdin, stdout, stderr,
+argumentos com espaço, aspas e string vazia, e o código de saída 7
+preservados; `bootstrap.py` `0600` em diretório `0700` e remoção do
+temporário em sucesso e na recusa de proveniência; recusa de interpretador
+abaixo do piso sem chamar `gh` nem o preflight; e a igualdade entre os assets
+commitados e o que o gerador produz, com o mesmo bootstrap nos dois.
+
+**Defeito encontrado no ensaio e corrigido**
+
+A entrada PowerShell caía para o próximo interpretador quando
+`PERCIVAL_PYTHON` falhava na validação, o que executaria a instalação com um
+interpretador que o operador não escolheu. A correção torna `PERCIVAL_PYTHON`
+a única candidata quando definida, com recusa explícita, e o ensaio sob
+PowerShell 7 passou a provar essa recusa.
+
+**O que não foi executado**
+
+Nada rodou em Windows real: a entrada `.ps1` foi exercitada em PowerShell 7
+x64 sobre Linux, então caminhos com drive e barras invertidas, a ACL do
+diretório temporário e o transporte por named pipe continuam sem prova. Nada
+rodou em macOS real: o ensaio usou Bash 3.2.57 em Alpine, com `mktemp` do
+busybox e não o do BSD. O payload continua sendo o entrypoint Bash do bundle
+schema 1; o schema 2, a atestação, os quatro avisos, os modos de inspeção e a
+composição de distribuição são tasks seguintes da Fase 2. Os logs de ensaio
+ficam em `.worktrees/iac-install-assets/`, fora do checkout. Nada foi enviado
+a nenhum remoto: não houve push, tag nem publicação.
