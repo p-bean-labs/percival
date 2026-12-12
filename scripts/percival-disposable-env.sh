@@ -17,6 +17,12 @@
 # live Percival already owns 127.0.0.1:18790 and 127.0.0.1:8765 on the
 # rehearsal host used on 2026-12-11.
 #
+# `--expose-loopback` is the extra publication layer for an installation
+# rehearsal. The distribution Compose keeps binding 127.0.0.1:18790 and
+# 127.0.0.1:8765 inside the disposable Engine. The fixture publishes those
+# same ports on the host loopback and DNATs arrivals on the container
+# address to that inner loopback. The distribution Compose is not changed.
+#
 # `up`, `status` and `down` always address the outer daemon: the default
 # Docker context, or the endpoint given with `--outer-host`. They ignore an
 # inherited `DOCKER_HOST`/`DOCKER_CONTEXT`, so a rehearsal shell that
@@ -25,6 +31,7 @@
 # Usage:
 #   percival-disposable-env.sh up --home DIR [--name NAME] [--socket-dir DIR]
 #                                 [--outer-host ENDPOINT] [--publish HOST:CONTAINER]...
+#                                 [--expose-loopback]
 #   percival-disposable-env.sh status --name NAME [--socket-dir DIR] [--outer-host ENDPOINT]
 #   percival-disposable-env.sh down --name NAME [--home DIR] [--purge-home] [--outer-host ENDPOINT]
 #
@@ -55,7 +62,7 @@ OUTER_HOST=""
 usage() {
   cat <<'EOF'
 Usage:
-  percival-disposable-env.sh up --home DIR [--name NAME] [--socket-dir DIR] [--outer-host ENDPOINT] [--publish HOST:CONTAINER]...
+  percival-disposable-env.sh up --home DIR [--name NAME] [--socket-dir DIR] [--outer-host ENDPOINT] [--publish HOST:CONTAINER]... [--expose-loopback]
   percival-disposable-env.sh status --name NAME [--socket-dir DIR] [--outer-host ENDPOINT]
   percival-disposable-env.sh down --name NAME [--home DIR] [--purge-home] [--outer-host ENDPOINT]
 
@@ -114,7 +121,7 @@ random_name() {
 }
 
 cmd_up() {
-  local home="" name="" socket_dir="" publish operator_home
+  local home="" name="" socket_dir="" publish operator_home expose_loopback=0
   local -a publishes=()
   while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -123,6 +130,7 @@ cmd_up() {
       --socket-dir) socket_dir="${2:-}"; shift 2 ;;
       --outer-host) OUTER_HOST="${2:-}"; shift 2 ;;
       --publish) publishes+=("${2:-}"); shift 2 ;;
+      --expose-loopback) expose_loopback=1; shift ;;
       -h | --help) usage; exit 0 ;;
       *) die "unknown option: $1" ;;
     esac
@@ -158,6 +166,9 @@ cmd_up() {
     --mount "type=bind,src=$home,dst=$home"
     --mount "type=bind,src=$socket_dir,dst=$socket_dir"
   )
+  if [ "$expose_loopback" -eq 1 ]; then
+    publishes+=("127.0.0.1:18790:18790" "127.0.0.1:8765:8765")
+  fi
   if [ "${#publishes[@]}" -gt 0 ]; then
     for publish in "${publishes[@]}"; do
       args+=(-p "$publish")
@@ -188,6 +199,21 @@ cmd_up() {
   host_server="$(DOCKER_HOST="unix://$socket_dir/docker.sock" docker version --format '{{.Server.Version}}')" ||
     die "the host cannot reach the disposable socket: unix://$socket_dir/docker.sock"
   [ "$host_server" = "$EXPECTED_SERVER" ] || die "unexpected Engine version from the host: $host_server"
+
+  if [ "$expose_loopback" -eq 1 ]; then
+    # Packets published onto the container address are redirected to the
+    # Engine's loopback, where the distribution Compose binds the gateway.
+    # route_localnet is required before a DNAT target of 127.0.0.1 is
+    # delivered. The rule skips destinations that are already loopback.
+    outer_docker exec "$name" sh -c '
+      set -eu
+      sysctl -w net.ipv4.conf.all.route_localnet=1 >/dev/null
+      for port in 18790 8765; do
+        iptables -t nat -C PREROUTING -p tcp ! -d 127.0.0.1 --dport "$port" -j DNAT --to-destination "127.0.0.1:$port" 2>/dev/null \
+          || iptables -t nat -A PREROUTING -p tcp ! -d 127.0.0.1 --dport "$port" -j DNAT --to-destination "127.0.0.1:$port"
+      done
+    ' || die "cannot forward the canonical ports to the Engine loopback"
+  fi
 
   printf 'export HOME=%q\n' "$home"
   printf 'export DOCKER_HOST=%q\n' "unix://$socket_dir/docker.sock"
