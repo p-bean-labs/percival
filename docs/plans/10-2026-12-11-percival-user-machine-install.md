@@ -695,7 +695,7 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
   classificado por `AccessCredential.is_usable()`, com saída 0 e sem mudar o
   texto padrão. Evidência em
   [Fase 2 — Saída estável da credencial](#fase-2--saída-estável-da-credencial--2026-12-12).
-- [ ] Chamar `docker compose run --rm nanobot-cli auth init`
+- [x] Chamar `docker compose run --rm nanobot-cli auth init`
   apenas com ausência confirmada e TTY de ponta a ponta. Exercitar o prompt
   sem eco com entrada sintética e preservar o terminal do usuário em Bash
   e PowerShell. Senhas ficam fora de flags, subprocessos com captura e logs.
@@ -703,6 +703,11 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
   terminal, devolver a preparação com o comando de retomada pelo instalador
   protegido. Com verificador inutilizável, orientar reconciliação sem
   substituição automática. Iniciar o gateway somente com verificador utilizável.
+  **Executado em 12/12.** O gate da credencial roda dentro do stage
+  protegido: a inspeção vem primeiro, o prompt só acontece com a ausência
+  confirmada e com terminal, a inspeção roda de novo depois do prompt e o
+  gateway só sobe com o verificador utilizável. Evidência em
+  [Fase 2 — Gate da credencial](#fase-2--gate-da-credencial--2026-12-12).
 - [ ] Correlacionar projeto, container, image ID/digest, mount e bind
   de porta no Engine escolhido. Consultar `GET /health` diretamente no
   loopback do host, sem proxy, com tempo limite e novas tentativas durante
@@ -3127,6 +3132,42 @@ Typer; a verificação completa continua sendo a da CI.
 
 Nada rodou em Windows ou macOS reais. Nada foi enviado a nenhum remoto: não
 houve push, tag nem publicação.
+
+### Fase 2 — Gate da credencial — 2026-12-12
+
+**O que foi entregue na IaC**
+
+| Arquivo | Papel |
+|---|---|
+| `scripts/credential.py` | O gate: inspeção, prompt com o terminal do operador, reinspeção e os três resultados. |
+| `scripts/distribution_compose.py` | Os nomes do arquivo renderizado e o comando do CLI sem `--no-build`, que `compose run` não aceita. |
+| `scripts/installation_record.py` | O stage protegido lê a credencial, pede a senha só com a ausência confirmada e só com terminal, e inicia o gateway só com o verificador utilizável. |
+| `scripts/install_bootstrap.py` | O comando de retomada e o mapeamento do código do stage para o resultado estável. |
+| `docs/credential-gate.md` | O contrato do gate: os três passos, os resultados e o terminal. |
+| `bootstrap/install-percival.sh` e `.ps1` | Assets regerados. |
+
+O prompt é `docker compose run --rm --pull never nanobot-cli auth init`, sem `-T`: o terminal do operador é o que tem de ler o prompt. A inspeção é `docker compose run --rm --pull never -T nanobot-cli auth status --json`, sem terminal porque não guarda segredo. A senha não aparece em flag, em variável de ambiente, em subprocesso com captura nem em log; o prompt é o único comando da instalação que não é capturado.
+
+**Ensaio no Engine descartável 27.5.1** (`416fb5b5-9524-44a9-aeff-b8cb045a42c5`)
+
+O ensaio usou a candidata preservada `0.2.1-fc0fa46` com as fontes da árvore em `/app/nanobot` e `PYTHONPATH=/app`, e a receita de distribuição renderizada com a tag da imagem de ensaio: a imagem de ensaio não tem digest de manifesto publicado, e o restante da receita é o renderizado.
+
+| Situação | Resultado |
+|---|---|
+| Ausência, sem terminal | `prepared` com o comando de retomada; nenhum verificador criado |
+| Ausência, com terminal | o prompt `Set the Percival instance password:` e a confirmação; a senha não foi ecoada; verificador `0600` e diretório `auth` `0700` do usuário da composição; a senha em claro não está no arquivo |
+| Verificador inutilizável | `reconciliation`; o arquivo foi preservado byte a byte; o prompt não rodou |
+| Verificador utilizável | `compose up --detach --no-build --pull never nanobot-gateway` iniciou o gateway |
+
+`~/.nanobot` terminou com o mesmo conteúdo, o ambiente descartável foi removido com `down --purge-home` e o daemon do host não foi tocado.
+
+**Validação**
+
+Na IaC: `python3 -m unittest discover -s tests` com 139 testes, 10 pulados (`pwsh`), exit 0; assets em sincronia por `--check`. O `ruff check --select F,E9` sobre `scripts/` e `tests/` não acusa erro. Nada rodou em Windows ou macOS reais.
+
+**O que não foi executado**
+
+O percurso completo do instalador não foi ensaiado neste Engine: a política do core recusa 27.5.1, então o ensaio cobriu o gate da credencial e o início do gateway. O caminho legado do payload (sem terminal, sem `--non-interactive`) continua existindo: ele não pede a senha nem inicia o gateway. O `compose run` do host é a versão v5.8.1, e o `--no-build` que a receita antiga usava no CLI foi removido porque `compose run` não aceita essa flag.
 
 ### Credencial do Docker Hub — 2026-12-12
 
