@@ -537,7 +537,7 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
   `--bundle` e `--custom-trusted-root`, e o bootstrap compara o id
   `1492901350`. Evidência em
   [Fase 2 — Atestação offline](#fase-2--atestação-offline--2026-12-12).
-- [ ] Implementar um modo de inspeção sem efeitos, um modo guiado em
+- [x] Implementar um modo de inspeção sem efeitos, um modo guiado em
   terminal e flags para automação Linux. Usar `--inspect`,
   `--non-interactive` e operações explícitas de atualização e recuperação,
   com parâmetros PowerShell equivalentes.
@@ -552,6 +552,10 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
   bundle, mesmo usando arquivo local. Exibir etapa antes de download,
   pull e espera de saúde. Distinguir instalação preparada aguardando
   senha, saudável, recusada, recuperada e pendente de reconciliação.
+  **Executado em 12/12.** Os nomes, os estados e os códigos ficaram no
+  bootstrap e nos exemplos do bundle v1. `--inspect` verifica o arquivo
+  local e consulta o Engine sem claim nem payload. Evidência em
+  [Fase 2 — Modos do instalador](#fase-2--modos-do-instalador--2026-12-12).
 
 ### Compose, Engine e estado
 
@@ -2646,3 +2650,37 @@ também é recusado pelo bootstrap.
 **Ensaio na IaC**
 
 `python3 -m unittest tests/test_bundle.py tests/test_package_bundle.py tests/test_preflight.py tests/test_install_assets.py tests/test_attestation_offline.py`: 50 testes, 7 pulados, exit 0. Os assets foram regerados: `install-percival.sh` 103167 bytes, SHA-256 `5df85a1b286ed742…`; `install-percival.ps1` 106112 bytes, SHA-256 `3096a3ffd2f3870e…`. Commit da IaC: `020a77d`. Nada foi enviado ao remoto da IaC nem ao remoto do plano.
+
+### Fase 2 — Modos do instalador — 2026-12-12
+
+O bootstrap passou a ter quatro percursos sobre os mesmos assets. `--inspect`
+baixa ou lê o arquivo, verifica a atestação e faz uma consulta somente leitura
+(`docker info`). Termina com `result=inspected` e saída 0, sem payload, pull,
+claim ou escrita de estado. No terminal, sem `--non-interactive`, o guia pede
+`yes` antes do download e usa a mesma operação protegida. `--non-interactive`
+e `--operation install|update|recover` são o percurso de automação. No
+PowerShell, `-Inspect`, `-NonInteractive` e `-Operation` viram essas flags.
+
+A linha estável é `result=<nome> state=<estado>`, seguida de
+`diagnosis stage=<etapa> action=<retomada>`. A etapa é impressa antes do
+download, do pull e da espera de saúde.
+
+| Resultado | Estado | Saída |
+|---|---|---|
+| `inspected` | `inspected` | 0 |
+| `prepared` | `awaiting-password` | 10 |
+| `activated` | `healthy` | 0 |
+| `recovered` | `recovered` | 0 |
+| `reconciliation` | `reconciliation-pending` | 11 |
+| `refused` | `refused` | 2 |
+
+A saída 0 é a classe de sucesso. A automação separa inspeção, ativação e
+recuperação pelo `result=`. As entradas reservadas `PERCIVAL_FIXTURE_RESULT`
+(`awaiting-password`, `healthy`, `refused`, `recovered`,
+`reconciliation-pending`), `PERCIVAL_FIXTURE_STAGE` e
+`PERCIVAL_FIXTURE_GUIDED` não dispensam a verificação, inclusive com
+`--bundle-file`. O corpo real de pull, saúde e senha continua nas tasks
+seguintes de Compose e credencial; até lá a operação sem fixture executa o
+payload sob o claim já existente.
+
+`python3 -m unittest tests/test_bundle.py tests/test_package_bundle.py tests/test_preflight.py tests/test_install_assets.py tests/test_attestation_offline.py`: 57 testes, 8 pulados, exit 0. Os 8 pulados dependem de `pwsh`, ausente neste host; o mapeamento PowerShell foi conferido no texto do asset. Assets regerados: `install-percival.sh` 111453 bytes, SHA-256 `e02e3a799a4799ff2370cc29aea07e1b9a7e653ae7c40177ab3265e6abb360e9`; `install-percival.ps1` 115195 bytes, SHA-256 `01ec39f7105a9c299220fe9f17e5ed5f5dfacddba7c292292ab7ed37fd84cffd`.
