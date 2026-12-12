@@ -515,7 +515,7 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
   leitura v1. O empacotador deriva o manifesto, `release.json`, o modelo
   Compose e o texto da entrada da ficha da candidata. Evidência em
   [Fase 2 — Bundle schema 2 e empacotador](#fase-2--bundle-schema-2-e-empacotador--2026-12-12).
-- [ ] Fazer download sem token e verificar a atestação conforme
+- [x] Fazer download sem token e verificar a atestação conforme
   [A-011](../../../positronic-bean-IaC/docs/decisions/2026-10-30-iac-a011-bundle-provenance.md)
   antes de abrir o arquivo. O v1 chama `gh attestation verify` com
   `--repo`, `--signer-workflow` e `--source-ref`. Na preparação, verificar
@@ -532,6 +532,11 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
   Exercitar uma assinatura real e as recusas de arquivo alterado e de
   identidade incorreta.
   [Referência do `gh`](https://cli.github.com/manual/gh_attestation_verify) · [Verificação local da atestação](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/verify-attestations-offline)
+  **Executado em 12/12.** O `gh` em perfil limpo pede login, então a atestação
+  vai como asset `<arquivo>.tar.gz.attestation.jsonl`. A verificação usa
+  `--bundle` e `--custom-trusted-root`, e o bootstrap compara o id
+  `1492901350`. Evidência em
+  [Fase 2 — Atestação offline](#fase-2--atestação-offline--2026-12-12).
 - [ ] Implementar um modo de inspeção sem efeitos, um modo guiado em
   terminal e flags para automação Linux. Usar `--inspect`,
   `--non-interactive` e operações explícitas de atualização e recuperação,
@@ -2605,3 +2610,39 @@ A ficha usada no teste é sintética. A candidata `0.2.1-fc0fa46` ainda não foi
 empacotada com o digest homologado `sha256:cd1807958ab6b494…`, porque esse
 digest é de registry descartável e a publicação continua na Fase 5. Nada foi
 enviado a nenhum remoto.
+
+### Fase 2 — Atestação offline — 2026-12-12
+
+**O que a preparação mostrou**
+
+`gh` com `GH_CONFIG_DIR` vazio e sem `GH_TOKEN` responde que é preciso fazer
+login (exit 4) antes de consultar a API. O download anônimo por HTTPS do
+asset continua sem `Authorization`. A atestação passou a ser o asset
+`<arquivo>.tar.gz.attestation.jsonl` da mesma tag. A raiz Sigstore/GitHub
+está no script, em base64, com SHA-256
+`b751601b8a079b8cbacff365715fa4f4dd769f90aed105cf517debc3903fcd91`.
+
+**Publicação de prova em `p-bean-labs/positronic-apps`**
+
+O repositório saiu do vazio. O workflow
+`.github/workflows/attest-bundle.yml` usa
+`actions/attest-build-provenance` no commit `4d101475`. A tag `v0.0.1`
+(commit `1d42a15804bda627…`) atestou o arquivo, mas `gh release create`
+falhou por falta de checkout. A tag `v0.0.2` (commit
+`b31c7d160984eede57335d9ab33abed33ae7c08a5bea0ca13cdbdb1e5c5b09cf`, run
+`48977261891`) publicou `probe.tar.gz` (SHA-256 `cfa2fd9c4b1cee1c…`, 54
+bytes) e `probe.tar.gz.attestation.jsonl`. Não é release do produto.
+
+**Verificação sem conta**
+
+Com perfil limpo, `gh attestation verify` aceitou o par usando `--bundle`,
+`--custom-trusted-root`, o workflow `attest-bundle.yml` e
+`refs/tags/v0.0.2`. O certificado verificado traz
+`sourceRepositoryIdentifier` `1492901350`, a ref da tag e o
+`buildSignerURI` do workflow. O arquivo com um byte a mais e a ref
+`refs/tags/v9.9.9` foram recusados. Um `gh` falso que devolve o id `1`
+também é recusado pelo bootstrap.
+
+**Ensaio na IaC**
+
+`python3 -m unittest tests/test_bundle.py tests/test_package_bundle.py tests/test_preflight.py tests/test_install_assets.py tests/test_attestation_offline.py`: 50 testes, 7 pulados, exit 0. Os assets foram regerados: `install-percival.sh` 103167 bytes, SHA-256 `5df85a1b286ed742…`; `install-percival.ps1` 106112 bytes, SHA-256 `3096a3ffd2f3870e…`. Nada desta alteração da IaC foi commitado.
