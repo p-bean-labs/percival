@@ -643,12 +643,16 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
   (nome, owner, instalação e Engine ID) e o writer é removido pelo ID que
   este processo criou. O contrato compartilhado foi reescrito. Evidência em
   [Fase 2 — Exclusão do preflight](#fase-2--exclusão-do-preflight--2026-12-12).
-- [ ] Exercitar duas invocações sincronizadas em Engine descartável, com o
+- [x] Exercitar duas invocações sincronizadas em Engine descartável, com o
   mesmo ID e com IDs distintos. Exigir que apenas uma alcance o trecho
   protegido. Testar erro de inspeção e interrupção, inclusive com filho
   ativo, e liberar apenas o ID próprio depois que o escritor encerrar.
   Preservar claim e identidade após interrupção. Atualizar o runbook com
   as provas necessárias para intervenção sobre um writer residual.
+  **Executado em 12/12.** O comando protegido agora termina antes de o writer
+  ser liberado, e o runbook de writer residual está no contrato compartilhado.
+  Evidência em
+  [Fase 2 — Interrupção, inspeção e runbook](#fase-2--interrupção-inspeção-e-runbook--2026-12-12).
 - [ ] Fixar o local e o formato do registro privado da instalação na IaC.
   Associar o ID estável ao Engine, projeto e caminho absoluto de estado.
   Persistir a identidade inicial de forma retomável antes de reservar
@@ -2869,3 +2873,63 @@ O ensaio formal de duas invocações sincronizadas com IDs distintos, erro de
 inspeção e interrupção com filho ativo, e a atualização do runbook de writer
 residual continuam na task seguinte. Nada rodou em Windows ou macOS reais.
 Nada foi enviado a nenhum remoto: não houve push, tag nem publicação.
+
+### Fase 2 — Interrupção, inspeção e runbook — 2026-12-12
+
+**O que mudou no preflight compartilhado** (IaC)
+
+| Arquivo | Papel |
+|---|---|
+| `scripts/preflight.py` | SIGINT, SIGTERM e SIGHUP viram exceção; o comando protegido é encerrado e esperado antes da remoção do writer; os sinais ficam retidos durante `network create` e `network rm`, para que o processo sempre saiba o ID que criou; um writer próprio que não pode ser verificado é liberado pelo próprio ID; a saída é 128 + sinal, sem traceback. |
+| `docs/preflight.md` | Contrato atualizado com a semântica de interrupção e a seção de runbook para writer residual. |
+| `tests/test_preflight.py` | Dublê com falha de inspeção por nome e sonda de ordem; três testes novos. |
+| `bootstrap/install-percival.sh` | Asset regerado, 160 511 bytes, SHA-256 `888cd6b7…`. |
+| `bootstrap/install-percival.ps1` | Asset regerado, 164 602 bytes, SHA-256 `e2e10608…`. |
+
+**Ensaios no Engine descartável 27.5.1** (`dab8938b-c029-45ab-871a-f91f57714115`)
+
+Duas invocações com o mesmo ID, em sobreposição determinística e em lançamento
+simultâneo: exatamente uma alcançou o trecho protegido; a outra saiu com 2 e
+`active or stale writer lock`, sem executar o comando. O claim ficou preservado
+e não sobrou writer.
+
+Duas invocações com IDs distintos: exatamente uma alcançou o trecho protegido.
+Na sobreposição determinística a perdedora foi recusada na consulta somente
+leitura, com `already claimed`; no lançamento simultâneo, na aquisição do
+writer. O claim ficou com o ID vencedor e a identidade do Engine não mudou.
+
+Erro de inspeção injetado no writer recém-criado: recusa com `cannot inspect`,
+nenhum comando executado, writer removido pelo ID de 64 caracteres que o Engine
+devolveu e daemon sem claim. Erro de inspeção no claim, já sob exclusão: recusa,
+writer removido pelo próprio ID e claim preservado.
+
+Interrupção com filho ativo — SIGTERM, SIGINT no processo, SIGINT no grupo de
+processos e SIGHUP: o filho terminou antes de o writer ser removido, o que a
+sonda do duplo do CLI registrou como `gone` no instante do `network rm`; o
+writer foi removido pelo ID próprio; claim e `daemon-id` permaneceram intactos.
+
+Antes desta correção, o mesmo ensaio com SIGTERM deixava writer residual e o
+filho órfão continuava rodando até o fim; com SIGINT o writer era liberado, mas
+o processo encerrava por sinal e imprimia traceback.
+
+SIGKILL no preflight com filho ativo: writer residual, filho órfão ativo e a
+execução seguinte recusada sem alterar o daemon. Removido o ID exato, a mesma
+instalação voltou a concluir com 0 e o claim preservado.
+
+**Runbook**
+
+`docs/preflight.md` ganhou a seção `Runbook -- intervening on a residual
+writer`, com as provas exigidas antes de qualquer remoção: identificar a rede por
+ID, porque o filtro `name=` casa por substring; ler os três labels e conferir o
+`daemon-id` contra o Engine em uso; provar que nenhum processo do instalador está
+rodando e que nenhum container está ligado àquela rede; conferir o claim; remover
+apenas o ID registrado; reexecutar com o mesmo ID de instalação.
+
+**Validação**
+
+`python3 -m unittest discover -s tests` na IaC: 97 testes, 10 pulados, exit 0;
+os 10 pulados dependem de `pwsh`. Assets em sincronia por `--check`. No produto,
+`tests/mcp_docker/test_a011_consumer.py` continua passando contra o preflight
+compartilhado. Os três testes novos falham contra um preflight anterior e passam
+contra o atual. Nada rodou em Windows ou macOS reais. Nada foi enviado a nenhum
+remoto: não houve push, tag nem publicação.
