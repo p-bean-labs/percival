@@ -653,7 +653,7 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
   ser liberado, e o runbook de writer residual está no contrato compartilhado.
   Evidência em
   [Fase 2 — Interrupção, inspeção e runbook](#fase-2--interrupção-inspeção-e-runbook--2026-12-12).
-- [ ] Fixar o local e o formato do registro privado da instalação na IaC.
+- [x] Fixar o local e o formato do registro privado da instalação na IaC.
   Associar o ID estável ao Engine, projeto e caminho absoluto de estado.
   Persistir a identidade inicial de forma retomável antes de reservar
   permanentemente o daemon. Conferir claim, portas, labels e mounts
@@ -665,6 +665,11 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
   permissões. No Docker Desktop testar o bind real, com o caminho nativo
   da conta, e as proteções efetivas do sistema de arquivos. Manter
   `~/.nanobot` fora do fluxo de instalação.
+  **Executado em 12/12.** O local e o formato estão fixados em
+  [installation-record.md](../../../positronic-bean-IaC/docs/installation-record.md),
+  o registro é criado antes do claim e a preparação do estado roda sob a
+  exclusão do preflight. Evidência em
+  [Fase 2 — Registro privado e preparação do estado](#fase-2--registro-privado-e-preparação-do-estado--2026-12-12).
 - [ ] Com os escritores parados, executar `onboard` somente quando faltar
   `config.json` em estado novo ou reconhecido como inicialização incompleta.
   Em configuração existente, a CLI pode oferecer sobrescrita e `--refresh`
@@ -2933,3 +2938,77 @@ os 10 pulados dependem de `pwsh`. Assets em sincronia por `--check`. No produto,
 compartilhado. Os três testes novos falham contra um preflight anterior e passam
 contra o atual. Nada rodou em Windows ou macOS reais. Nada foi enviado a nenhum
 remoto: não houve push, tag nem publicação.
+
+### Fase 2 — Registro privado e preparação do estado — 2026-12-12
+
+**O que foi entregue na IaC**
+
+| Arquivo | Papel |
+|---|---|
+| `scripts/installation_record.py` | Local e formato fixados do registro privado, decisão `new`/`resume`/`reconcile`, criação exclusiva e o stage protegido que prepara o estado sob a exclusão. |
+| `scripts/install_bootstrap.py` | Gate do registro antes do claim, stage materializado como comando do preflight, `--adopt-state`, relatório somente leitura no `--inspect`. |
+| `scripts/distribution_compose.py` | Os dois serviços carregam o label da instalação, exigido na avaliação da receita. |
+| `scripts/build_install_assets.py` | Embute `installation_record` e expõe as fontes embutidas ao bootstrap, que materializa o stage a partir delas. |
+| `docs/installation-record.md` | Contrato do registro, da reconciliação e do stage. |
+| `tests/test_installation_record.py` | 18 testes do registro e do stage, com dublê de Docker. |
+| `tests/test_install_assets.py` | HOME isolado; registro, reconciliação, adoção e `~/.nanobot` intocado. |
+| `bootstrap/install-percival.sh` e `.ps1` | Assets regerados. |
+
+**Local e formato**
+
+O registro fica fora do bind de estado: `~/.config/pblabs/percival/installation.json`
+no POSIX e `%APPDATA%\pblabs\percival\installation.json` no Windows, com
+diretório `0700` e arquivo `0600`. O formato é
+`pblabs-installation-record/v1`, com chaves ordenadas, ASCII e fim de linha
+final: `schema`, `installation_id`, `engine_id`, `project`, `state_path`,
+`host_user` e `created_at`. O arquivo é criado com `O_CREAT | O_EXCL`,
+`flush` e `fsync`, e nunca é reescrito para outra identidade.
+
+**Ordem da operação**
+
+O registro é criado **antes** de o daemon ser reservado. Depois, sob a exclusão
+do preflight, o stage gerado confirma o endpoint e o Engine ID, procura outro
+escritor, relê o claim por nome exato, cria `~/.percival`, prova o bind e
+finalmente substitui a si mesmo pelo payload, de modo que a exclusão, o
+tratamento de sinais e o código de saída continuam cobrindo a operação inteira.
+
+**Ensaio no Engine descartável 27.5.1** (`5ddd8d96-23e1-462e-99d5-67819c405439`)
+
+O registro foi escrito com o claim ainda ausente; diretório `0700`, arquivo
+`0600`, e a identidade ligada ao Engine, ao projeto `percival` e ao caminho
+absoluto do estado. O stage criou `~/.percival` com modo `0700` e dono
+`1000:1000`, provou o bind nos dois sentidos — o container leu o nonce que o
+host escreveu, reportou `1000:1000` como usuário efetivo e escreveu um segundo
+nonce que o host leu —, mediu `foreign-write=denied` e terminou sem deixar
+arquivos de prova. O payload rodou sob a mesma exclusão e o writer foi removido
+pelo ID criado.
+
+A segunda execução retomou com a mesma identidade. Um container publicando
+`127.0.0.1:18790` sob o projeto Compose `nanobot` foi recusado como outro
+escritor, com a menção à instalação via checkout e sem executar o payload; um
+container ligando o mesmo caminho de estado também foi recusado; um container com
+o label desta instalação e o projeto `percival` não foi tratado como escritor.
+
+Com estado contendo dados e sem registro, a decisão foi `reconcile` e nada foi
+criado, lido ou movido; com `--adopt-state` o vínculo foi registrado e o
+`config.json` permaneceu idêntico. `~/.nanobot` existed antes do ensaio e
+terminou com o mesmo conteúdo e os mesmos arquivos.
+
+**Defeito encontrado no ensaio**
+
+A primeira versão lia apenas a porta do container em `PortBindings` e não
+recusou o escritor que publicava a porta `18790` do host. A leitura passou a
+considerar também o `HostPort` de cada binding, com teste próprio.
+
+**Validação**
+
+`python3 -m unittest discover -s tests` na IaC: 120 testes, 10 pulados, exit 0;
+os 10 pulados dependem de `pwsh`. Assets em sincronia por `--check`. No produto,
+`tests/mcp_docker/test_a011_consumer.py` continua passando contra o preflight
+compartilhado. O percurso completo do instalador não foi exercitado neste
+Engine: a política do core recusa 27.5.1, então o ensaio cobriu o gate do
+registro, o preflight e o stage. O caminho legado do payload mantém o estado
+com o próprio payload e não roda a prova de bind; a recuperação não puxa imagem
+e reporta `bind=unproven`. Nada rodou em Windows ou macOS reais: o caminho
+nativo da conta e as proteções efetivas do Docker Desktop seguem por provar.
+Nada foi enviado a nenhum remoto: não houve push, tag nem publicação.
