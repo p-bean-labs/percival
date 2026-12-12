@@ -559,7 +559,7 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
 
 ### Compose, Engine e estado
 
-- [ ] Entregar um Compose de distribuição derivado de
+- [x] Entregar um Compose de distribuição derivado de
   [docker-compose.yml](../../docker-compose.yml) e do
   [overlay D-6](../../../positronic-bean-IaC/compose/percival.deploy.yml).
   Fixar gateway e CLI à mesma referência `tag@sha256:…` e
@@ -590,6 +590,10 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
   para o core e provar o limite de rede no ensaio Linux. O gate 27.x de
   compatibilidade do broker continua no Plano 04.
   [Entrypoint](../../entrypoint.sh) · [Publicação de portas no Docker](https://docs.docker.com/engine/network/port-publishing/)
+  **Executado em 12/12.** A receita fica no bootstrap, validada com
+  `docker compose config` antes do pull, e o ensaio Linux provou o limite
+  de loopback no Engine 29.10.1. Evidência em
+  [Fase 2 — Compose de distribuição](#fase-2--compose-de-distribuição--2026-12-12).
 - [ ] Resolver e fixar contexto, endpoint local e Engine ID desde a
   primeira leitura até a última operação, inclusive no payload e na
   recuperação. Passar a mesma seleção explícita ao Compose e ao preflight,
@@ -2684,3 +2688,41 @@ seguintes de Compose e credencial; até lá a operação sem fixture executa o
 payload sob o claim já existente.
 
 `python3 -m unittest tests/test_bundle.py tests/test_package_bundle.py tests/test_preflight.py tests/test_install_assets.py tests/test_attestation_offline.py`: 57 testes, 8 pulados, exit 0. Os 8 pulados dependem de `pwsh`, ausente neste host; o mapeamento PowerShell foi conferido no texto do asset. Assets regerados: `install-percival.sh` 111453 bytes, SHA-256 `e02e3a799a4799ff2370cc29aea07e1b9a7e653ae7c40177ab3265e6abb360e9`; `install-percival.ps1` 115195 bytes, SHA-256 `01ec39f7105a9c299220fe9f17e5ed5f5dfacddba7c292292ab7ed37fd84cffd`. Commit da IaC: `e2d2854`. Nada foi enviado ao remoto da IaC nem ao remoto do plano.
+
+### Fase 2 — Compose de distribuição — 2026-12-12
+
+O bootstrap renderiza a receita a partir de `release.json`. Gateway e CLI
+recebem a mesma referência `tag@sha256:…` e `platform: linux/amd64`. O bind
+de estado é longo, com `create_host_path: false`, em
+`/home/nanobot/.percival`. As portas são `127.0.0.1:18790` e
+`127.0.0.1:8765`. Os dois serviços ficam com `init: true`, raiz somente
+leitura, tmpfs, `cap_drop: ALL` e `no-new-privileges`, e com usuário
+numérico diferente de root. O gateway conserva `gateway`,
+`PERCIVAL_DOCKER_GATEWAY_HOST=0.0.0.0`, 60 s de parada,
+`mem_limit: 2048m` e `memswap_limit: 2560m`. O CLI fica no perfil `cli`,
+sem portas, healthcheck ou restart.
+
+O projeto, o arquivo, o diretório e o env file são explícitos. `COMPOSE_*`
+e `DOCKER_DEFAULT_PLATFORM` saem do ambiente desse comando, e o `.env` ao
+lado da receita não é lido. `docker compose config --quiet` e o JSON rodam
+antes do pull. A avaliação exige os dois serviços, o digest, a plataforma,
+o usuário, as portas, o bind, os privilégios e a ausência de `build:` e de
+socket Docker. Os testes de integração reaplicam
+`check_compose_contract.py` sobre o JSON renderizado. O pull é o digest
+fixado, com `compose pull --ignore-buildable`. A ativação seguinte usa
+`up --no-build --pull never` e `run --rm --no-build --pull never`. O
+gateway não foi iniciado: senha e espera de saúde continuam nas tasks
+seguintes. Caminhos com espaço, `C:\Users\Bill User\…` e `D:/…` foram
+renderizados e conferidos no JSON.
+
+O core recusa backend que não seja Linux e Engine anterior a 28.0.0, porque
+a Docker documenta alcance no mesmo segmento L2 antes dessa versão. O gate
+27.x do broker permanece no Plano 04. No ensaio deste host o Engine aceito
+foi **29.10.1**, `OSType` `linux`, backend de armazenamento `overlayfs`,
+sistema Omarchy. `compose create --no-build --pull never` aplicou
+`HostConfig.Memory` 2147483648 e `MemorySwap` 2684354560. Um listener em
+`127.0.0.1:39876` aceitou conexão no loopback e recusou `192.168.0.227`,
+o endereço global da máquina. O container de prova foi removido. As portas
+canônicas não ficaram ocupadas.
+
+`python3 -m unittest tests/test_bundle.py tests/test_package_bundle.py tests/test_preflight.py tests/test_install_assets.py tests/test_attestation_offline.py tests/test_distribution_compose.py`: 66 testes, 8 pulados, exit 0. Os 8 pulados dependem de `pwsh`. Assets regerados: `install-percival.sh` 133785 bytes, SHA-256 `0aa81d9d6d825ecad32d1f7b7355d495ceb8f175eeec66173dbba129fc69853c`; `install-percival.ps1` 137527 bytes, SHA-256 `7d18eee54b7c132959e7bd169c22b0cbdd0bd44aea9cf2653a187230398c4960`. Commit da IaC: `c41dfa7`. Nada foi enviado ao remoto da IaC nem ao remoto do plano.
