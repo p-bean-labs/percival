@@ -765,7 +765,15 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
 
 ## Fase 3 — Ensaiar reexecução, falha e recuperação
 
-- [x] Usar duas candidatas identificadas no Linux. Instalar A em estado
+**Revisão em andamento, 2026-12-13:** os resultados abaixo são históricos,
+não comprovam os critérios completos. Em especial, a troca e o backup foram
+orquestrados pelo harness, não pelo instalador; a classificação de
+compatibilidade comparou apenas major/minor. A retomada não implementava
+reconciliação das identidades antes de sobrescrever a tentativa. A recuperação
+automática tampouco estava implementada. Ver
+[revisão da Fase 3](#fase-3--revisão-dos-ensaios--2026-12-13).
+
+- [ ] Usar duas candidatas identificadas no Linux. Instalar A em estado
   descartável, abrir a WebUI, autenticar, gravar dados de teste, reiniciar e
   repetir A. Usar registro e verificador existentes na reexecução.
   **Executado em 13/12, com outra candidata.** A WebUI, a autenticação, os
@@ -776,7 +784,7 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
   IaC exige. O percurso foi executado com a candidata `0.2.1-06f705a`.
   Evidência em
   [Fase 3 — Ensaio de reexecução, troca e falha](#fase-3--ensaio-de-reexecução-troca-e-falha--2026-12-13).
-- [x] Validar e adquirir B antes de interromper A. Registrar a intenção de
+- [ ] Validar e adquirir B antes de interromper A. Registrar a intenção de
   troca sob exclusão, conservar o Compose e o digest anteriores e
   reconciliar trabalho ativo antes de parar os escritores do estado.
   Classificar a compatibilidade. Quando B puder alterar dados de forma
@@ -788,12 +796,12 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
   compatibilidade, a intenção de troca registrada sob exclusão, a conservação
   do Compose e do digest anteriores, a parada dos escritores, o backup
   consistente e a nota de restauração passaram.
-- [x] Ativar B e verificar dados, porta e identidade após a troca. O
+- [ ] Ativar B e verificar dados, porta e identidade após a troca. O
   ensaio entre tags públicas fica para a segunda versão publicada.
   **Executado em 13/12.** A ativação, os dados, as duas portas e a
   correlação da identidade passaram, e o Compose da geração anterior ficou
   preservado.
-- [x] Injetar falha de pull, porta ocupada (com listener descartável nas
+- [ ] Injetar falha de pull, porta ocupada (com listener descartável nas
   portas canônicas, já que o Percival vivo foi autorizado a ser removido),
   health incorreto, concorrência e interrupções após preparar o estado e após
   subir B antes de gravar o lock. Em cada caso, conferir o último lock saudável
@@ -3614,3 +3622,41 @@ O ensaio entre tags públicas continua para a segunda versão publicada. O
 registry do ensaio é o interno do Engine descartável, não o da distribuição
 pública. Nada rodou em Windows ou macOS reais. Nada foi enviado a nenhum
 remoto: não houve push, tag nem publicação.
+
+### Fase 3 — Revisão dos ensaios — 2026-12-13
+
+Revisão inicial das fontes da IaC em `976e47f` e dos scripts preservados em
+`.worktrees/iac-phase3/`, sem repetir mutação no Engine. Os 139 checks do
+registro anterior descrevem o harness, não demonstram que o instalador
+implemente todas as garantias da Fase 3:
+
+- `items_1_3.py` interrompe o instalador, para o gateway e copia o backup
+  diretamente. A classificação compara somente major/minor; isso não prova
+  compatibilidade de dados ou backup automático sob exclusão.
+- `items_4_6.py` remove o writer após verificações do harness e chama o
+  instalador novamente. O stage substituía a tentativa anterior sem primeiro
+  reconciliar suas identidades; o ensaio não demonstra retomada segura.
+- O modo `recover` pulava pull e preparação e podia reportar `recovered` sem
+  restaurar a imagem, o backup ou verificar saúde. Código de saída zero sem
+  status de ativação também podia ser apresentado como sucesso.
+- A candidata antiga `fc0fa46` permanece incompatível com o contrato atual;
+  as provas antigas da imagem não qualificam automaticamente `06f705a`.
+
+Correção local provisória na IaC: a recuperação automática é recusada em vez
+de reportar sucesso; uma tentativa preexistente ou troca para outro digest é
+recusada antes da preparação de estado, preservando os registros; sucesso
+exige status de ativação saudável. Os assets foram regerados. Commit da IaC:
+`356b114` (`fix(install): refuse unsafe recovery and deployment swaps`). Essa contenção
+**não implementa** troca, recuperação ou reconciliação. Em particular, também
+interrompe a retomada automática após senha pendente ou interrupção: é uma
+limitação deliberada até existir reconciliação segura. Não remover o registro
+de tentativa ou o writer sem seguir o procedimento de identidade apropriado.
+Os quatro itens acima voltam a abertos para revisão e novos ensaios.
+
+Validação local da IaC: `env -u OPENCODE_SERVER_PASSWORD python3 -m unittest
+discover -s tests` passou com 197 testes, 10 pulados, antes do último teste
+de recusa de recuperação; os módulos afetados foram executados novamente com
+86 testes, 10 pulados, incluindo esse teste. A variável foi excluída do
+processo de teste porque a fixture de credencial rejeita qualquer variável
+de ambiente com `PASSWORD` no nome. O gerador passou com `--check` e
+`git diff --check` passou. `ruff` não está no PATH; lint não executado.
