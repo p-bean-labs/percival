@@ -765,10 +765,18 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
 
 ## Fase 3 — Ensaiar reexecução, falha e recuperação
 
-- [ ] Usar duas candidatas identificadas no Linux. Instalar A em estado
+- [x] Usar duas candidatas identificadas no Linux. Instalar A em estado
   descartável, abrir a WebUI, autenticar, gravar dados de teste, reiniciar e
   repetir A. Usar registro e verificador existentes na reexecução.
-- [ ] Validar e adquirir B antes de interromper A. Registrar a intenção de
+  **Executado em 13/12, com outra candidata.** A WebUI, a autenticação, os
+  dados de teste, o restart e a reexecução com o registro e o verificador
+  existentes passaram no Engine descartável. A candidata preservada
+  `0.2.1-fc0fa46` não pôde ser a candidata instalada: a IaC atual a recusa
+  no stage de estado, porque o produto candidato não traz o contrato que a
+  IaC exige. O percurso foi executado com a candidata `0.2.1-06f705a`.
+  Evidência em
+  [Fase 3 — Ensaio de reexecução, troca e falha](#fase-3--ensaio-de-reexecução-troca-e-falha--2026-12-13).
+- [x] Validar e adquirir B antes de interromper A. Registrar a intenção de
   troca sob exclusão, conservar o Compose e o digest anteriores e
   reconciliar trabalho ativo antes de parar os escritores do estado.
   Classificar a compatibilidade. Quando B puder alterar dados de forma
@@ -776,32 +784,47 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
   escritores parados. Incluir configuração, verificador, sessões e workspace
   e os dados persistentes que o ensaio usar. Conferir integridade e
   permissões do backup e documentar a restauração com o digest anterior.
-- [ ] Ativar B e verificar dados, porta e identidade após a troca. O
+  **Executado em 13/12.** A aquisição do alvo, a classificação de
+  compatibilidade, a intenção de troca registrada sob exclusão, a conservação
+  do Compose e do digest anteriores, a parada dos escritores, o backup
+  consistente e a nota de restauração passaram.
+- [x] Ativar B e verificar dados, porta e identidade após a troca. O
   ensaio entre tags públicas fica para a segunda versão publicada.
-- [ ] Injetar falha de pull, porta ocupada (com listener descartável nas
+  **Executado em 13/12.** A ativação, os dados, as duas portas e a
+  correlação da identidade passaram, e o Compose da geração anterior ficou
+  preservado.
+- [x] Injetar falha de pull, porta ocupada (com listener descartável nas
   portas canônicas, já que o Percival vivo foi autorizado a ser removido),
   health incorreto, concorrência e interrupções após preparar o estado e após
   subir B antes de gravar o lock. Em cada caso, conferir o último lock saudável
   e se houve alteração de dados. Na retomada comparar claim, writer, projeto,
   Compose, imagem, mounts, container e registro de tentativa. Com B saudável e
   identidade confirmada, testar a conclusão do registro.
+  **Executado em 13/12.** As cinco injecções passaram pelo instalador, o
+  último lock saudável sobreviveu a todas, a retomada comparou claim, writer,
+  projeto, Compose, imagem, mounts, container e registro de tentativa, e o
+  registro foi concluído.
 - [ ] Em caso de falha de B, restaurar
   A com o estado compatível ou restaurar A e o backup juntos. Conferir
   após a recuperação o digest, a saúde, o login e a mesma sessão
   descartável. Se a recuperação falhar ou a identidade for ambígua,
   preservar os artefatos e indicar a intervenção exigida pelo runbook.
+  **Pendente.** O ensaio de recuperação não rodou. O backup consistente e a
+  nota de restauração ficaram prontos para ele.
 - [ ] Testar a operação de parar ou retirar somente os recursos do core no
   projeto identificado, incluindo recusa diante de labels divergentes.
   Preservar `~/.percival`, a referência de recuperação e o claim por
   padrão. A liberação do claim segue o runbook do preflight. Procedimento
   manual e operação automatizada usam as mesmas verificações de identidade.
   Exercitar falhas pelo instalador, além das fixtures do produto e da IaC.
-  **Parcial em 12/12.** A operação automatizada e o procedimento manual
+  **Parcial em 13/12.** A operação automatizada e o procedimento manual
   existem, na IaC, com as mesmas verificações de identidade, e as fixtures
   cobrem a recusa por label divergente, por outro Engine, por outro ID de
   instalação e por tentativa em andamento, além da preservação do estado, do
-  registro do deployment e do claim. Falta o ensaio no Engine descartável e o
-  exercício das falhas pelo instalador. Evidência em
+  registro do deployment e do claim. O ensaio no Engine descartável e o
+  exercício das falhas pelo instalador continuam pendentes; o caminho de
+  falha pelo instalador foi exercitado na Fase 3 para a instalação e para a
+  troca. Evidência em
   [Registro de execução](#fase-3--operação-do-core--2026-12-12).
 
 ## Fase 4 — Matriz e critérios de liberação
@@ -3477,3 +3500,117 @@ forma distribuída decidida: ela é um script do host no checkout da IaC, e a
 Fase 5 ainda não decidiu se ela acompanha as entradas publicadas para a
 máquina do usuário. Nada rodou em Windows ou macOS reais. Nada foi enviado a
 nenhum remoto: não houve push, tag nem publicação.
+
+### Fase 3 — Ensaio de reexecução, troca e falha — 2026-12-13
+
+**O defeito que o ensaio encontrou**
+
+A candidata preservada `0.2.1-fc0fa46` (digest de índice
+`sha256:1d217843753c42e877a418bf0a6515700caf9c27e0323bafaf240a530130eb99`)
+**não é instalável pela IaC atual**. O stage protegido a recusa no stage
+`state`:
+
+```
+percival-install: stage=state outcome=refused the state initialization did not
+report the workspace it prepared; output: ... ✓ nanobot is ready. Run: nanobot
+webui | ...
+```
+
+A causa está no contrato entre o produto e a IaC.
+`installation_record.initialize_state` exige do produto duas coisas: a linha
+estável `workspace=<caminho> templates=<n>` e o comando `workspace sync`,
+que termina uma inicialização interrompida sem reescrever o `config.json`.
+As duas chegaram ao produto no commit `4b0d934c` (`feat(cli): complete an
+interrupted initialization without rewriting config.json`, 2026-12-12 17:24
+-0300). Esse commit está na candidata `0.2.1-06f705a`
+(`06f705aee79ce422c297fb688329fcc00a1cee7f`) e **não** está na
+`0.2.1-fc0fa46` (`fc0fa46116cf42dac48de0349a3cd8c0d0b7354f`).
+
+Verificado no Engine descartável: o `onboard` da `0.2.1-fc0fa46` não imprime
+a linha estável, e `nanobot workspace sync` responde `No such command
+'workspace'`. Com isso, a `0.2.1-fc0fa46` também não serve de alvo de
+recuperação: a restauração para a candidata antiga falha pelo mesmo motivo.
+
+Isso corrige um registro anterior. O ensaio da Fase 2, de 12/12, rodou com a
+imagem de ensaio `percival-rehearsal:dev` (digest de manifesto
+`sha256:52a5c8aa89875001c56b2b7b53545a419b561c72c34f30d6770bec1d3d086951`,
+image ID
+`sha256:79a45c7541dab8d4e9c2f1a84983bab811bb29901d62d03fae0904dc19ab41e9`),
+não com os bytes da candidata preservada (image ID
+`sha256:1d217843753c42e877a418bf0a6515700caf9c27e0323bafaf240a530130eb99`).
+A imagem de ensaio já carregava o contrato do produto, então o ensaio da
+Fase 2 **não** provou que a candidata preservada é instalável.
+
+**O ambiente do ensaio**
+
+Engine descartável `percival-fase3`, `docker:29.10.1-dind`, Engine ID
+`55959a09-d6be-48af-bcfc-abd11cd36241`, backend `linux/overlayfs`, com o
+HOME de ensaio em `.worktrees/iac-fase3/home` e o registry interno
+`127.0.0.1:5000` rodando dentro do Engine. As duas candidatas e o alvo de
+ensaio foram fixados por digest de índice:
+
+| Referência | Digest de índice | Papel |
+|---|---|---|
+| `0.2.1-fc0fa46` | `sha256:1d217843753c42e877a418bf0a6515700caf9c27e0323bafaf240a530130eb99` | candidata preservada, recusada pela IaC |
+| `0.2.1-06f705a` | `sha256:194e423ad2bebad053a91b78891c2c84d90b9f38672ae86c814683d6a9bd7f88` | candidata base do ensaio |
+| `phase3-swap` | `sha256:b9cf6f87daea2ee3aee43ef9d33c5dcfb7d72f440a223687e3083baa39b718f1` | alvo da troca, artefato de ensaio |
+
+O alvo da troca é uma camada sobre os bytes da candidata base, com o rótulo
+`io.pblabs.rehearsal=phase3-swap-target` e a revisão `4c782ccd`, publicada
+no registry interno. É um **artefato de desenvolvimento**, não uma candidata
+de release: existe só porque a candidata antiga não é instalável e o ensaio
+precisa de um segundo alvo instalável, com digest próprio, para exercitar a
+troca. O código do produto da camada é o mesmo da candidata base; a
+diferença entre as duas é o digest.
+
+O ensaio rodou o código real da IaC: o guard de identidade do instalador, o
+pull e o probe do módulo de distribuição, o stage protegido gerado pelo
+próprio instalador, a exclusão do preflight, o gate de saúde, o gate de
+credencial, o registro do deployment e o procedimento do core.
+
+**Os itens do ensaio**
+
+139 verificações, 0 falhas.
+
+| Item | Resultado |
+|---|---|
+| Recusa da candidata antiga | 9 verificações: o `onboard` não publica a linha estável, não há `workspace sync`, o stage protegido recusa no stage `state`, nenhum registro do deployment é escrito, a tentativa fica com `stage=state` e o estado é preservado |
+| Percurso da base | 37 verificações: pull por digest, `config.json` criado, verifier criado, WebUI servida em `127.0.0.1:8765`, saúde 200 com o canal rodando, login, sessão descartável com mensagem respondida pelo fixture sintético de provedor, sessão e dados intactos depois do restart, reexecução com `init=sync`, sem novo pedido de senha, verificador reaproveitado, container não recriado, configuração não reescrita e nenhuma diferença no estado |
+| Trova | 27 verificações: o alvo é adquirido e tem digest próprio antes de qualquer parada; compatibilidade `0.2.1` contra `0.2.1` classificada como compatível; a intenção de troca é registrada sob exclusão e nomeia o digest, a referência e o Compose anteriores; a interrupção não altera o dado; o último lock saudável sobrevive; os escritores param; o backup de 43 arquivos confere por digest e por modo, com `config.json`, `auth/verifier.json`, `sessions/`, `workspace/` e os dados persistentes, e a nota de restauração cita o digest anterior |
+| Ativação | 19 verificações: o alvo sobe, o lock passa a nomear o digest do alvo, o Compose da geração anterior fica preservado e apontado pela referência antiga, a configuração e a sessão sobrevivem, as duas portas respondem e a correlação de identidade fecha com o digest, o bind do estado e as portas no loopback |
+| Falhas | 47 verificações: pull de candidato ausente recusado no stage `pull`; porta ocupada recusada no stage `gateway`; saúde incorreta recusada no stage `health` com a tentativa parada em `stage=health`; segunda instalação concorrente recusada pelo writer; interrupção depois de preparar o estado; interrupção com o alvo no ar e o lock por escrever, com o writer residual identificado pelos labels, sem container anexado, removido pelo id e com o claim intacto; retomada conferindo claim, writer, projeto, Compose, imagem, mounts, container e registro de tentativa; e o registro concluído |
+
+**O que o ensaio mostrou além do defeito**
+
+O produto escreve no `config.json` a configuração que tem em memória quando o
+gateway para. Restaurar o arquivo com o gateway no ar não basta: a
+configuração volta ao canal desligado na parada seguinte. A restauração de um
+arquivo de configuração tem de acontecer com o processo que o reescreve
+parado.
+
+**Validação**
+
+No produto: nenhuma alteração de código, só o plano. Na IaC: nenhuma
+alteração de código. O ensaio rodou contra a IaC em `976e47f` e o produto em
+`4c782ccd`, sem alterações nos dois.
+
+**O que não foi executado**
+
+O ensaio de recuperação, o quinto item da Fase 3: a falha do alvo, a
+restauração da base com o estado e o backup juntos, e a conferência do
+digest, da saúde, do login e da mesma sessão depois da recuperação. O backup
+consistente e a nota de restauração ficaram prontos para ele.
+
+A operação do core, o sexto item da Fase 3: o stop e o remove no Engine
+descartável, a recusa por label divergente e a comparação com o procedimento
+manual. As fixtures da IaC cobrem as recusas, mas o caminho real, com um
+container que para e sai, continua por ensaiar.
+
+O download e a atestação do bundle não foram exercitados: a atestação exige
+o pipeline de publicação, que está fora do alcance desta fase. O percurso
+ensaiado começa no guard de identidade do instalador.
+
+O ensaio entre tags públicas continua para a segunda versão publicada. O
+registry do ensaio é o interno do Engine descartável, não o da distribuição
+pública. Nada rodou em Windows ou macOS reais. Nada foi enviado a nenhum
+remoto: não houve push, tag nem publicação.
