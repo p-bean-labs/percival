@@ -1,6 +1,6 @@
 # Percival 10 — Implementação da instalação na máquina do usuário
 
-**Data** 2026-12-11 · **Estado** aberto, Fases 0 a 2 concluídas, Fase 3 em andamento — primeira task executada em 13/12 com a candidata `0.2.1-614298e` e segunda, terceira, quarta, quinta e sexta tasks executadas em 13/12 com a candidata `0.2.1-921caf9` —, Fase 3.1 em andamento (T1, T2, T4, T7 e T11 concluídas; T3, T5, T6, T9, T10 e T12 parciais), Fases 4 e 5 por iniciar
+**Data** 2026-12-11 · **Estado** aberto, Fases 0 a 2 concluídas, Fase 3 em andamento — primeira task executada em 13/12 com a candidata `0.2.1-614298e` e segunda, terceira, quarta, quinta e sexta tasks executadas em 13/12 com a candidata `0.2.1-921caf9` —, Fase 3.1 em andamento (T1, T2, T3, T4, T7 e T11 concluídas; T5, T6, T9, T10 e T12 parciais), Fases 4 e 5 por iniciar
 
 **Revisão técnica** 2026-12-11, a partir dos checkouts locais registrados abaixo
 
@@ -120,7 +120,7 @@ checkout da distribuição Docker.
 | Workspace | Base local da revisão |
 |---|---|
 | Produto | `257f0b0834a473fa49168089252b95b72884d6dc`, base desta revisão, doze commits à frente de `origin/main` (`06f705ae…`) antes deste commit e sem push. Remote `origin` em `git@github.com-pblabs:p-bean-labs/percival.git`. A candidata da Fase 3 foi construída em `614298e5…`, que está nessa história. |
-| IaC | `6f76a6f5d22855cf087b97ec7bf67dae41ff05f8`, árvore limpa, sete commits à frente de `origin/main` (`662616b…`) e sem push. Remote `origin` em `git@github.com-pblabs:p-bean-labs/positronic-bean-IaC.git`. `356b114` era a contenção que recusava troca, retomada e recuperação automáticas; a troca, a retomada e a recuperação existem desde `880df4c`, e a operação do core recusa enquanto a exclusão do preflight está segurada desde `6f76a6f`; ver [Fase 3.1](#fase-31--implementar-na-iac-o-ciclo-de-vida-que-a-fase-3-exige). |
+| IaC | `a58c06fdd49df509314bcc9ef71ec64966ba9aac`, árvore limpa, oito commits à frente de `origin/main` (`662616b…`) e sem push. Remote `origin` em `git@github.com-pblabs:p-bean-labs/positronic-bean-IaC.git`. `356b114` era a contenção que recusava troca, retomada e recuperação automáticas; a troca, a retomada e a recuperação existem desde `880df4c`, a operação do core recusa enquanto a exclusão do preflight está segurada desde `6f76a6f`, e a prova de identidade é compartilhada com `lifecycle.py` desde `a58c06f`; ver [Fase 3.1](#fase-31--implementar-na-iac-o-ciclo-de-vida-que-a-fase-3-exige). |
 | Site | `5627f12ae03cf637ac4d012da238498763fea223`, árvore limpa. Remote `origin` em `git@github.com:bill-kopp-ai-dev/pblabs-landing-pages.git`, na conta pessoal; a chave da conta dona não tem acesso a esse repositório. |
 
 | Área | O que o código entrega hoje | Lacuna para este plano |
@@ -959,11 +959,7 @@ task seguinte só começa quando a anterior está verde.
   consegue lê-los.
   **Prova:** fixtures da IaC para cada classificação e para a imagem que não
   publica contrato.
-- [ ] **T3 — IaC: identidade compartilhada e reconciliação.**
-  **Parcial em 13/12.** `scripts/lifecycle.py` entrega `reconcile` e
-  `stop_writers`, e a reconciliação roda no stage protegido antes de qualquer
-  parada. `core_service.py` ainda não delega: o procedimento manual e a
-  operação automatizada continuam com a sua própria prova de identidade.
+- [x] **T3 — IaC: identidade compartilhada e reconciliação.**
   `scripts/lifecycle.py` recebe de `core_service.py` a prova de identidade
   — registro da instalação contra registro do deployment, Engine conferido,
   containers do projeto contra os labels e o bind do estado — e acrescenta
@@ -978,6 +974,15 @@ task seguinte só começa quando a anterior está verde.
   **Prova:** fixtures da IaC para os três resultados e para cada divergência
   — `installation_id`, `engine_id`, `project`, `state_path` e o digest
   em execução.
+  **Concluída em 13/12.** A prova de identidade passou a viver em
+  `scripts/lifecycle.py` e `core_service.py` só delega: as mensagens de recusa
+  não mudaram e `stop_writers` deixou de importar `core_service`. `reconcile()`
+  lê a tentativa em disco e a compara com a instalação viva; `concluded` passou
+  a exigir o deployment no ar, e não apenas o registro saudável nomeando o alvo
+  da tentativa, e o item da imagem nomeia o digest em execução. A ambiguidade
+  preserva os registros e a recusa do stage nomeia `docs/recovery.md`.
+  Evidência em
+  [Fase 3.1 — T3](#fase-31--t3-identidade-compartilhada-e-reconciliação--2026-12-13).
 - [x] **T4 — IaC: backup e restauração do estado.**
   `scripts/state_backup.py` copia o estado com os escritores parados e grava
   um manifesto com o SHA-256 e o modo de cada arquivo; `restore()` repõe o
@@ -4773,8 +4778,10 @@ A operação continua sendo um script do host no checkout da IaC: a Fase 5 ainda
 não decidiu se ela acompanha as entradas publicadas para a máquina do usuário.
 A recusa por outro Engine, por outro ID de instalação no registro e por
 registro do deployment ausente continua coberta por fixture, não por ensaio: o
-ensaio tem um Engine só. `core_service.py` ainda não delega a prova de
-identidade a `lifecycle.py` (T3). A recuperação de um core removido foi
+ensaio tem um Engine só. A prova de identidade, que na data desta task ainda
+era própria de `core_service.py`, passou a ser compartilhada com `lifecycle.py`
+na T3 (`a58c06f`), e o ensaio foi repetido contra a operação delegada com o
+mesmo resultado. A recuperação de um core removido foi
 exercitada pelo caminho da recusa, e não por um core removido por engano. Os
 contratos `docs/state-contract.md`, `docs/lifecycle.md` e
 `docs/state-backup.md` da IaC continuam pendentes. Nada rodou em Windows ou
@@ -4787,3 +4794,78 @@ publicação.
 |---|---|
 | `.worktrees/iac-phase3c/item6.py` | o item executado |
 | `.worktrees/iac-fase3c/home/phase3/report-item6.json` | relatório do item, com as recusas, a tentativa, o writer residual e o lock |
+
+## Fase 3.1 — T3, identidade compartilhada e reconciliação — 2026-12-13
+
+**O que mudou na IaC** (`a58c06f`, oito commits à frente de `origin/main`, sem
+push)
+
+A prova de identidade saiu de `scripts/core_service.py` e passou a viver em
+`scripts/lifecycle.py`: `identity()` (o registro da instalação contra o registro
+do deployment), `session_for()` (o Engine que responde agora) e
+`project_containers()`, `divergences()` e `core_containers()` (cada container
+do projeto contra o label da instalação, o serviço do core e o bind do estado).
+`core_service.py` ficou sem prova própria: `run()` chama a prova compartilhada e
+converte a recusa para o erro da operação, que continua saindo com
+`result=refused` e código 2. `stop_writers()` usa a mesma prova e deixou de
+importar `core_service`, então o instalador e a operação do core provam os
+mesmos fatos. As mensagens de recusa não mudaram.
+
+`reconcile()` passou a ser a entrada única da reconciliação: lê a tentativa em
+disco e a compara com a instalação viva, devolvendo `concluded`, `resumable` ou
+`ambiguous` com os oito itens e cada divergência. Duas mudanças de contrato:
+
+- `concluded` exige o deployment no ar. Antes bastava o registro saudável
+  nomear o alvo da tentativa; com o core parado, a reconciliação devolve
+  `resumable` e a operação continua, em vez de concluir um deployment que não
+  está rodando.
+- o item da imagem nomeia o digest em execução, lido dos `RepoDigests` da
+  imagem que o container roda, e a divergência diz qual digest está no ar.
+
+A ambiguidade continua nunca escolhendo entre dois deployments: preserva os
+registros, e a recusa do stage protegido nomeia `docs/recovery.md`.
+
+**Prova**
+
+Fixtures da IaC (`tests/test_lifecycle.py`): os três resultados — sem tentativa,
+`resumable`; tentativa do mesmo alvo com o deployment anterior no ar,
+`resumable`; tentativa que descreve o deployment no ar, `concluded` — e cada
+divergência isolada: `installation_id`, `engine_id`, `project`, `state_path`, o
+alvo da tentativa e o digest em execução, além da ambiguidade que nomeia as
+três de uma vez e da tentativa preservada byte a byte.
+`tests/test_core_service.py` prova a delegação: uma recusa da prova
+compartilhada recusa a operação sem nenhuma mutação, e a recusa da ambiguidade
+no stage (`tests/test_installation_record.py`) nomeia o runbook.
+
+Na IaC: `python3 -m unittest discover -s tests` com 304 testes, 10 pulados
+(`pwsh`), exit 0; assets regenerados e em sincronia por `--check`; `ruff check
+--select F,E9` sobre `scripts/` e `tests/` sem erro; `git diff --check` limpo.
+
+**O ensaio repetido**
+
+O ensaio da sexta task da Fase 3 rodou de novo, no mesmo Engine descartável e
+com os mesmos dois artefatos preservados (A `sha256:4e6a5cfc…`, B
+`sha256:789b2f03…`), agora contra a operação delegada: **209 verificações, 0
+falhas**, com as mesmas recusas por label divergente, o mesmo stop e remove, o
+mesmo run vivo do instalador e a mesma recuperação recusada. Engine ID
+`e720dfae-c1a4-413f-81e2-4f9f2c9249ed`. O relatório da primeira execução ficou
+preservado em `report-item6-run1.json`.
+
+**O que não foi executado**
+
+A reconciliação rodou dentro do stage protegido nas mesmas execuções do ensaio
+(tentativa registrada e tentativa interrompida), mas sem um caso de ambiguidade
+no Engine descartável: as divergências de identidade são provadas por fixture.
+`docs/lifecycle.md` continua pendente (T10): a prova compartilhada está
+documentada em `docs/core-service.md` e no docstring do módulo, não em um
+contrato próprio. `basedpyright` não é executável neste ambiente. Nada rodou em
+Windows ou macOS reais. Nada foi enviado a qualquer remoto: não houve push, tag
+nem publicação.
+
+**Arquivos de evidência**, fora do checkout
+
+| Arquivo | Conteúdo |
+|---|---|
+| `.worktrees/iac-phase3c/item6.py` | o item executado, ajustado para a prova compartilhada |
+| `.worktrees/iac-fase3c/home/phase3/report-item6.json` | relatório da repetição contra a operação delegada |
+| `.worktrees/iac-fase3c/home/phase3/report-item6-run1.json` | relatório da primeira execução, preservado |
