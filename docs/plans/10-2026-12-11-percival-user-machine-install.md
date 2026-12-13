@@ -1,6 +1,6 @@
 # Percival 10 — Implementação da instalação na máquina do usuário
 
-**Data** 2026-12-11 · **Estado** aberto, Fases 0 a 2 concluídas, Fase 3 em andamento — primeira task executada em 13/12 com a candidata `0.2.1-614298e` e segunda, terceira, quarta, quinta e sexta tasks executadas em 13/12 com a candidata `0.2.1-921caf9` —, Fase 3.1 concluída (T1 a T13), Fases 4 e 5 por iniciar. Revisão de 13/12 do código da Fase 3.1 corrigiu a classificação do contrato e a prova de ativação; o diff está na árvore da IaC e ainda não tem commit.
+**Data** 2026-12-11 · **Estado** aberto, Fases 0 a 2 concluídas, Fase 3 em andamento — primeira task executada em 13/12 com a candidata `0.2.1-614298e` e segunda, terceira, quarta, quinta e sexta tasks executadas em 13/12 com a candidata `0.2.1-921caf9` —, Fase 3.1 concluída (T1 a T13), Fase 4 executada em 13/12 no Linux acessível (homologação Mac e Windows com Docker Desktop em aberto), Fase 5 por iniciar. Revisão de 13/12 do código da Fase 3.1 corrigiu a classificação do contrato e a prova de ativação; o diff está na árvore da IaC e ainda não tem commit.
 
 **Revisão técnica** 2026-12-11, a partir dos checkouts locais registrados abaixo
 
@@ -1172,28 +1172,51 @@ ou exclusão de escritores exige correção antes de publicar.
 
 ### Execução por ambiente
 
-- [ ] Completar a matriz Linux x86-64 em Engine descartável.
-- [ ] Executar os testes disponíveis do adaptador macOS arm64 e registrar a
+- [x] Completar a matriz Linux x86-64 em Engine descartável.
+  **Concluída em 13/12** para o que este host executa, amarrada aos assets
+  da IaC `819640e` e à candidata `0.2.1-51c3375`. O registro está em
+  [Fase 4](#fase-4--matriz-no-linux-acessível--2026-12-13). A verificação
+  de um bundle público e a recuperação entre esta candidata e outra imagem
+  qualificada continuam nos critérios de promoção.
+- [x] Executar os testes disponíveis do adaptador macOS arm64 e registrar a
   cobertura na ficha da tag.
-- [ ] Executar os testes disponíveis do adaptador Windows x64 e registrar a
+  **Concluída em 13/12** como cobertura de fixture neste host. Não há runner
+  `macos-15` nem Mac. A ficha nomeia o que ficou pendente.
+- [x] Executar os testes disponíveis do adaptador Windows x64 e registrar a
   cobertura na ficha da tag.
+  **Concluída em 13/12** como parser e fixtures neste host. Não há runner
+  `windows-2025` nem `pwsh` no PATH. A ficha nomeia o que ficou pendente.
 - [ ] Completar a homologação complementar em Mac Apple Silicon com
   Docker Desktop local.
+  **Pendente.** Esta máquina não é um Mac e não há sessão de Docker Desktop.
 - [ ] Completar a homologação complementar em Windows 11 x64 com Docker
   Desktop local.
+  **Pendente.** Esta máquina não é Windows 11 e não há sessão de Docker Desktop.
 
 ### Critérios da candidata
 
 Antes da promoção, conferir as seguintes provas.
 
-- [ ] Identidade da imagem, versão, plataforma, SBOM/scan e testes Linux
+- [x] Identidade da imagem, versão, plataforma, SBOM/scan e testes Linux
   aplicáveis sobre a candidata exata.
-- [ ] Ambos os scripts empacotados, integridade conferida e fixtures
+  **Concluída em 13/12** para `percival-gateway:0.2.1-51c3375`. A cadeia da
+  Fase 1 está em [T12](#fase-31--t12-a-candidata-021-51c3375--2026-12-13); o
+  ensaio da WebUI desta fase carregou o mesmo tar. `tests/test_state_contract.py`
+  no `main` atual: 6 passed. A triagem linha a linha do scan continua aberta.
+- [x] Ambos os scripts empacotados, integridade conferida e fixtures
   executadas para procedência, preflight e recusas sem alterações. Registrar
   testes de cada host e a cobertura possível para aquela tag.
+  **Concluída em 13/12.** `build_install_assets.py --check` limpo. Suíte da
+  IaC: 331 testes, 10 pulados por ausência de `pwsh` no PATH. Hashes e a
+  cobertura por host estão na ficha.
 - [ ] Recuperação Linux entre candidatas e instruções de uso, requisitos e
   limites coerentes com a matriz. Reservar texto de instalação pública para
   as plataformas com asset publicado.
+  **Parcial em 13/12.** Os contratos `docs/recovery.md`, `docs/state-contract.md`,
+  `docs/lifecycle.md` e `docs/state-backup.md` descrevem o procedimento, e a
+  quinta task da Fase 3 recuperou A (`0.2.1-921caf9`) no instalador. Esta
+  fase não repetiu a recuperação com `0.2.1-51c3375` como uma das duas
+  imagens. O texto de instalação pública continua reservado à Fase 5.
 - [ ] Revisão B13 do histórico tornado público, descrição pública do
   repositório atualizada e `AGENTS.md` corrigido, com a decisão de
   publicação registrada. `AGENTS.md` foi atualizado em 11/12 com o
@@ -5116,3 +5139,74 @@ contradiz a operação não é reescrita.
 
 Nenhum arquivo da IaC mudou nesta task. As três frases provisórias foram
 procuradas em `scripts/` e `tests/` e não aparecem. O produto não mudou.
+
+## Fase 4 — Matriz no Linux acessível — 2026-12-13
+
+A matriz fica amarrada à IaC `819640e` (`main`) e à candidata
+`percival-gateway:0.2.1-51c3375`, SHA
+`51c3375482e927517ca21b217a24001b24e794c8`. Nada foi publicado.
+
+**Onde cada falha para**
+
+| Falha | Onde a operação para |
+|---|---|
+| Hash, atestação ou dependência divergentes | Antes de pull, claim e escrita de estado. As fixtures de procedência, preflight e recusa da suíte da IaC cobrem esse corte. |
+| Execução da plataforma depois do pull | A configuração e o registro saudável ficam intactos. A fixture de backend não Linux recusa sem claim e sem pull. |
+| Falha depois de começar a troca | O último `deployment.lock` saudável permanece, com evidência para retomar ou recuperar. Provado na Fase 3 (tasks 2 a 5) e nas fixtures de rollback e `recover`. |
+
+**Linux x86-64**
+
+| Prova | Comando e ambiente | Resultado |
+|---|---|---|
+| `bash -n` | `bash -n bootstrap/install-percival.sh` na IaC `819640e` | exit 0 |
+| ShellCheck | `koalaman/shellcheck@sha256:c9a9cafadb136460fb5a362f6d111427486be1762adb3493d80a56a53c1cc00f`, `--shell=bash -x`, nos dois scripts shell, `--network none` | exit 0 |
+| Assets | `python3 scripts/build_install_assets.py --check` | exit 0. `install-percival.sh` 368015 bytes, SHA-256 `9ce9a51f83a79b831f0e4624dd8f24296906f69d4fc8591711ec4046d81c4518`. `install-percival.ps1` 372221 bytes, SHA-256 `976a8bc2f7cdadc9c9ed3a7a121d74ac051faa165bf69b407e823403c1a3cc54` |
+| Fixtures | `python3 -m unittest discover -s tests` | 331 testes, 10 pulados (`pwsh` ausente no PATH), exit 0, 64,5 s |
+| Contrato de estado no produto | `UV_PROJECT_ENVIRONMENT=/tmp/nb-phase4-venv uv run --with pytest python -m pytest tests/test_state_contract.py -q` no `main` | 6 passed. O `.venv` do checkout continua apontando para um interpretador inexistente e não foi recriado |
+| WebUI, login, restart e portas canônicas | `scripts/percival-webui-smoke.py` com o tar `80d22b7a8e8b7d3aa830b6879eea60e143cfb5746a4b3bd519dd3cc40ac1f1c7`, Engine descartável 27.5.1, HOME `/home/bill/Projects/nanobot/.worktrees/phase4-home` | 18 checks, todos PASS. Image ID no Engine descartável `sha256:9c48bad2dcae792f65809c68495aec8ea3c3b6a0df7a01907714795f17673edc`. Evidência em `.worktrees/phase4-scratch/webui-rk2rqoqr/results.json` |
+
+O ensaio da WebUI recusou a ativação com as portas `127.0.0.1:18790` e
+`127.0.0.1:8765` ocupadas por um listener descartável, sem alterar
+`~/.percival` nem `~/.nanobot`. Com as portas livres, o fixture publicou o
+loopback do host, a Compose de instalação foi conferida antes da ativação, o
+core respondeu sem provedor, a sessão abriu pela interface, um turno usou o
+provedor sintético e a mesma sessão foi relida depois do restart, com novo
+login. A página servida é a empacotada na imagem.
+
+O inventário anterior à remoção autorizada encontrou o gateway
+`nanobot-nanobot-gateway-1` e o broker `nanobot-percival-mcp-broker-1` já
+ausentes (a parada devolveu código 1) e seis containers `positronic-mcp-*`
+em execução. O ensaio removeu esses seis, como a remoção autorizada em 11/12
+prevê para a campanha, e o diff do estado do operador ficou vazio. Restaurar
+a instância continua sendo decisão do operador, no fim do plano.
+
+A recuperação entre duas candidatas não foi repetida com `0.2.1-51c3375`. A
+prova vigente continua a quinta task da Fase 3, com A em `0.2.1-921caf9`.
+
+**macOS arm64, neste host**
+
+Não há runner `macos-15` nem Mac com Docker Desktop. O asset shell foi
+exercitado pelo Bash 5.3 do host dentro da suíte (argumentos com espaço,
+stdio, código de saída, locale, recusa de backend não Linux e de
+compartilhamento simulado). O ensaio antigo de Bash 3.2.57 em container não
+foi repetido. Pendem o runner, o `mktemp` BSD e a emulação `linux/amd64` no
+Docker Desktop.
+
+**Windows x64, neste host**
+
+Não há runner `windows-2025` e `pwsh` não está no PATH: os 10 testes que
+executam o asset continuam pulados. O parser do PowerShell 7.4.6, imagem
+`mcr.microsoft.com/powershell@sha256:206a748b34deec1b64553fcfa92294fc871c2df5855e9f340df172756bef201f`,
+leu `bootstrap/install-percival.ps1` com `Parser.ParseFile` e saiu sem erro
+(`parse-ok`). Uma tentativa de apontar `pwsh` para esse container falhou nos
+testes de execução porque o container não tem o Python do host; isso não é
+defeito do asset. Pendem drive, `\`, ACL, named pipe, `Zone.Identifier`,
+política de execução real e Docker Desktop.
+
+**Critérios que permanecem abertos**
+
+A recuperação Linux com esta candidata como uma das duas imagens, o B13 do
+histórico público, a descrição pública do repositório e a homologação em Mac
+Apple Silicon e Windows 11. `AGENTS.md` já registra o repositório público e a
+conta dona desde 11/12. A aprovação da candidata exata continua com o
+operador. Nada foi enviado a nenhum remoto.
