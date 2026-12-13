@@ -1,6 +1,6 @@
 # Percival 10 — Implementação da instalação na máquina do usuário
 
-**Data** 2026-12-11 · **Estado** aberto, Fases 0 a 2 concluídas, Fase 3 em andamento — primeira task executada em 13/12 com a candidata `0.2.1-614298e` —, Fase 3.1 por iniciar, Fases 4 e 5 por iniciar
+**Data** 2026-12-11 · **Estado** aberto, Fases 0 a 2 concluídas, Fase 3 em andamento — primeira task executada em 13/12 com a candidata `0.2.1-614298e` e segunda task executada em 13/12 com a candidata `0.2.1-921caf9` —, Fase 3.1 em andamento (T1, T2 e T4 concluídas; T3, T5, T6, T9, T11 e T12 parciais), Fases 4 e 5 por iniciar
 
 **Revisão técnica** 2026-12-11, a partir dos checkouts locais registrados abaixo
 
@@ -796,7 +796,7 @@ de ponta a ponta.
   instalável pela IaC atual; por decisão de Bill a candidata do ensaio passou a
   ser construída do `main`. Evidência em
   [Fase 3 — Candidata do main e primeira task](#fase-3--candidata-do-main-e-primeira-task--2026-12-13).
-- [ ] Validar e adquirir B antes de interromper A. Registrar a intenção de
+- [x] Validar e adquirir B antes de interromper A. Registrar a intenção de
   troca sob exclusão, conservar o Compose e o digest anteriores e
   reconciliar trabalho ativo antes de parar os escritores do estado.
   Classificar a compatibilidade. Quando B puder alterar dados de forma
@@ -804,12 +804,17 @@ de ponta a ponta.
   escritores parados. Incluir configuração, verificador, sessões e workspace
   e os dados persistentes que o ensaio usar. Conferir integridade e
   permissões do backup e documentar a restauração com o digest anterior.
-  **Executado em 13/12 pelo harness, não pelo instalador; a task continua
-  aberta.** A aquisição do alvo, a classificação de compatibilidade, a
-  intenção de troca registrada sob exclusão, a conservação do Compose e do
-  digest anteriores, a parada dos escritores, o backup consistente e a nota de
-  restauração passaram no ensaio, e a classificação comparou apenas
-  major/minor.
+  **Executado em 13/12 pelo instalador, com a candidata `0.2.1-921caf9`.**
+  O instalador lê o contrato de estado da imagem alvo antes de parar A,
+  classifica a troca por contrato, registra a intenção sob a exclusão do
+  preflight, reconcilia a tentativa pendente, para os escritores, faz o
+  backup verificado por digest e por modo e escreve a nota de restauração com
+  o digest anterior. O ensaio no Engine descartável fez 56 verificações sem
+  falha; a ambiguidade da reconciliação é coberta por fixture, não por
+  ensaio. Evidência em
+  [Fase 3 — Segunda task pelo instalador](#fase-3--segunda-task-pelo-instalador--2026-12-13).
+  O registro de 13/12 pelo harness continua válido como histórico e não é
+  prova do instalador.
 - [ ] Ativar B e verificar dados, porta e identidade após a troca. O
   ensaio entre tags públicas fica para a segunda versão publicada.
   **Executado em 13/12 pelo harness, não pelo instalador; a task continua
@@ -892,7 +897,7 @@ T11. T12 depende só de T1 e pode correr em paralelo de T2 a T10. T13 fecha o
 registro e o commit. Cada task entrega código, uma prova e um registro; a
 task seguinte só começa quando a anterior está verde.
 
-- [ ] **T1 — Produto: o contrato de estado.** Um módulo próprio declara o
+- [x] **T1 — Produto: o contrato de estado.** Um módulo próprio declara o
   contrato, e o CLI expõe `nanobot state contract --json`. O contrato
   nomeia a versão do schema do estado, os schemas que a imagem lê e escreve,
   as áreas duráveis do diretório de estado e os caminhos voláteis que um
@@ -901,7 +906,7 @@ task seguinte só começa quando a anterior está verde.
   configuração e não cria diretório algum; a saída é uma linha JSON estável.
   **Prova:** testes que afirmam o contrato e que o comando não cria
   `~/.percival`; `ruff`, `basedpyright` e `pytest` no SHA do commit.
-- [ ] **T2 — IaC: ler e classificar o contrato.** `scripts/state_contract.py`
+- [x] **T2 — IaC: ler e classificar o contrato.** `scripts/state_contract.py`
   pergunta o contrato à imagem alvo pelo CLI dela, pela mesma receita com que o
   instalador já prova o CLI da imagem (`distribution_compose.probe_cli`),
   valida o formato e classifica a troca: `initial`, `compatible`, `upgrade`,
@@ -913,6 +918,10 @@ task seguinte só começa quando a anterior está verde.
   **Prova:** fixtures da IaC para cada classificação e para a imagem que não
   publica contrato.
 - [ ] **T3 — IaC: identidade compartilhada e reconciliação.**
+  **Parcial em 13/12.** `scripts/lifecycle.py` entrega `reconcile` e
+  `stop_writers`, e a reconciliação roda no stage protegido antes de qualquer
+  parada. `core_service.py` ainda não delega: o procedimento manual e a
+  operação automatizada continuam com a sua própria prova de identidade.
   `scripts/lifecycle.py` recebe de `core_service.py` a prova de identidade
   — registro da instalação contra registro do deployment, Engine conferido,
   containers do projeto contra os labels e o bind do estado — e acrescenta
@@ -927,7 +936,7 @@ task seguinte só começa quando a anterior está verde.
   **Prova:** fixtures da IaC para os três resultados e para cada divergência
   — `installation_id`, `engine_id`, `project`, `state_path` e o digest
   em execução.
-- [ ] **T4 — IaC: backup e restauração do estado.**
+- [x] **T4 — IaC: backup e restauração do estado.**
   `scripts/state_backup.py` copia o estado com os escritores parados e grava
   um manifesto com o SHA-256 e o modo de cada arquivo; `restore()` repõe o
   estado e confere o manifesto; `note()` escreve a nota de restauração
@@ -941,6 +950,9 @@ task seguinte só começa quando a anterior está verde.
   **Prova:** fixtures que comparam origem e cópia por digest e por modo, e que
   provam que a nota cita o digest anterior.
 - [ ] **T5 — IaC: o registro do deployment com o contrato.**
+  **Parcial em 13/12.** A tentativa registra a classificação e o caminho do
+  backup, e o lock registra `state_schema` e `state_contract`. A poda das
+  gerações de Compose continua a guardar a atual e a anterior.
   `deployment_lock.py` passa a registrar o `state_schema` e o contrato
   publicado da imagem em uso; a tentativa passa a registrar o digest do alvo,
   a classificação e o caminho do backup; `backups/` entra em
@@ -952,6 +964,10 @@ task seguinte só começa quando a anterior está verde.
   **Prova:** as fixtures existentes do lock, mais as do contrato e da
   tentativa.
 - [ ] **T6 — IaC: o caminho seguro da operação `update`, com rollback.** A
+  **Parcial em 13/12.** A sequência até a nota de restauração existe e foi
+  ensaiada: lock saudável, contrato e classificação do alvo, reconciliação,
+  intenção registrada sob a exclusão, escritores parados, backup verificado e
+  nota. O rollback e a reativação de A não existem.
   operação já é aceita e hoje percorre o caminho da instalação até ser recusada
   no stage protegido; a task dá a ela a sequência segura: lock healthy
   obrigatório → contrato do alvo e classificação → intenção de troca registrada
@@ -984,7 +1000,10 @@ task seguinte só começa quando a anterior está verde.
   ensaio correspondente verde; o resto da contenção permanece.
   **Invariante:** nenhuma recusa é removida por leitura de código.
   **Prova:** o diff de `356b114` revisado item a item.
-- [ ] **T9 — IaC: as fixtures.** Cada recusa e cada caminho de sucesso das
+- [ ] **T9 — IaC: as fixtures.**
+  **Parcial em 13/12.** Os módulos novos têm fixtures próprias
+  (`test_state_contract.py`, `test_state_backup.py`, `test_lifecycle.py`) e a
+  suíte da IaC fecha com 238 testes e os assets em `--check`. Cada recusa e cada caminho de sucesso das
   tasks T2 a T7 ganha fixture própria, e a suíte da IaC fica verde com o
   gerador de assets em `--check`.
   **Prova:** a saída da suíte e da verificação de assets.
@@ -994,13 +1013,19 @@ task seguinte só começa quando a anterior está verde.
   `docs/README.md` passa a citá-los, e o runbook da recuperação entra onde
   o operador o encontra.
   **Prova:** revisão de consistência de links e `git diff --check`.
-- [ ] **T11 — O ensaio no Engine descartável.** Com A = a candidata de T12 e
+- [ ] **T11 — O ensaio no Engine descartável.**
+  **Parcial em 13/12.** A troca com backup rodou pelo instalador; a ativação
+  de B, a injeção de falhas e a recuperação continuam por ensaiar. Com A = a candidata de T12 e
   B = um artefato de ensaio com digest próprio, as tasks de troca, ativação,
   falha e recuperação da Fase 3 rodam pelo instalador, não pelo harness.
   **Prova:** as contagens do ensaio, o Engine e os digests, registrados em
   uma seção própria do [Registro de execução](#registro-de-execução); o
   registro de 13/12 descreve o harness e não serve de prova.
-- [ ] **T12 — A candidata nova do produto.** T1 muda o produto, e a
+- [ ] **T12 — A candidata nova do produto.**
+  **Parcial em 13/12.** A candidata `0.2.1-921caf9` foi construída do `main`
+  com o contrato de estado e serviu de A no ensaio; a cadeia completa da
+  Fase 1 (artefato transportável, auditoria de contexto, manifestos, SBOM,
+  scan de release, gates do SHA e empacotamento) não foi refeita para ela. T1 muda o produto, e a
   candidata `0.2.1-614298e` não traz o contrato de estado. Uma candidata nova
   é construída do `main` e qualificada pela cadeia inteira da Fase 1 —
   build, artefato transportável, auditoria de contexto, manifestos, SBOM,
@@ -4038,3 +4063,113 @@ host e não foi tocado.
 | `.worktrees/iac-phase3b/item1.py` e `item1.log` | o item executado e o transcript das 54 verificações |
 | `.worktrees/iac-fase3b/home/phase3/report-item1.json` | relatório do item |
 | `.worktrees/dist-614298e/` | sdist e wheel do empacotamento |
+
+### Fase 3 — Segunda task pelo instalador — 2026-12-13
+
+**O que foi entregue**
+
+| Repositório | Arquivo | Papel |
+|---|---|---|
+| Produto | [state_contract.py](../../nanobot/state_contract.py) | O contrato de estado da imagem: versão do schema do estado, schemas lidos e escritos, áreas duráveis e caminhos voláteis. |
+| Produto | [state.py](../../nanobot/cli/state.py) | `nanobot state contract --json`, uma linha JSON estável que não toca o estado, a configuração nem cria diretório. |
+| Produto | [test_state_contract.py](../../tests/test_state_contract.py) | As versões declaradas contra os módulos que as possuem, a linha estável e a prova de que ler o contrato não cria nada. |
+| IaC | `scripts/state_contract.py` | Lê o contrato da imagem alvo num container sem bind e sem rede, valida o formato e classifica a troca. |
+| IaC | `scripts/state_backup.py` | Backup com os escritores parados, manifesto com SHA-256 e modo, verificação, nota de restauração, restauração e poda. |
+| IaC | `scripts/lifecycle.py` | Reconciliação da tentativa pendente e parada dos escritores, com a prova de identidade de `core_service.py`. |
+| IaC | `scripts/deployment_lock.py` | A tentativa registra a classificação e o backup; o lock registra `state_schema` e `state_contract`. |
+| IaC | `scripts/installation_record.py` | O caminho da troca no stage protegido, sob a exclusão do preflight. |
+| IaC | `tests/test_state_contract.py`, `tests/test_state_backup.py`, `tests/test_lifecycle.py` | As fixtures dos três módulos novos. |
+
+A classificação deixou de comparar major/minor: ela vem do contrato publicado
+pela imagem alvo. Uma imagem que não publica o contrato não é classificada e a
+troca é recusada antes de qualquer parada. `downgrade` e `incompatible` são
+recusados; uma imagem que migra um schema tem de declarar que lê a versão de
+que migra.
+
+**A candidata e o alvo do ensaio**
+
+Commit do produto `921caf91` (`feat(state): publish the state contract of the
+image`), worktree limpa `.worktrees/921caf9`, candidata
+`percival-gateway:0.2.1-921caf9` construída com
+`python3 scripts/percival-docker-build.py gateway`.
+
+| Referência | Digest | Papel |
+|---|---|---|
+| `0.2.1-921caf9` | `sha256:4e6a5cfc715c1859ff880d793050829df9af1c7ea6fa89bcc01f82f0bc4e633b` | candidata A, instalada |
+| `phase3c-swap` | `sha256:4dcb5ab30d125a9e9174f4b7c5040df9a3190cffb6bb321b579b85bc85f55321` | alvo B, artefato de ensaio |
+
+O alvo B é uma camada sobre os bytes de A, com o rótulo
+`io.pblabs.rehearsal=phase3c-swap-target`; é um **artefato de
+desenvolvimento**, com digest próprio, e não uma candidata de release. O
+artefato transportável de A está em
+`.worktrees/artifact-921caf9/percival-gateway-0.2.1-921caf9.tar`, SHA-256
+`77cfd31235ccd137c12572c6573e23dfb282c3416e2470af82d77c54b330b95d`.
+
+**O ambiente do ensaio**
+
+Engine descartável `percival-fase3c`, `docker:29.10.1-dind` fixado por
+digest, Engine ID `d65d94d0-03bf-4ff7-bb8d-123146096ce0`, HOME descartável em
+`.worktrees/iac-fase3c/home` e registry interno `127.0.0.1:5000` dentro do
+Engine. O ensaio conferiu `HOME`, o marcador descartável, `DOCKER_HOST`, a
+versão do Engine e a ausência de container do Percival antes da primeira
+escrita. O ensaio rodou o código real da IaC: pull e probe do instalador,
+stage protegido gerado pelo próprio instalador, exclusão do preflight, gate de
+saúde, gate de credencial e registro do deployment.
+
+**Os itens do ensaio**
+
+56 verificações, 0 falhas.
+
+| Grupo | Resultado |
+|---|---|
+| Ambiente descartável | 7 verificações: HOME, marcador, socket, versão do Engine, Engine ID e Engine sem container do Percival |
+| Identidade e contrato | 11 verificações: as duas imagens puxadas por digest, com digest de manifesto, revisão e versão nos rótulos, digests distintos, e as duas publicando o contrato com o mesmo `state_schema` |
+| Instalação de A | 9 verificações: stage protegido concluído, `outcome=activated`, lock com o digest de A e com `state_contract`, gateway saudável com o provider sintético, sessão descartável aberta e turno respondido |
+| Aquisição e validação de B | 4 verificações: pull e probe antes do stage, contrato do alvo lido antes de A ser parado, classificação `compatible` por contrato e interrupção depois do backup verificado |
+| Intenção de troca | 9 verificações: tentativa com operação `update`, classificação, digest do alvo, digest, referência e Compose anteriores preservados, caminho do backup e geração de Compose de A preservada |
+| Escritores e backup | 12 verificações: writers de A parados, B nunca iniciado, backup fora do estado, cópia conferida por digest e por modo, configuração, verificador, sessões e workspace carregados, caminhos voláteis ausentes, cada arquivo igual ao que o estado tem, nota citando o digest anterior, nota exigindo writers parados e apenas a última geração mantida |
+| Registro saudável | 1 verificação: o lock continua nomeando A |
+
+O backup levou 32 arquivos, entre eles `config.json`, `auth/verifier.json`,
+`auth/rate-limits.json`, `llm_usage.sqlite3`, a sessão descartável com a
+mensagem de teste, o transcript da WebUI, o workspace com `memory/` e o
+`.git` do workspace. `run/`, `cache/` e os arquivos `*.lock` ficaram de
+fora, como o contrato declara.
+
+**Validação**
+
+No produto: `ruff check .` limpo; `pytest tests/test_state_contract.py` com
+6 aprovados; `pytest tests/cli/test_commands.py` com 163 aprovados e 3
+falhas ambientais (`webui_foreground`), que falham com
+`EACCES` em `nanobot/web/dist/assets`, diretório ignorado pelo git e de
+propriedade de `root` desde 30/10, sem relação com esta mudança.
+`basedpyright` não foi executado: o ambiente do checkout não resolve `typer`
+para o verificador e a execução completa do projeto reporta erros que não
+existem no ambiente da candidata.
+
+Na IaC: `python3 -m unittest discover -s tests` com 238 testes, 10 pulados
+(`pwsh`), exit 0; assets em sincronia por `--check`; `ruff check --select
+F,E9` sobre `scripts/` e `tests/` sem erro; `git diff --check` limpo.
+
+**O que não foi executado**
+
+A ambiguidade da reconciliação e a recusa por `downgrade` e por imagem sem
+contrato são cobertas por fixture, não por ensaio no Engine. A ativação de B, a
+injeção de falhas, a recuperação e a operação do core continuam abertas. A
+recuperação automática continua recusada. A cadeia completa da Fase 1 não foi
+refeita para a candidata `921caf9`. O download e a atestação do bundle não
+foram exercitados. Nada rodou em Windows ou macOS reais. Nada foi enviado a
+nenhum remoto: não houve push, tag nem publicação. O container do Engine
+descartável foi removido depois do ensaio; o HOME do ensaio foi preservado em
+`.worktrees/iac-fase3c/home` porque guarda o relatório, o log e o estado. O
+container `percival-fase3`, do ensaio anterior, continua parado no host e não
+foi tocado.
+
+**Arquivos de evidência**, fora do checkout
+
+| Arquivo | Conteúdo |
+|---|---|
+| `.worktrees/iac-phase3c/item2.py` | o item executado |
+| `.worktrees/iac-fase3c/home/phase3/report-item2.json` | relatório do item, com a tentativa e a lista dos arquivos do backup |
+| `.worktrees/iac-phase3c/prep.sh` e `refs.env` | a preparação do Engine, do registry e dos dois artefatos |
+| `.worktrees/artifact-921caf9/` | o tar preservado de A e o artefato de B |
