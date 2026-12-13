@@ -1,6 +1,6 @@
 # Percival 10 — Implementação da instalação na máquina do usuário
 
-**Data** 2026-12-11 · **Estado** aberto, Fases 0 e 1 concluídas, Fase 2 iniciada em 12/12, Fases 3 a 5 por iniciar
+**Data** 2026-12-11 · **Estado** aberto, Fases 0 a 2 concluídas, Fase 3 iniciada em 12/12, Fases 4 e 5 por iniciar
 
 **Revisão técnica** 2026-12-11, a partir dos checkouts locais registrados abaixo
 
@@ -48,6 +48,26 @@ ensaio da WebUI. Registros em
 [Ensaios de instalação e da WebUI](#fase-1--ensaios-de-instalação-e-da-webui-na-candidata-021--2026-12-11) e
 [SBOM e scan de release](#fase-1--sbom-e-scan-de-release-da-candidata-021--2026-12-11) e
 [prova do novo bind](#fase-1--prova-do-novo-bind-do-gateway-na-candidata-021--2026-12-11).
+
+**Fases 0 a 2 concluídas em 2026-12-12.** A Fase 2 entregou, na IaC, o
+bootstrap gerado das duas entradas, o bundle schema 2 com o empacotador, a
+atestação offline, os modos do instalador, o Compose de distribuição, a
+seleção do Engine e do endpoint, a exclusão do preflight corrigida, o registro
+privado da instalação, a inicialização do estado com retomada, a saída estável
+da credencial, o gate da credencial, o gate da saúde e o registro do
+deployment. No produto, a candidata `0.2.1-fc0fa46` ganhou
+`nanobot workspace sync` e `nanobot auth status --json`. Cada lote tem a
+sua entrada no [Registro de execução](#registro-de-execução); o que sobrou
+dentro de um item executado está anotado no próprio item. Os pontos em aberto
+das [restrições da Fase 0](#restrições-e-decisões-abertas-observadas-na-fase-0)
+continuam valendo e não são fechados por esta conclusão.
+
+**Fase 3 iniciada em 2026-12-12.** O primeiro item da Fase 3 — a operação de
+parar ou retirar somente os recursos do core de uma instalação identificada —
+está implementado na IaC, com o procedimento manual de identidade equivalente,
+e coberto por fixtures. O ensaio no Engine descartável e o exercício das
+falhas pelo instalador ainda não rodaram. Evidência em
+[Registro de execução](#fase-3--operação-do-core--2026-12-12).
 
 **Dono** Bill Kopp · **Fases** P0-A a P0-C, com recuperação do core em P0-H
 
@@ -776,6 +796,13 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
   padrão. A liberação do claim segue o runbook do preflight. Procedimento
   manual e operação automatizada usam as mesmas verificações de identidade.
   Exercitar falhas pelo instalador, além das fixtures do produto e da IaC.
+  **Parcial em 12/12.** A operação automatizada e o procedimento manual
+  existem, na IaC, com as mesmas verificações de identidade, e as fixtures
+  cobrem a recusa por label divergente, por outro Engine, por outro ID de
+  instalação e por tentativa em andamento, além da preservação do estado, do
+  registro do deployment e do claim. Falta o ensaio no Engine descartável e o
+  exercício das falhas pelo instalador. Evidência em
+  [Registro de execução](#fase-3--operação-do-core--2026-12-12).
 
 ## Fase 4 — Matriz e critérios de liberação
 
@@ -3378,3 +3405,75 @@ Após o teste, `gh auth status` e `GET /user` sem o PAT temporário
 confirmaram a sessão de `bill-kopp-ai-dev`. As operações de escrita e a
 verificação da política de Actions do repositório da rotina seguem na
 Fase 5.
+
+### Fase 3 — Operação do core — 2026-12-12
+
+**O que foi entregue na IaC**
+
+| Arquivo | Papel |
+|---|---|
+| [core_service.py](../../../positronic-bean-IaC/scripts/core_service.py) | A operação de parar ou retirar os recursos do core de uma instalação identificada, com as verificações de identidade antes da primeira mutação. |
+| [test_core_service.py](../../../positronic-bean-IaC/tests/test_core_service.py) | 15 testes da operação, das recusas e do que ela preserva. |
+| [core-service.md](../../../positronic-bean-IaC/docs/core-service.md) | O contrato da operação e o procedimento manual, com as mesmas verificações de identidade. |
+| [README.md](../../../positronic-bean-IaC/docs/README.md) | O índice dos documentos da IaC passa a citar o contrato novo. |
+
+Commit `976e47f` na IaC, sobre `662616b`.
+
+**As verificações de identidade**
+
+A operação não confia no nome que o Engine reporta: ela prova a instalação
+antes da primeira mutação. O registro privado da instalação e o registro
+saudável do deployment têm de existir e descrever a mesma instalação, nos
+campos `installation_id`, `engine_id`, `project` e `state_path`; o Engine
+que responde agora tem de ser o `engine_id` registrado, e a identidade é
+reconfirmada antes de cada mutação; uma tentativa em andamento recusa a
+operação, a menos que o operador declare que ela foi interrompida
+(`--interrupted`).
+
+Cada container do projeto Compose `percival` é inspecionado, rodando ou não,
+e tem de ser um recurso do core daquela instalação: o label do projeto, o
+label `com.positronicbean.pblabs.installation-id` igual ao `installation_id`
+do registro, o label de serviço `nanobot-gateway` ou `nanobot-cli` e o bind
+do caminho de estado registrado. Uma divergência recusa a operação inteira, e
+a recusa nomeia cada divergência: um container de outra instalação nunca é
+parado sozinho enquanto seus vizinhos são parados.
+
+**O que a operação nunca toca**
+
+O diretório de estado, o registro do deployment com o Compose preservado — que
+são a referência de recuperação — e o claim do preflight, cuja liberação segue
+o runbook do preflight. Não há `--volumes`, nem remoção de rede, imagem ou
+volume. A parada é graciosa e a remoção para antes e só remove o que parou: um
+container que não para é reportado, não é morto.
+
+**O procedimento manual**
+
+[core-service.md](../../../positronic-bean-IaC/docs/core-service.md) traz o
+mesmo procedimento escrito à mão, com as mesmas
+verificações: leitura e comparação dos dois registros, conferência do Engine,
+checagem da tentativa em andamento, listagem e inspeção dos containers do
+projeto, parada graciosa e, só depois, a remoção. Ele é o caminho manual, não
+um segundo conjunto mais frouxo de checagens.
+
+**Validação**
+
+Na IaC: `python3 -m unittest discover -s tests` com 195 testes, 10 pulados
+(`pwsh`), exit 0; `ruff check --select F,E9` sobre `scripts/` e `tests/`
+sem erro; `git diff --check` limpo. As 15 fixtures novas cobrem a parada do
+container verificado, a remoção que para antes, a recusa por label de
+instalação divergente, por serviço que não é do core, por bind de outro
+caminho de estado, por container sem o bind, por container que não para, o
+projeto sem containers, por outro ID de instalação, por Engine diferente, por
+registro do deployment de outra instalação, por registro do deployment
+ausente, por tentativa em andamento e pela recusa com saída 2 que preserva os
+registros.
+
+**O que não foi executado**
+
+A operação não rodou em um Engine descartável: não há ensaio do caminho real,
+nem prova de que um container do core realmente para e sai, nem o exercício das
+falhas pelo instalador que a task da Fase 3 pede. A operação também não tem
+forma distribuída decidida: ela é um script do host no checkout da IaC, e a
+Fase 5 ainda não decidiu se ela acompanha as entradas publicadas para a
+máquina do usuário. Nada rodou em Windows ou macOS reais. Nada foi enviado a
+nenhum remoto: não houve push, tag nem publicação.
