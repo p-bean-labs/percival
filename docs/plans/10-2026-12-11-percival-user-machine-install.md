@@ -1,6 +1,6 @@
 # Percival 10 — Implementação da instalação na máquina do usuário
 
-**Data** 2026-12-11 · **Estado** aberto, Fases 0 a 2 concluídas, Fase 3 em andamento — primeira task executada em 13/12 com a candidata `0.2.1-614298e` e segunda e terceira tasks executadas em 13/12 com a candidata `0.2.1-921caf9` —, Fase 3.1 em andamento (T1, T2 e T4 concluídas; T3, T5, T6, T9, T11 e T12 parciais), Fases 4 e 5 por iniciar
+**Data** 2026-12-11 · **Estado** aberto, Fases 0 a 2 concluídas, Fase 3 em andamento — primeira task executada em 13/12 com a candidata `0.2.1-614298e` e segunda, terceira, quarta e quinta tasks executadas em 13/12 com a candidata `0.2.1-921caf9` —, Fase 3.1 em andamento (T1, T2, T4 e T7 concluídas; T3, T5, T6, T9, T10, T11 e T12 parciais), Fases 4 e 5 por iniciar
 
 **Revisão técnica** 2026-12-11, a partir dos checkouts locais registrados abaixo
 
@@ -62,18 +62,24 @@ dentro de um item executado está anotado no próprio item. Os pontos em aberto
 das [restrições da Fase 0](#restrições-e-decisões-abertas-observadas-na-fase-0)
 continuam valendo e não são fechados por esta conclusão.
 
-**Fase 3 em andamento.** A segunda, a terceira e a quarta task rodaram pelo
-instalador, no Engine descartável, com a candidata `0.2.1-921caf9`: a troca
-com backup verificado e classificação por contrato, a ativação com prova de
-identidade, portas e dados, e a injeção das cinco falhas com a retomada que
-compara a tentativa com a instalação viva antes de concluir o registro. A
-primeira task — a operação de parar ou retirar somente os recursos do core
-de uma instalação identificada — está implementada na IaC, com o procedimento
-manual de identidade equivalente, e coberta por fixtures; o ensaio dela no
-Engine continua pendente. A recuperação e a restauração de A continuam
-abertas. Evidência em
-[Registro de execução](#fase-3--operação-do-core--2026-12-12) e
-[Fase 3 — Quarta task pelo instalador](#fase-3--quarta-task-pelo-instalador--2026-12-13).
+**Fase 3 em andamento.** A segunda, a terceira, a quarta e a quinta task
+rodaram pelo instalador, no Engine descartável, com a candidata
+`0.2.1-921caf9`: a troca com backup verificado e classificação por contrato,
+a ativação com prova de identidade, portas e dados, a injeção das cinco
+falhas com a retomada que compara a tentativa com a instalação viva antes de
+concluir o registro, e a recuperação de A depois da falha de B, com o digest,
+a saúde, o login e a mesma sessão descartável conferidos e a identidade
+ambígua recusada com os artefatos preservados. A primeira task — a operação
+de parar ou retirar somente os recursos do core de uma instalação
+identificada — está implementada na IaC, com o procedimento manual de
+identidade equivalente, e coberta por fixtures; o ensaio dela no Engine
+continua pendente. O rollback automático da troca continua aberto: a
+recuperação é uma operação explícita do operador, e não um passo do `update`.
+Evidência em
+[Registro de execução](#fase-3--operação-do-core--2026-12-12),
+[Fase 3 — Quarta task pelo instalador](#fase-3--quarta-task-pelo-instalador--2026-12-13)
+e
+[Fase 3 — Quinta task pelo instalador](#fase-3--quinta-task-pelo-instalador--2026-12-13).
 
 **Dono** Bill Kopp · **Fases** P0-A a P0-C, com recuperação do core em P0-H
 
@@ -112,8 +118,8 @@ checkout da distribuição Docker.
 
 | Workspace | Base local da revisão |
 |---|---|
-| Produto | `257f0b0834a473fa49168089252b95b72884d6dc`, base desta revisão, cinco commits à frente de `origin/main` (`06f705ae…`) antes deste commit e sem push. Remote `origin` em `git@github.com-pblabs:p-bean-labs/percival.git`. A candidata da Fase 3 foi construída em `614298e5…`, que está nessa história. |
-| IaC | `356b1149333c3fc9eeb129922e30b6e8d8d139f3`, árvore limpa, dois commits à frente de `origin/main` (`662616b…`) e sem push. Remote `origin` em `git@github.com-pblabs:p-bean-labs/positronic-bean-IaC.git`. `356b114` é a contenção que recusa troca, retomada e recuperação automáticas; ver [Fase 3.1](#fase-31--implementar-na-iac-o-ciclo-de-vida-que-a-fase-3-exige). |
+| Produto | `257f0b0834a473fa49168089252b95b72884d6dc`, base desta revisão, onze commits à frente de `origin/main` (`06f705ae…`) antes deste commit e sem push. Remote `origin` em `git@github.com-pblabs:p-bean-labs/percival.git`. A candidata da Fase 3 foi construída em `614298e5…`, que está nessa história. |
+| IaC | `880df4c2471ba566516162b2a32e0ea7670b1371`, árvore limpa, seis commits à frente de `origin/main` (`662616b…`) e sem push. Remote `origin` em `git@github.com-pblabs:p-bean-labs/positronic-bean-IaC.git`. `356b114` era a contenção que recusava troca, retomada e recuperação automáticas; a troca, a retomada e a recuperação existem desde `880df4c`; ver [Fase 3.1](#fase-31--implementar-na-iac-o-ciclo-de-vida-que-a-fase-3-exige). |
 | Site | `5627f12ae03cf637ac4d012da238498763fea223`, árvore limpa. Remote `origin` em `git@github.com:bill-kopp-ai-dev/pblabs-landing-pages.git`, na conta pessoal; a chave da conta dona não tem acesso a esse repositório. |
 
 | Área | O que o código entrega hoje | Lacuna para este plano |
@@ -782,11 +788,12 @@ automática tampouco estava implementada. Ver
 **Primeira task refeita em 13/12** com a candidata `0.2.1-614298e`,
 construída e qualificada a partir do `main` por decisão de Bill; ver
 [Fase 3 — Candidata do main e primeira task](#fase-3--candidata-do-main-e-primeira-task--2026-12-13).
-As demais tasks desta fase continuam abertas e dependem da
-[Fase 3.1](#fase-31--implementar-na-iac-o-ciclo-de-vida-que-a-fase-3-exige): sem
-troca, reconciliação e recuperação no instalador, a troca com backup, a
-injeção de falhas com retomada e a restauração de A não podem ser exercitadas
-de ponta a ponta.
+A segunda, a terceira, a quarta e a quinta tasks rodaram pelo instalador, no
+Engine descartável, com a candidata `0.2.1-921caf9`: a troca com backup, a
+ativação do alvo, a injeção das falhas com a retomada e a recuperação de A
+depois da falha de B. A primeira task — a operação do core — continua
+implementada na IaC e coberta por fixtures, com o ensaio no Engine
+pendente.
 
 - [x] Usar duas candidatas identificadas no Linux. Instalar A em estado
   descartável, abrir a WebUI, autenticar, gravar dados de teste, reiniciar e
@@ -854,13 +861,25 @@ de ponta a ponta.
   O registro de 13/12 pelo harness continua válido como histórico e não é
   prova do instalador. O ensaio entre tags públicas continua para a segunda
   versão publicada.
-- [ ] Em caso de falha de B, restaurar
+- [x] Em caso de falha de B, restaurar
   A com o estado compatível ou restaurar A e o backup juntos. Conferir
   após a recuperação o digest, a saúde, o login e a mesma sessão
   descartável. Se a recuperação falhar ou a identidade for ambígua,
   preservar os artefatos e indicar a intervenção exigida pelo runbook.
-  **Pendente.** O ensaio de recuperação não rodou. O backup consistente e a
-  nota de restauração ficaram prontos para ele.
+  **Executado em 13/12 pelo instalador, com a candidata `0.2.1-921caf9`.**
+  A recuperação é uma operação do instalador, `--operation recover`, e roda
+  no stage protegido: ela prova a identidade contra o registro saudável e a
+  tentativa, decide pela evidência se o estado vivo é ainda compatível,
+  para os escritores, repõe o backup quando um arquivo durável foi perdido
+  ou quando o alvo falho declarou um schema de estado maior, reativa A pela
+  geração de Compose preservada, prova a credencial e a saúde, regrava o
+  registro com o container novo e limpa a tentativa. A identidade ambígua
+  recusa: a tentativa, o registro, o backup e o estado ficam preservados e o
+  operador recebe o runbook. O ensaio no Engine descartável fez 78
+  verificações sem falha. Evidência em
+  [Fase 3 — Quinta task pelo instalador](#fase-3--quinta-task-pelo-instalador--2026-12-13).
+  O rollback automático da troca continua aberto: a restauração é uma
+  operação explícita do operador, e não um passo do `update`.
 - [ ] Testar a operação de parar ou retirar somente os recursos do core no
   projeto identificado, incluindo recusa diante de labels divergentes.
   Preservar `~/.percival`, a referência de recuperação e o claim por
@@ -990,8 +1009,10 @@ task seguinte só começa quando a anterior está verde.
   ensaiada: lock saudável, contrato e classificação do alvo, reconciliação,
   intenção registrada sob a exclusão, escritores parados, backup verificado e
   nota. A ativação do alvo e a sua prova — identidade, portas e dados — também
-  existem e foram ensaiadas. O rollback e a reativação de A não existem.
-  operação já é aceita e hoje percorre o caminho da instalação até ser recusada
+  existem e foram ensaiadas. O rollback automático continua ausente: a
+  reativação de A existe como a operação explícita `--operation recover`,
+  ensaiada na quinta task da Fase 3, e não como um passo do `update`.
+  A operação `update` já é aceita e hoje percorre o caminho da instalação até ser recusada
   no stage protegido; a task dá a ela a sequência segura: lock healthy
   obrigatório → contrato do alvo e classificação → intenção de troca registrada
   sob a exclusão → escritores parados → backup verificado → nota de
@@ -1018,6 +1039,15 @@ task seguinte só começa quando a anterior está verde.
   aponta a intervenção do runbook; a recuperação nunca reporta sucesso sem
   a saúde provada.
   **Prova:** fixtures da IaC e o ensaio da quinta task da Fase 3.
+  **Concluída em 13/12.** `scripts/recovery.py` implementa o caminho e o stage
+  protegido o executa; `docs/recovery.md` é o runbook que a recusa nomeia. A
+  decisão entre o estado compatível e a restauração do backup vem da
+  evidência — a comparação com o manifesto do backup e a classificação do
+  contrato —, e não da escolha do operador. A recuperação não faz pull e não
+  executa o payload do bundle. As fixtures cobrem a comparação de identidade,
+  as três recusas, a decisão do estado, os dois caminhos de sucesso, a imagem
+  ausente e a geração de Compose ausente; o ensaio da quinta task da Fase 3
+  rodou no Engine descartável, com 78 verificações sem falha.
 - [ ] **T8 — IaC: substituir a contenção `356b114`.** As recusas
   provisórias saem só onde o caminho real existe, e cada uma sai com o
   ensaio correspondente verde; o resto da contenção permanece.
@@ -1025,10 +1055,11 @@ task seguinte só começa quando a anterior está verde.
   **Prova:** o diff de `356b114` revisado item a item.
 - [ ] **T9 — IaC: as fixtures.**
   **Parcial em 13/12.** Os módulos novos têm fixtures próprias
-  (`test_state_contract.py`, `test_state_backup.py`, `test_lifecycle.py`) e a
-  suíte da IaC fecha com 256 testes e os assets em `--check`. Cada recusa e cada caminho de sucesso das
-  tasks T2 a T7 ganha fixture própria, e a suíte da IaC fica verde com o
-  gerador de assets em `--check`.
+  (`test_state_contract.py`, `test_state_backup.py`, `test_lifecycle.py`,
+  `test_recovery.py`) e a suíte da IaC fecha com 292 testes, 10 pulados
+  (`pwsh`), e os assets em `--check`. Cada recusa e cada caminho de sucesso das
+  tasks T2 a T7 ganha fixture própria, e a suíte da IaC fica verde com
+  o gerador de assets em `--check`.
   **Prova:** a saída da suíte e da verificação de assets.
 - [ ] **T10 — IaC: os contratos documentados.** `docs/state-contract.md`,
   `docs/lifecycle.md` e `docs/state-backup.md` descrevem o contrato do
@@ -1036,11 +1067,18 @@ task seguinte só começa quando a anterior está verde.
   `docs/README.md` passa a citá-los, e o runbook da recuperação entra onde
   o operador o encontra.
   **Prova:** revisão de consistência de links e `git diff --check`.
+  **Parcial em 13/12.** O runbook da recuperação existe, em
+  `docs/recovery.md` da IaC, e o índice `docs/README.md` o cita; ele descreve
+  o procedimento manual que a recusa da recuperação exige. Os três contratos
+  de `docs/state-contract.md`, `docs/lifecycle.md` e `docs/state-backup.md`
+  continuam pendentes.
 - [ ] **T11 — O ensaio no Engine descartável.**
-  **Parcial em 13/12.** A troca com backup e a ativação de B rodaram pelo
-  instalador; a injeção de falhas e a recuperação continuam por ensaiar. Com A = a candidata de T12 e
-  B = um artefato de ensaio com digest próprio, as tasks de troca, ativação,
-  falha e recuperação da Fase 3 rodam pelo instalador, não pelo harness.
+  **Parcial em 13/12.** A troca com backup, a ativação de B, a injeção das
+  cinco falhas com a retomada e a recuperação de A rodaram pelo instalador,
+  no Engine descartável, com a candidata `0.2.1-921caf9` como A e um
+  artefato de ensaio com digest próprio como B. As tasks da Fase 3 rodam pelo
+  instalador, não pelo harness. O ensaio da operação do core continua
+  pendente.
   **Prova:** as contagens do ensaio, o Engine e os digests, registrados em
   uma seção própria do [Registro de execução](#registro-de-execução); o
   registro de 13/12 descreve o harness e não serve de prova.
@@ -4473,3 +4511,151 @@ push, tag nem publicação.
 | `.worktrees/iac-fase3c/home/phase3/report-item4.json` | relatório do item, com as diferenças de dados de cada injeção, a tentativa antes do registro e o transcript da retomada |
 | `.worktrees/iac-phase3c/prep.sh` e `refs.env` | a preparação do Engine, do registry e dos dois artefatos |
 | `.worktrees/artifact-921caf9/` | o tar preservado de A e o artefato de B |
+
+### Fase 3 — Quinta task pelo instalador — 2026-12-13
+
+**O defeito que a task encontrou**
+
+O instalador recusava `--operation recover` antes de qualquer efeito: a
+mensagem `automatic recovery is not implemented; preserve the deployment and
+attempt records and follow the recovery procedure manually` era uma contenção,
+e o módulo da recuperação existia na IaC sem estar ligado nem ao stage
+protegido nem ao bootstrap. A task pedia um caminho real, com três saídas:
+restaurar A com o estado compatível, restaurar A e o backup juntos, e recusar
+com os artefatos preservados quando a identidade é ambígua.
+
+**O que foi entregue**
+
+| Repositório | Arquivo | Papel |
+|---|---|---|
+| IaC | `scripts/recovery.py` | `plan()` decide o deployment a restaurar pela identidade; `recover()` para os escritores, decide o estado pela evidência, repõe o backup quando precisa, reativa A pela geração de Compose preservada, prova a credencial e a saúde, regrava o lock e limpa a tentativa. |
+| IaC | `scripts/installation_record.py` | O stage protegido executa a recuperação e escreve o desfecho `recovered` com a URL e o caminho do registro. |
+| IaC | `scripts/install_bootstrap.py` | A recusa antes do pull sai; o desfecho `recovered` vira a saída estável `result=recovered state=recovered`, com código 0. |
+| IaC | `scripts/build_install_assets.py` | O módulo entra nos assets publicados, para que o stage gerado fora do checkout o carregue. |
+| IaC | `docs/recovery.md` | O runbook que a recusa nomeia: a identidade, os três caminhos, os artefatos e o procedimento manual. |
+| IaC | `tests/test_recovery.py`, `tests/test_installation_record.py`, `tests/test_install_assets.py` | As fixtures da identidade, das três recusas, da decisão do estado, dos dois caminhos de sucesso e do desfecho `recovered`. |
+
+O produto não mudou nesta task: a candidata `0.2.1-921caf9` já publicava o
+contrato de estado, que a decisão do estado consome.
+
+**A identidade decide o alvo, a evidência decide o estado**
+
+A recuperação compara quatro campos — `installation_id`, `engine_id`,
+`project` e `state_path` — entre a instalação, o registro saudável e a
+tentativa. A tentativa também tem que substituir o deployment que o registro
+saudável nomeia. Uma divergência em qualquer um desses fatos é ambiguidade: a
+recuperação recusa, preserva a tentativa, o registro, o backup e o estado, e
+nomeia o runbook.
+
+O estado é decidido pela evidência, e não pela escolha do operador:
+
+| Evidência | Decisão |
+|---|---|
+| um arquivo durável do manifesto do backup sumiu do estado vivo | o backup é reposto: a ativação perdeu dado |
+| o alvo que falhou declarou um schema de estado maior | o backup é reposto: o estado vivo pode ter sido migrado |
+| o estado difere só nos arquivos que a ativação reescreveu | o estado vivo é mantido: ele ainda é compatível com A |
+
+Um sidecar do SQLite que sumiu com o banco ainda presente é uma consolidação
+e não uma perda: o SQLite funde o log de escrita no banco quando a última
+conexão fecha.
+
+**Os três caminhos**
+
+| Situação | O que a recuperação faz |
+|---|---|
+| a identidade é ambígua | recusa com `reconciliation` (código 11), preserva os artefatos e aponta o runbook |
+| o estado vivo é compatível | para os escritores, reativa A pela geração de Compose preservada, prova a credencial e a saúde, regrava o lock com o container novo e limpa a tentativa |
+| o estado perdeu um arquivo durável, ou o alvo falho declarou um schema maior | o mesmo, com o backup reposto antes da reativação |
+
+A recuperação não faz pull e não executa o payload do bundle: ela restaura o
+que o host já tem. A imagem de A e a geração de Compose de A são conferidas
+**antes** de qualquer parada; sem elas a recuperação falha e o estado fica
+intacto.
+
+**A candidata, o alvo e o ambiente**
+
+| Referência | Digest | Papel |
+|---|---|---|
+| `0.2.1-921caf9` | `sha256:4e6a5cfc715c1859ff880d793050829df9af1c7ea6fa89bcc01f82f0bc4e633b` | candidata A, instalada |
+| `phase3c-swap` | `sha256:789b2f0378d2474f2e224294fd06db1ecfa39e9e3abd8cada54aef39c0dc2193` | alvo B, artefato de ensaio |
+
+São os mesmos dois artefatos da quarta task: o ensaio reaproveitou os tars
+preservados em `.worktrees/artifact-921caf9/`, e o digest do alvo B não mudou.
+
+Engine descartável `percival-fase3c`, `docker:29.10.1-dind` fixado por digest,
+Engine ID `83e7b798-e16d-4e1a-8ccf-6507ac75e25e`, HOME descartável em
+`.worktrees/iac-fase3c/home` e registry interno `127.0.0.1:5000` dentro do
+Engine. O ensaio conferiu `HOME`, o marcador descartável, `DOCKER_HOST`, a
+versão do Engine, o Engine ID e a ausência de container do Percival antes da
+primeira escrita. O ensaio rodou o código real da IaC: o stage protegido
+gerado pelo próprio instalador, a exclusão do preflight, o gate de saúde, o
+gate de credencial, o backup, a reativação e o registro do deployment.
+
+**Os itens do ensaio**
+
+78 verificações, 0 falhas.
+
+| Grupo | Resultado |
+|---|---|
+| Ambiente descartável | 7 verificações: HOME, marcador, socket, versão do Engine, Engine ID e Engine sem container do Percival |
+| Instalação de A e a sessão descartável | 11 verificações: as duas imagens por digest, o stage protegido concluído, o lock com o digest de A, o gateway saudável com o provider sintético, a WebUI aberta e o turno respondido |
+| A falha de B | 18 verificações: o alvo sobe e a ativação é provada, o run é interrompido antes do registro, a tentativa nomeia o alvo e o deployment que ele substitui, o registro saudável continua nomeando A, o backup de A e a nota de restauração estão preservados, o writer residual é identificado pelos rótulos e removido pelo id, com o claim intacto |
+| A recuperação com o estado compatível | 27 verificações: o desfecho `recovered`, o digest de A no registro, o container que roda a imagem de A, as duas portas canônicas, o bind do estado, a saúde, o login, a mesma sessão descartável com a mensagem de teste, a comparação com o backup de A sem arquivo perdido, o writer liberado, o claim intacto e o log da recuperação |
+| A recuperação com o backup reposto | 8 verificações: os arquivos duráveis da sessão foram perdidos de propósito, a recuperação repõe o backup antes de reativar, os arquivos perdidos voltam, a mesma sessão e a mensagem de teste estão lá de novo e a tentativa foi limpa |
+| A identidade ambígua | 7 verificações: a recusa com código 11, o runbook nomeado, o registro, a tentativa, o estado e o deployment de A preservados |
+
+A recuperação com o estado compatível:
+
+```
+recovery=started digest=sha256:4e6a5cfc715c1859ff880d793050829df9af1c7ea6fa89bcc01f82f0bc4e633b
+recovery=restored digest=sha256:4e6a5cfc715c1859ff880d793050829df9af1c7ea6fa89bcc01f82f0bc4e633b container=44b976d966ba state=compatible restored=no missing=0
+```
+
+A recuperação com o backup reposto, depois da perda dos arquivos da sessão:
+
+```
+recovery=restored digest=sha256:4e6a5cfc715c1859ff880d793050829df9af1c7ea6fa89bcc01f82f0bc4e633b container=fdb4820c8639 state=restore restored=yes missing=3
+```
+
+E a recusa pela identidade ambígua:
+
+```
+stage=recovery outcome=reconciliation the identity of the recovery is ambiguous (the attempt names installation_id 'another-installation' and this installation names 'percival-fase3'); the attempt, the deployment record and the backup were preserved. Follow the runbook in docs/recovery.md
+```
+
+**Validação**
+
+Na IaC: `python3 -m unittest discover -s tests` com 292 testes, 10 pulados
+(`pwsh`), exit 0; assets em sincronia por `--check`; `ruff check --select
+F,E9` sobre `scripts/` e `tests/` sem erro; `git diff --check` limpo.
+
+No produto: nada mudou nesta task além do registro; os gates do produto
+permanecem os da task anterior (`ruff check .` limpo, `pytest
+tests/test_state_contract.py` com 6 aprovados, `pytest
+tests/cli/test_commands.py` com 163 aprovados e 3 falhas ambientais
+(`webui_foreground`, `EACCES` em `nanobot/web/dist/assets`, diretório
+ignorado pelo git e de propriedade de `root` desde 30/10) e `basedpyright`
+não executado, porque o ambiente do checkout não resolve `typer`).
+
+**O que não foi executado**
+
+O rollback automático da troca continua aberto: a restauração é uma operação
+explícita do operador (`--operation recover`), e não um passo do `update`. A
+recuperação com o backup reposto foi exercitada com uma perda causada de
+propósito no ensaio, e não por um alvo que apaga arquivo — o caminho de
+perda real do produto não foi provado. O procedimento manual do runbook não foi
+executado de ponta a ponta: a ambiguidade exercitada no ensaio é a da
+identidade da instalação; as demais divergências — outro Engine, outro
+projeto, outra geração de Compose — estão cobertas por fixture. A operação
+do core continua sem ensaio no Engine. Os contratos novos da IaC
+(`docs/state-contract.md`, `docs/lifecycle.md`, `docs/state-backup.md`)
+continuam pendentes. Nada rodou em Windows ou macOS reais. Nada foi enviado a
+qualquer remoto: não houve push, tag nem publicação.
+
+**Arquivos de evidência**, fora do checkout
+
+| Arquivo | Conteúdo |
+|---|---|
+| `.worktrees/iac-phase3c/item5.py` | o item executado |
+| `.worktrees/iac-fase3c/home/phase3/report-item5.json` | relatório do item, com a tentativa depois da falha, o lock depois da recuperação e os transcripts |
+| `.worktrees/iac-phase3c/prep-recovery.sh` | a preparação do Engine, do registry e dos dois artefatos preservados |
