@@ -1,6 +1,6 @@
 # Percival 10 — Implementação da instalação na máquina do usuário
 
-**Data** 2026-12-11 · **Estado** aberto, Fases 0 a 2 concluídas, Fase 3 em andamento — primeira task executada em 13/12 com a candidata `0.2.1-614298e` e segunda, terceira, quarta, quinta e sexta tasks executadas em 13/12 com a candidata `0.2.1-921caf9` —, Fase 3.1 em andamento (T1, T2, T3, T4, T5, T6, T7 e T11 concluídas; T9, T10 e T12 parciais), Fases 4 e 5 por iniciar. Revisão de 13/12 do código da Fase 3.1 corrigiu a classificação do contrato e a prova de ativação; o diff está na árvore da IaC e ainda não tem commit.
+**Data** 2026-12-11 · **Estado** aberto, Fases 0 a 2 concluídas, Fase 3 em andamento — primeira task executada em 13/12 com a candidata `0.2.1-614298e` e segunda, terceira, quarta, quinta e sexta tasks executadas em 13/12 com a candidata `0.2.1-921caf9` —, Fase 3.1 em andamento (T1, T2, T3, T4, T5, T6, T7, T8 e T11 concluídas; T9, T10 e T12 parciais), Fases 4 e 5 por iniciar. Revisão de 13/12 do código da Fase 3.1 corrigiu a classificação do contrato e a prova de ativação; o diff está na árvore da IaC e ainda não tem commit.
 
 **Revisão técnica** 2026-12-11, a partir dos checkouts locais registrados abaixo
 
@@ -912,7 +912,11 @@ caminhos. As três recusas são explícitas no código da IaC:
 | Retomada | `an activation attempt is already recorded; preserve it and reconcile the installation before retrying`, recusa cega que não compara identidades | `scripts/installation_record.py:826` |
 | Recuperação | `automatic recovery is not implemented; preserve the deployment and attempt records and follow the recovery procedure manually` | `scripts/install_bootstrap.py:566` |
 
-As três estão na IaC em `356b114`, e a linha citada é a da mensagem de recusa.
+As três estavam na IaC em `356b114`, e a linha citada é a da mensagem de recusa
+naquele commit. A [T8](#fase-31--t8-a-contenção-356b114-revisada-item-a-item--2026-12-13)
+revisou o diff item a item: as três mensagens saíram porque o caminho real
+existe e o ensaio correspondente está verde; a recusa de registro inválido e
+a recusa de uma saída 0 sem a prova da operação permanecem.
 As operações `update` e `recover` já são aceitas em `OPERATIONS`
 (`scripts/install_bootstrap.py:105`): `update` percorre o mesmo caminho da
 instalação e é recusado no stage protegido, e `recover` é recusado antes de
@@ -1068,11 +1072,14 @@ task seguinte só começa quando a anterior está verde.
   as três recusas, a decisão do estado, os dois caminhos de sucesso, a imagem
   ausente e a geração de Compose ausente; o ensaio da quinta task da Fase 3
   rodou no Engine descartável, com 78 verificações sem falha.
-- [ ] **T8 — IaC: substituir a contenção `356b114`.** As recusas
+- [x] **T8 — IaC: substituir a contenção `356b114`.** As recusas
   provisórias saem só onde o caminho real existe, e cada uma sai com o
   ensaio correspondente verde; o resto da contenção permanece.
   **Invariante:** nenhuma recusa é removida por leitura de código.
   **Prova:** o diff de `356b114` revisado item a item.
+  **Concluída em 13/12.** As três mensagens provisórias já tinham saído nos
+  commits do caminho real. A revisão não removeu mais nenhuma recusa. Evidência
+  em [Fase 3.1 — T8](#fase-31--t8-a-contenção-356b114-revisada-item-a-item--2026-12-13).
 - [ ] **T9 — IaC: as fixtures.**
   **Parcial em 13/12.** Os módulos novos têm fixtures próprias
   (`test_state_contract.py`, `test_state_backup.py`, `test_lifecycle.py`,
@@ -5032,3 +5039,28 @@ parcial, o schema duplicado, o digest ausente e o container sem id.
 
 A suíte completa `discover -s tests` não foi reexecutada depois da correção.
 Não houve ensaio no Engine descartável. Nada foi enviado a qualquer remoto.
+
+## Fase 3.1 — T8, a contenção `356b114` revisada item a item — 2026-12-13
+
+`356b114` (`fix(install): refuse unsafe recovery and deployment swaps`)
+acrescentou três recusas provisórias e dois guardas que não eram “ainda não
+implementado”. A T8 compara cada item do diff com o caminho que existe agora
+e com o ensaio que o plano já registra. Nenhuma recusa saiu nesta task por
+leitura de código: as três mensagens provisórias já tinham saído quando o
+caminho real entrou, e os dois guardas ficam.
+
+| Item do diff | O que `356b114` fazia | Situação agora | Prova que autoriza a saída |
+|---|---|---|---|
+| `scripts/install_bootstrap.py`, `run_protected` | `--operation recover` recusava antes do pull com `automatic recovery is not implemented` | A mensagem não está no código. `recover` não faz pull e chama o stage, que executa `recover_deployment` | [Quinta task da Fase 3](#fase-3--quinta-task-pelo-instalador--2026-12-13): 78 verificações, 0 falhas, inclusive a recusa de identidade ambígua e os dois caminhos de sucesso |
+| `scripts/installation_record.py`, tentativa já gravada | Qualquer tentativa em disco recusava com `an activation attempt is already recorded`, sem comparar identidades | A mensagem não está no código. `lifecycle.reconcile` devolve `concluded`, `resumable` ou `ambiguous`; a ambiguidade preserva os artefatos e nomeia o runbook | [Quarta task da Fase 3](#fase-3--quarta-task-pelo-instalador--2026-12-13): 81 verificações, 0 falhas, com a retomada pelo instalador |
+| `scripts/installation_record.py`, digest diferente do registro saudável | A troca recusava com `switching images is not yet supported safely` antes de qualquer escrita | A mensagem não está no código. A troca lê o contrato, classifica, recusa `downgrade` e `incompatible`, faz o backup e, se falha depois de parar os escritores, volta ao deployment anterior | [Segunda task](#fase-3--segunda-task-pelo-instalador--2026-12-13), 56 verificações, e [terceira task](#fase-3--terceira-task-pelo-instalador--2026-12-13), 62 verificações, ambas sem falha. O rollback automático é a T6, provada por fixture |
+| Registro do deployment inválido | A recusa `the deployment record … is invalid` foi antecipada para antes da preparação do estado | Permanece em `stage_main`, antes de `recover` e antes da troca | Não é recusa provisória. Sai só com um ensaio próprio, que esta task não tem |
+| `report_stage_outcome` com saída 0 | Saída 0 sem `outcome=activated`, e qualquer `recover`, virava `result=refused` | Saída 0 com `outcome=recovered` reporta `recovered`. Saída 0 com `outcome=activated` reporta `activated`, exceto em `recover`. Saída 0 sem a prova da operação continua `refused` | O guarda que impede sucesso sem prova permanece. A quinta task mostrou `result=recovered` só depois da saúde provada |
+
+O ajuste `attempt_started` do mesmo commit — não atualizar uma tentativa que
+o stage ainda não começou — deixou de ser um flag e passou a ser a ordem do
+stage: a reconciliação acontece antes de `begin_attempt`. Uma tentativa que
+contradiz a operação não é reescrita.
+
+Nenhum arquivo da IaC mudou nesta task. As três frases provisórias foram
+procuradas em `scripts/` e `tests/` e não aparecem. O produto não mudou.
