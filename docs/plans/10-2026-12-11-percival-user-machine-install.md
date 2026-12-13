@@ -722,7 +722,7 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
   canal WebSocket e de um serviço alheio foi provada no mesmo Engine.
   Evidência em
   [Fase 2 — Gate da saúde](#fase-2--gate-da-saúde--2026-12-12).
-- [ ] Definir e versionar a estrutura de `deployment.lock` na IaC e
+- [x] Definir e versionar a estrutura de `deployment.lock` na IaC e
   gravá-lo por substituição atômica após a prontidão esperada, sob a mesma
   exclusão. Registrar versão, SHA do produto, referência OCI, digest do
   manifesto, image ID, plataforma OCI, SO do host, Engine ID, ID de
@@ -734,6 +734,14 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
   escrita interrompida no registro e permissão de escrita negada. Logs
   operacionais ficam em local privado e omitem credenciais, conteúdo de
   configuração e sessões. `capabilities.lock` pertence ao MCP Manager.
+  **Executado em 12/12.** O schema `pblabs-deployment-lock/v1` está fixado
+  em
+  [deployment-lock.md](../../../positronic-bean-IaC/docs/deployment-lock.md);
+  o lock é gravado pelo stage protegido depois da prontidão provada, a
+  tentativa em andamento fica em arquivo privado e separado, o Compose
+  validado sai da área temporária do bootstrap e o log operacional não leva
+  credencial, configuração nem sessão. Evidência em
+  [Fase 2 — Registro do deployment](#fase-2--registro-do-deployment--2026-12-12).
 
 ## Fase 3 — Ensaiar reexecução, falha e recuperação
 
@@ -3247,6 +3255,107 @@ imagem fixada por digest. A política do core recusa o Engine 27.5.1, então o
 percurso completo do instalador — bundle, atestação e pull — continua por
 ensaiar. O login da WebUI pertence ao ensaio da Fase 1 e não foi exercitado
 aqui.
+
+### Fase 2 — Registro do deployment — 2026-12-12
+
+**O que foi entregue na IaC**
+
+| Arquivo | Papel |
+|---|---|
+| `scripts/deployment_lock.py` | O schema `pblabs-deployment-lock/v1`, a substituição atômica, a tentativa em andamento, o Compose preservado por geração e o log operacional privado. |
+| `scripts/installation_record.py` | O stage protegido grava a tentativa antes do gateway, preserva o Compose validado e grava o lock depois da prontidão, sob a mesma exclusão. |
+| `scripts/install_bootstrap.py` | O instalador passa a identidade do produto ao stage e devolve o caminho do lock com a URL. |
+| `scripts/health_gate.py` | A correlação confere a plataforma OCI que o Engine devolve para a imagem. |
+| `scripts/distribution_compose.py` | A identidade atestada do `release.json` carrega o produto e a revisão de 40 caracteres. |
+| `scripts/build_install_assets.py` | Embute `deployment_lock` e expõe as fontes ao bootstrap. |
+| `docs/deployment-lock.md` | O contrato do registro: o lock, a tentativa, o Compose preservado, o log e a propriedade do `capabilities.lock`. |
+| `tests/test_deployment_lock.py` | 11 testes do registro: esquema, escrita interrompida, permissão negada, tentativa, Compose e log. |
+| `tests/test_installation_record.py` | O stage grava o lock, o Compose sai da área temporária, a recusa preserva o último registro e a escrita negada é recusada. |
+| `tests/test_distribution_compose.py` | A identidade atestada carrega o produto e a revisão. |
+| `tests/test_install_assets.py` | O resultado saudável devolve o caminho do lock. |
+| `bootstrap/install-percival.sh` e `.ps1` | Assets regerados. |
+
+**O lock**
+
+O `deployment.lock` fica em `~/.config/pblabs/percival` (em Windows,
+`%APPDATA%\pblabs\percival`), no diretório que só a conta entra, com modo
+`0700` e arquivo `0600`. Ele registra versão, SHA do produto
+(`product_revision`, 40 caracteres), referência OCI, digest do manifesto,
+image ID, plataforma OCI, SO do host, Engine ID, ID de instalação, projeto e
+caminho de estado, mais o container que respondeu, o Compose validado e as
+URLs. O schema é versionado: `pblabs-deployment-lock/v1`.
+
+A gravação é uma substituição atômica: o conteúdo novo vai para um arquivo
+temporário no mesmo diretório, é copiado, `fsync`ado e só então substitui o
+antigo. O último registro saudável continua completo e legível até o novo
+estar em disco, e uma escrita interrompida não o estraga. O registro é
+recusado, sem gravar nada, quando a referência não fixa um digest de
+manifesto, quando o digest não é o que a referência fixa, quando a revisão do
+produto não é uma revisão ou quando falta um campo.
+
+**A tentativa e o Compose**
+
+A tentativa em andamento fica em `deployment.attempt.json`, com o schema
+`pblabs-deployment-attempt/v1`: operação, stage alcançada, identidade da
+instalação, alvo da ativação e o deployment saudável que ela substituiria. É
+gravada antes do gateway subir, atualizada a cada stage e removida quando a
+ativação conclui. Uma recusa a deixa em disco, com o stage que recusou, para
+reconciliação.
+
+O Compose validado é copiado para `compose/<digest>/`, com a referência que
+ele fixa no arquivo `reference`, fora da área temporária do bootstrap; o
+lock aponta para esse diretório. A geração do lock saudável e a do lock
+saudável anterior são preservadas e as demais são removidas.
+
+**O log operacional**
+
+`logs/install.log` fica no mesmo diretório privado, com modo `0600`. Ele
+aceita só fatos estruturados: uma chave fora da lista é descartada e um valor
+que não é identificador é redigido. O motivo da recusa fica no console, onde
+o operador o lê, porque pode citar a saída de um comando. A senha da
+instância, o conteúdo de `config.json` e as sessões não chegam ao arquivo.
+Uma linha de log nunca cria o diretório privado: ele acompanha os registros
+e não os cria, e a inspeção não escreve nada, nem uma linha de log.
+`capabilities.lock` não é gravado aqui: pertence ao MCP Manager.
+
+**Ensaio no Engine descartável 27.5.1** (`48ba95e0-470b-4216-a54d-26fd433aa912`)
+
+O ensaio usou a candidata preservada `0.2.1-fc0fa46`, publicada num registry
+que roda dentro do próprio Engine descartável, para que a referência fixasse
+um digest de manifesto real — a imagem de ensaio do gate da saúde não tinha
+digest publicado. Digest `sha256:52a5c8aa89875001c56b2b7b53545a419b561c72c34f30d6770bec1d3d086951`,
+image ID `sha256:79a45c7541dab8d4e9c2f1a84983bab811bb29901d62d03fae0904dc19ab41e9`,
+plataforma `linux/amd64`. 51 verificações PASS e 0 FAIL.
+
+| Situação | Resultado |
+|---|---|
+| Stage protegido | `health=ready container=c66245892b82 image=sha256:79a45c7541dab8d4e9c2f1a84983bab811bb29901d62d03fae0904dc19ab41e9 webui=http://127.0.0.1:8765` e `lock=…/deployment.lock digest=sha256:52a5c8aa…` |
+| Registro gravado | `pblabs-deployment-lock/v1` com versão `0.2.1`, revisão `fc0fa46116cf42dac48de0349a3cd8c0d0b7354f`, referência OCI, digest do manifesto, image ID, `linux/amd64`, SO `linux`, Engine ID, ID de instalação, projeto, caminho de estado, container e URLs |
+| Compose preservado | `compose/sha256-52a5c8aa…/` com `compose.yml`, `compose.env` e o `reference` que fixa o digest, fora da área temporária |
+| Tentativa | removida quando a ativação concluiu; o arquivo não existe depois do stage saudável |
+| Log operacional | `event=attempt`, `event=lock` e `event=refused`, arquivo `0600` e sem a senha, sem a configuração e sem sessão |
+| Mesmo digest de novo | o container continuou `c66245892b82`, sem recriar, e o lock continuou nomeando o mesmo deployment |
+| Ativação recusada | o gateway com o canal WebSocket desligado foi recusado pelo gate; o último lock saudável sobreviveu byte a byte e a tentativa ficou com `stage=health` e o deployment anterior |
+| Capacities lock | nenhum `capabilities.lock` no diretório privado |
+
+A escrita interrompida e a permissão de escrita negada são exercitadas pelos
+fixtures da IaC: a substituição interrompida deixa o último registro completo
+e remove o arquivo temporário, e um diretório que nega a escrita vira recusa
+de stage `lock`, não um registro pela metade.
+
+**Validação**
+
+Na IaC: `python3 -m unittest discover -s tests` com 180 testes, 10 pulados
+(`pwsh`), exit 0; assets em sincronia por `--check`; `ruff check --select
+F,E9` sobre `scripts/` e `tests/` sem erro. Nada rodou em Windows ou macOS
+reais.
+
+**O que não foi executado**
+
+A política do core recusa o Engine 27.5.1, então o percurso completo do
+instalador — bundle, atestação e pull — continua por ensaiar. O registry do
+ensaio é local e não o da distribuição pública. O login da WebUI pertence ao
+ensaio da Fase 1 e não foi exercitado aqui.
 
 ### Credencial do Docker Hub — 2026-12-12
 
