@@ -1,6 +1,6 @@
 # Percival 10 — Implementação da instalação na máquina do usuário
 
-**Data** 2026-12-11 · **Estado** aberto, Fases 0 a 2 concluídas, Fase 3 em andamento — primeira task executada em 13/12 com a candidata `0.2.1-614298e` e segunda, terceira, quarta, quinta e sexta tasks executadas em 13/12 com a candidata `0.2.1-921caf9` —, Fase 3.1 em andamento (T1, T2, T3, T4, T5, T7 e T11 concluídas; T6, T9, T10 e T12 parciais), Fases 4 e 5 por iniciar
+**Data** 2026-12-11 · **Estado** aberto, Fases 0 a 2 concluídas, Fase 3 em andamento — primeira task executada em 13/12 com a candidata `0.2.1-614298e` e segunda, terceira, quarta, quinta e sexta tasks executadas em 13/12 com a candidata `0.2.1-921caf9` —, Fase 3.1 em andamento (T1, T2, T3, T4, T5, T6, T7 e T11 concluídas; T9, T10 e T12 parciais), Fases 4 e 5 por iniciar
 
 **Revisão técnica** 2026-12-11, a partir dos checkouts locais registrados abaixo
 
@@ -73,14 +73,16 @@ ambígua recusada com os artefatos preservados. A sexta task — a operação de
 parar ou retirar somente os recursos do core de uma instalação identificada —
 rodou pelo instalador no mesmo Engine: o stop e o remove, a recusa por label
 divergente, o procedimento manual com as mesmas verificações e as falhas
-produzidas pelo instalador. O rollback automático da troca continua aberto: a
-recuperação é uma operação explícita do operador, e não um passo do `update`.
-Evidência em
+produzidas pelo instalador. O rollback automático da troca foi fechado na
+Fase 3.1: a troca que falha depois de parar os escritores volta sozinha ao
+deployment anterior, e a recuperação continua sendo a operação explícita do
+operador para o que a troca não consegue desfazer. Evidência em
 [Registro de execução](#fase-3--operação-do-core--2026-12-12),
 [Fase 3 — Quarta task pelo instalador](#fase-3--quarta-task-pelo-instalador--2026-12-13),
-[Fase 3 — Quinta task pelo instalador](#fase-3--quinta-task-pelo-instalador--2026-12-13)
+[Fase 3 — Quinta task pelo instalador](#fase-3--quinta-task-pelo-instalador--2026-12-13),
+[Fase 3 — Sexta task pelo instalador](#fase-3--sexta-task-pelo-instalador--2026-12-13)
 e
-[Fase 3 — Sexta task pelo instalador](#fase-3--sexta-task-pelo-instalador--2026-12-13).
+[Fase 3.1 — T6](#fase-31--t6-o-caminho-seguro-da-operação-update-com-rollback--2026-12-13).
 
 **Dono** Bill Kopp · **Fases** P0-A a P0-C, com recuperação do core em P0-H
 
@@ -119,8 +121,8 @@ checkout da distribuição Docker.
 
 | Workspace | Base local da revisão |
 |---|---|
-| Produto | `257f0b0834a473fa49168089252b95b72884d6dc`, base desta revisão, treze commits à frente de `origin/main` (`06f705ae…`) antes deste commit e sem push. Remote `origin` em `git@github.com-pblabs:p-bean-labs/percival.git`. A candidata da Fase 3 foi construída em `614298e5…`, que está nessa história. |
-| IaC | `40218230e81d78a1179ac0e32462dbe222ba1ea4`, árvore limpa, nove commits à frente de `origin/main` (`662616b…`) e sem push. Remote `origin` em `git@github.com-pblabs:p-bean-labs/positronic-bean-IaC.git`. `356b114` era a contenção que recusava troca, retomada e recuperação automáticas; a troca, a retomada e a recuperação existem desde `880df4c`, a operação do core recusa enquanto a exclusão do preflight está segurada desde `6f76a6f`, a prova de identidade é compartilhada com `lifecycle.py` desde `a58c06f`, e o registro do deployment nomeia o contrato publicado da imagem em uso desde `4021823`; ver [Fase 3.1](#fase-31--implementar-na-iac-o-ciclo-de-vida-que-a-fase-3-exige). |
+| Produto | `257f0b0834a473fa49168089252b95b72884d6dc`, base desta revisão, catorze commits à frente de `origin/main` (`06f705ae…`) antes deste commit e sem push. Remote `origin` em `git@github.com-pblabs:p-bean-labs/percival.git`. A candidata da Fase 3 foi construída em `614298e5…`, que está nessa história. |
+| IaC | `0235219ac8087c3d26c80d1fe8ff255fef407827`, árvore limpa, dez commits à frente de `origin/main` (`662616b…`) e sem push. Remote `origin` em `git@github.com-pblabs:p-bean-labs/positronic-bean-IaC.git`. `356b114` era a contenção que recusava troca, retomada e recuperação automáticas; a troca, a retomada e a recuperação existem desde `880df4c`, a operação do core recusa enquanto a exclusão do preflight está segurada desde `6f76a6f`, a prova de identidade é compartilhada com `lifecycle.py` desde `a58c06f`, o registro do deployment nomeia o contrato publicado da imagem em uso desde `4021823`, e a troca que falha depois de parar os escritores volta sozinha ao deployment anterior desde `0235219`; ver [Fase 3.1](#fase-31--implementar-na-iac-o-ciclo-de-vida-que-a-fase-3-exige). |
 | Site | `5627f12ae03cf637ac4d012da238498763fea223`, árvore limpa. Remote `origin` em `git@github.com:bill-kopp-ai-dev/pblabs-landing-pages.git`, na conta pessoal; a chave da conta dona não tem acesso a esse repositório. |
 
 | Área | O que o código entrega hoje | Lacuna para este plano |
@@ -1015,30 +1017,29 @@ task seguinte só começa quando a anterior está verde.
   sobrevive a uma recusa.
   **Prova:** as fixtures existentes do lock, mais as do contrato e da
   tentativa.
-- [ ] **T6 — IaC: o caminho seguro da operação `update`, com rollback.** A
-  **Parcial em 13/12.** A sequência até a nota de restauração existe e foi
-  ensaiada: lock saudável, contrato e classificação do alvo, reconciliação,
-  intenção registrada sob a exclusão, escritores parados, backup verificado e
-  nota. A ativação do alvo e a sua prova — identidade, portas e dados — também
-  existem e foram ensaiadas. O rollback automático continua ausente: a
-  reativação de A existe como a operação explícita `--operation recover`,
-  ensaiada na quinta task da Fase 3, e não como um passo do `update`.
-  A operação `update` já é aceita e hoje percorre o caminho da instalação até ser recusada
-  no stage protegido; a task dá a ela a sequência segura: lock healthy
-  obrigatório → contrato do alvo e classificação → intenção de troca registrada
-  sob a exclusão → escritores parados → backup verificado → nota de
-  restauração → gateway com B → gate de saúde → lock novo, preservando a
-  geração anterior do Compose → poda do backup. Qualquer falha depois da
-  parada dos escritores dispara o rollback: o B que subiu é parado, o backup
-  é reposto com os escritores parados, a geração anterior do Compose é
-  reativada para A, o gate de saúde decide e o lock healthy anterior
-  permanece. Se o rollback falhar, os artefatos são preservados e o resultado
-  é o `reconciliation` de `OUTCOMES`, cuja ação já reroda `--operation recover`
-  depois de reconciliar; nenhum resultado novo entra sem fixture.
+- [x] **T6 — IaC: o caminho seguro da operação `update`, com rollback.**
+  **Concluída em 13/12.** A sequência segura do `update` existia e foi
+  ensaiada: lock healthy obrigatório → contrato do alvo e classificação →
+  intenção de troca registrada sob a exclusão → escritores parados → backup
+  verificado e nota de restauração → gateway com B → gate de saúde → lock
+  novo, preservando a geração anterior do Compose → poda do backup. O que
+  faltava era o rollback automático, e ele existe agora: a falha depois da
+  parada dos escritores dispara o rollback dentro da própria operação, sob a
+  mesma exclusão. `scripts/recovery.py` passou a ser dono do passo — ele para
+  os escritores, repõe o backup que a troca tomou com os escritores parados,
+  reativa o deployment anterior pela geração de Compose preservada, prova a
+  saúde, regrava o lock saudável com o container que está no ar e limpa a
+  tentativa. `scripts/installation_record.py` acompanha o progresso da troca e
+  dispara o rollback. Um rollback que prova o deployment anterior reporta a
+  falha do `update` — a instalação continua rodando o deployment anterior —, e
+  um rollback que não prova preserva os artefatos e responde
+  `reconciliation`, cuja ação manda rerodar `--operation recover`; nenhum
+  resultado novo entrou sem fixture.
   **Invariante:** o swap nunca começa sem que B esteja adquirido e classificado
   por contrato, e nunca para A antes de o backup estar verificado em disco.
   **Prova:** fixtures da IaC e os ensaios da segunda e da terceira tasks da
-  Fase 3.
+  Fase 3. Evidência em
+  [Fase 3.1 — T6](#fase-31--t6-o-caminho-seguro-da-operação-update-com-rollback--2026-12-13).
 - [ ] **T7 — IaC: a operação `recover`.** A operação já é aceita e hoje é
   recusada antes do pull; a task implementa o caminho:
   `percival-install --operation recover` prova a identidade, encontra o
@@ -4929,3 +4930,62 @@ descartável para a T5, e o último ensaio continua sendo o da T3, contra a
 operação delegada. `basedpyright` não é executável neste ambiente. Nada rodou
 em Windows ou macOS reais. Nada foi enviado a qualquer remoto: não houve push,
 tag nem publicação.
+
+
+## Fase 3.1 — T6, o caminho seguro da operação update, com rollback — 2026-12-13
+
+**O que mudou na IaC** (`0235219`, dez commits à frente de `origin/main`, sem
+push)
+
+`scripts/recovery.py` passou a ser dono do rollback: `rollback()` é o passo que
+a troca dispara quando falha depois de parar os escritores. Ele para os
+escritores, repõe o backup que a troca tomou com os escritores parados,
+reativa o deployment anterior pela geração de Compose preservada, prova a
+saúde, regrava o lock saudável com o container que está no ar e limpa a
+tentativa. O estado é reposto sempre que a troca preservou um backup que
+verifica contra o manifesto; uma troca que falhou antes de tomar o backup
+nunca escreveu no estado, e o estado vivo é preservado. A recuperação e o
+rollback compartilham os mesmos passos por um único helper, e o rollback
+decide o que fazer com o estado pela evidência do backup, e não por uma
+escolha do chamador.
+
+`scripts/installation_record.py` acompanha o progresso da troca — os
+escritores pararam, o backup foi verificado — e dispara o rollback quando a
+falha vem depois da parada dos escritores. Um rollback que prova o deployment
+anterior reporta a falha da operação: o `update` não aconteceu e a
+instalação continua rodando o deployment anterior. Um rollback que não prova
+preserva cada artefato e responde `reconciliation`; o status do stage
+carrega a operação que retoma a instalação, e o bootstrap passa a mandar
+rerodar `--operation recover` em vez da operação que falhou.
+
+`scripts/install_bootstrap.py` usa a operação de retomada que o stage
+reportou, e o documento do módulo descreve o rollback da troca.
+
+`docs/recovery.md` documenta o rollback da troca que falhou, os seus passos e
+os dois resultados; `docs/deployment-lock.md` diz o que o lock saudável faz
+quando a falha vem depois da parada dos escritores; o índice
+`docs/README.md` cita o rollback ao lado do runbook da recuperação.
+
+**Prova**
+
+Fixtures da IaC: o rollback que repõe o backup e reativa o deployment
+anterior; o lock saudável que continua nomeando o deployment anterior e a
+tentativa que é limpa; a troca que não tomou backup e preserva o estado
+vivo; a identidade ambígua que preserva os artefatos; o backup que não
+verifica e recusa; o rollback que não prova a saúde e recusa. No stage: a
+troca que falha depois dos escritores parados e volta sozinha ao deployment
+anterior, e a que não consegue voltar e preserva os artefatos. No bootstrap:
+o resultado `reconciliation` que manda rerodar `--operation recover`.
+
+Na IaC: `python3 -m unittest discover -s tests` com 326 testes, 10 pulados
+(`pwsh`), exit 0; assets regenerados e em sincronia por `--check`; `ruff check
+--select F,E9` sobre `scripts/` e `tests/` sem erro; `git diff --check` limpo.
+
+**O que não foi executado**
+
+A prova desta task é de fixture, como o plano pede: não houve ensaio no Engine
+descartável para a T6, e o último ensaio continua sendo o da T3, contra a
+operação delegada. Os ensaios da segunda e da terceira tasks da Fase 3
+continuam sendo a prova da sequência da troca, não a do rollback.
+`basedpyright` não é executável neste ambiente. Nada rodou em Windows ou macOS
+reais. Nada foi enviado a qualquer remoto: não houve push, tag nem publicação.
