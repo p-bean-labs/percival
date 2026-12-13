@@ -1,6 +1,6 @@
 # Percival 10 — Implementação da instalação na máquina do usuário
 
-**Data** 2026-12-11 · **Estado** aberto, Fases 0 a 2 concluídas, Fase 3 em andamento — primeira task executada em 13/12 com a candidata `0.2.1-614298e` e segunda, terceira, quarta, quinta e sexta tasks executadas em 13/12 com a candidata `0.2.1-921caf9` —, Fase 3.1 em andamento (T1, T2, T3, T4, T5, T6, T7, T8 e T11 concluídas; T9, T10 e T12 parciais), Fases 4 e 5 por iniciar. Revisão de 13/12 do código da Fase 3.1 corrigiu a classificação do contrato e a prova de ativação; o diff está na árvore da IaC e ainda não tem commit.
+**Data** 2026-12-11 · **Estado** aberto, Fases 0 a 2 concluídas, Fase 3 em andamento — primeira task executada em 13/12 com a candidata `0.2.1-614298e` e segunda, terceira, quarta, quinta e sexta tasks executadas em 13/12 com a candidata `0.2.1-921caf9` —, Fase 3.1 em andamento (T1 a T11 concluídas; T12 parcial), Fases 4 e 5 por iniciar. Revisão de 13/12 do código da Fase 3.1 corrigiu a classificação do contrato e a prova de ativação; o diff está na árvore da IaC e ainda não tem commit.
 
 **Revisão técnica** 2026-12-11, a partir dos checkouts locais registrados abaixo
 
@@ -1080,7 +1080,7 @@ task seguinte só começa quando a anterior está verde.
   **Concluída em 13/12.** As três mensagens provisórias já tinham saído nos
   commits do caminho real. A revisão não removeu mais nenhuma recusa. Evidência
   em [Fase 3.1 — T8](#fase-31--t8-a-contenção-356b114-revisada-item-a-item--2026-12-13).
-- [ ] **T9 — IaC: as fixtures.**
+- [x] **T9 — IaC: as fixtures.**
   **Parcial em 13/12.** Os módulos novos têm fixtures próprias
   (`test_state_contract.py`, `test_state_backup.py`, `test_lifecycle.py`,
   `test_recovery.py`, `test_activation.py`) e a suíte da IaC, na T6, fechou
@@ -1090,7 +1090,12 @@ task seguinte só começa quando a anterior está verde.
   caminho de sucesso das tasks T2 a T7 ganha fixture própria, e a suíte da
   IaC fica verde com o gerador de assets em `--check`.
   **Prova:** a saída da suíte e da verificação de assets.
-- [ ] **T10 — IaC: os contratos documentados.** `docs/state-contract.md`,
+  **Concluída em 13/12.** A recusa que faltava no stage era a classificação
+  `incompatible`: o alvo que não lê cada versão escrita é recusado antes de
+  parar A, sem backup e sem tentativa. A suíte `discover -s tests` fechou com
+  331 testes, 10 pulados (`pwsh`), exit 0, e `scripts/build_install_assets.py
+  --check` conferiu os assets.
+- [x] **T10 — IaC: os contratos documentados.** `docs/state-contract.md`,
   `docs/lifecycle.md` e `docs/state-backup.md` descrevem o contrato do
   estado, a reconciliação, o backup e a recuperação; o índice
   `docs/README.md` passa a citá-los, e o runbook da recuperação entra onde
@@ -1101,6 +1106,9 @@ task seguinte só começa quando a anterior está verde.
   o procedimento manual que a recusa da recuperação exige. Os três contratos
   de `docs/state-contract.md`, `docs/lifecycle.md` e `docs/state-backup.md`
   continuam pendentes.
+  **Concluída em 13/12.** Os três contratos existem e o índice os cita junto
+  do runbook. Os links relativos desses quatro documentos e do índice
+  resolvem, e `git diff --check` ficou limpo.
 - [x] **T11 — O ensaio no Engine descartável.**
   **Concluída em 13/12.** A troca com backup, a ativação de B, a injeção das
   cinco falhas com a retomada, a recuperação de A e a operação do core
