@@ -106,8 +106,8 @@ checkout da distribuição Docker.
 
 | Workspace | Base local da revisão |
 |---|---|
-| Produto | `97396ded9b6623379227cb3895c5217d689bee9e` (base da candidata da Fase 1) mais este commit, dezesseis commits à frente de `origin/main` (`9fe3ceb6…`) e sem push. Remote `origin` em `git@github.com-pblabs:p-bean-labs/percival.git`. |
-| IaC | `513ab76a10f37470d2553c35f58de44fe9b677a1`, árvore limpa, três commits à frente de `origin/main` (`10f60d1…`) e sem push. Remote `origin` em `git@github.com-pblabs:p-bean-labs/positronic-bean-IaC.git`. O código de `bootstrap/`, `scripts/`, `compose/` e `tests/` continua o de `6b1b484cc44b2f54dd88b8f97975e41930f3c081`; `513ab76` traz o tema do Obsidian commitado por pedido de Bill. |
+| Produto | `257f0b0834a473fa49168089252b95b72884d6dc`, base desta revisão, cinco commits à frente de `origin/main` (`06f705ae…`) antes deste commit e sem push. Remote `origin` em `git@github.com-pblabs:p-bean-labs/percival.git`. A candidata da Fase 3 foi construída em `614298e5…`, que está nessa história. |
+| IaC | `356b1149333c3fc9eeb129922e30b6e8d8d139f3`, árvore limpa, dois commits à frente de `origin/main` (`662616b…`) e sem push. Remote `origin` em `git@github.com-pblabs:p-bean-labs/positronic-bean-IaC.git`. `356b114` é a contenção que recusa troca, retomada e recuperação automáticas; ver [Fase 3.1](#fase-31--implementar-na-iac-o-ciclo-de-vida-que-a-fase-3-exige). |
 | Site | `5627f12ae03cf637ac4d012da238498763fea223`, árvore limpa. Remote `origin` em `git@github.com:bill-kopp-ai-dev/pblabs-landing-pages.git`, na conta pessoal; a chave da conta dona não tem acesso a esse repositório. |
 
 | Área | O que o código entrega hoje | Lacuna para este plano |
@@ -804,15 +804,17 @@ de ponta a ponta.
   escritores parados. Incluir configuração, verificador, sessões e workspace
   e os dados persistentes que o ensaio usar. Conferir integridade e
   permissões do backup e documentar a restauração com o digest anterior.
-  **Executado em 13/12.** A aquisição do alvo, a classificação de
-  compatibilidade, a intenção de troca registrada sob exclusão, a conservação
-  do Compose e do digest anteriores, a parada dos escritores, o backup
-  consistente e a nota de restauração passaram.
+  **Executado em 13/12 pelo harness, não pelo instalador; a task continua
+  aberta.** A aquisição do alvo, a classificação de compatibilidade, a
+  intenção de troca registrada sob exclusão, a conservação do Compose e do
+  digest anteriores, a parada dos escritores, o backup consistente e a nota de
+  restauração passaram no ensaio, e a classificação comparou apenas
+  major/minor.
 - [ ] Ativar B e verificar dados, porta e identidade após a troca. O
   ensaio entre tags públicas fica para a segunda versão publicada.
-  **Executado em 13/12.** A ativação, os dados, as duas portas e a
-  correlação da identidade passaram, e o Compose da geração anterior ficou
-  preservado.
+  **Executado em 13/12 pelo harness, não pelo instalador; a task continua
+  aberta.** A ativação, os dados, as duas portas e a correlação da identidade
+  passaram, e o Compose da geração anterior ficou preservado.
 - [ ] Injetar falha de pull, porta ocupada (com listener descartável nas
   portas canônicas, já que o Percival vivo foi autorizado a ser removido),
   health incorreto, concorrência e interrupções após preparar o estado e após
@@ -820,10 +822,11 @@ de ponta a ponta.
   e se houve alteração de dados. Na retomada comparar claim, writer, projeto,
   Compose, imagem, mounts, container e registro de tentativa. Com B saudável e
   identidade confirmada, testar a conclusão do registro.
-  **Executado em 13/12.** As cinco injecções passaram pelo instalador, o
-  último lock saudável sobreviveu a todas, a retomada comparou claim, writer,
-  projeto, Compose, imagem, mounts, container e registro de tentativa, e o
-  registro foi concluído.
+  **Executado em 13/12 com a orquestração do harness; a task continua
+  aberta.** As cinco injecções foram disparadas pelo instalador, o último lock
+  saudável sobreviveu a todas, a retomada comparou claim, writer, projeto,
+  Compose, imagem, mounts, container e registro de tentativa, e o registro foi
+  concluído — sem reconciliar a tentativa anterior antes de sobrescrevê-la.
 - [ ] Em caso de falha de B, restaurar
   A com o estado compatível ou restaurar A e o backup juntos. Conferir
   após a recuperação o digest, a saúde, o login e a mesma sessão
@@ -843,8 +846,8 @@ de ponta a ponta.
   instalação e por tentativa em andamento, além da preservação do estado, do
   registro do deployment e do claim. O ensaio no Engine descartável e o
   exercício das falhas pelo instalador continuam pendentes; o caminho de
-  falha pelo instalador foi exercitado na Fase 3 para a instalação e para a
-  troca. Evidência em
+  falha do instalador foi exercitado na Fase 3 para a instalação, e para a
+  troca com a orquestração do harness. Evidência em
   [Registro de execução](#fase-3--operação-do-core--2026-12-12).
 
 ## Fase 3.1 — Implementar na IaC o ciclo de vida que a Fase 3 exige
@@ -856,17 +859,25 @@ caminhos. As três recusas são explícitas no código da IaC:
 
 | Capacidade | Recusa atual | Onde |
 |---|---|---|
-| Troca | `switching images is not yet supported safely` | `scripts/installation_record.py:837` |
-| Retomada | `an activation attempt is already recorded`, recusa cega que não compara identidades | `scripts/installation_record.py:824` |
-| Recuperação | `automatic recovery is not implemented` | `scripts/install_bootstrap.py:564` |
+| Troca | `switching images is not yet supported safely; the existing deployment and state were preserved` | `scripts/installation_record.py:837` |
+| Retomada | `an activation attempt is already recorded; preserve it and reconcile the installation before retrying`, recusa cega que não compara identidades | `scripts/installation_record.py:826` |
+| Recuperação | `automatic recovery is not implemented; preserve the deployment and attempt records and follow the recovery procedure manually` | `scripts/install_bootstrap.py:566` |
 
-O backup e a orquestração que o ensaio de 13/12 exercitou vivem no harness
-(`.worktrees/iac-phase3/items_1_3.py`), não no instalador. A
+As três estão na IaC em `356b114`, e a linha citada é a da mensagem de recusa.
+As operações `update` e `recover` já são aceitas em `OPERATIONS`
+(`scripts/install_bootstrap.py:105`): `update` percorre o mesmo caminho da
+instalação e é recusado no stage protegido, e `recover` é recusado antes de
+qualquer pull. O que falta é o caminho seguro, não a opção.
+
+O backup e a orquestração do ensaio de troca de 13/12 vivem no harness
+(`.worktrees/iac-phase3/items_1_3.py` e `items_4_6.py`), não no instalador; a
+primeira task, refeita no mesmo dia, rodou pelo instalador com
+`.worktrees/iac-phase3b/item1.py`. A
 [revisão da Fase 3](#fase-3--revisão-dos-ensaios--2026-12-13) já havia
 registrado que o harness não prova o instalador. Esta fase fecha a lacuna na
-IaC. A candidata `0.2.1-614298e` é o alvo A e não precisa mudar por causa
-dela; a imagem nova que carrega o contrato de estado é o alvo A do ensaio da
-Fase 3.1.
+IaC. A candidata `0.2.1-614298e` continua válida como alvo A do que já foi
+executado e não muda por causa desta fase; o ensaio da Fase 3.1 usa como A a
+candidata nova de T12, porque só ela publica o contrato de estado.
 
 **Decisões registradas em 13/12**
 
@@ -888,12 +899,14 @@ task seguinte só começa quando a anterior está verde.
   backup não carrega.
   **Invariante:** ler o contrato não toca o diretório de estado, não lê a
   configuração e não cria diretório algum; a saída é uma linha JSON estável.
-  **Prova:** testes que affirmam o contrato e que o comando não cria
+  **Prova:** testes que afirmam o contrato e que o comando não cria
   `~/.percival`; `ruff`, `basedpyright` e `pytest` no SHA do commit.
 - [ ] **T2 — IaC: ler e classificar o contrato.** `scripts/state_contract.py`
-  pergunta o contrato à imagem alvo pelo CLI dela, na receita que a fixation
-  define, valida o formato e classifica a troca: `initial`,
-  `compatible`, `upgrade`, `downgrade` ou `incompatible`.
+  pergunta o contrato à imagem alvo pelo CLI dela, pela mesma receita com que o
+  instalador já prova o CLI da imagem (`distribution_compose.probe_cli`),
+  valida o formato e classifica a troca: `initial`, `compatible`, `upgrade`,
+  `downgrade` ou `incompatible`. Uma imagem que não publica o contrato não é
+  classificada: a troca é recusada antes, por decisão de 13/12.
   **Invariante:** a classificação vem da imagem alvo; `downgrade` e
   `incompatible` são recusados, porque um deles perde dados e o outro não
   consegue lê-los.
@@ -922,34 +935,41 @@ task seguinte só começa quando a anterior está verde.
   escopo vem do contrato da imagem em uso: tudo do diretório de estado, exceto
   os caminhos voláteis declarados.
   **Invariante:** o backup fica no diretório privado e nunca dentro do estado
-  que ele restores; a restauração acontece com o processo que reescreve o
-  `config.json` parado — o ensaio de 13/12 provou que restaurar o arquivo com
+  que ele restaura; a restauração acontece com o processo que reescreve o
+  `config.json` parado — o ensaio de 13/12 mostrou que restaurar o arquivo com
   o gateway no ar não basta.
   **Prova:** fixtures que comparam origem e cópia por digest e por modo, e que
   provam que a nota cita o digest anterior.
 - [ ] **T5 — IaC: o registro do deployment com o contrato.**
   `deployment_lock.py` passa a registrar o `state_schema` e o contrato
   publicado da imagem em uso; a tentativa passa a registrar o digest do alvo,
-  a classificação e o caminho do backup; `backups/` entra no diretório
-  privado, com a mesma disciplina de poda das gerações de Compose.
+  a classificação e o caminho do backup; `backups/` entra em
+  `~/.config/pblabs/percival/backups/` e mantém apenas o último backup, enquanto
+  as gerações de Compose continuam guardando a atual e a anterior, como
+  `prune_generations` faz hoje.
   **Invariante:** o lock healthy continua substituído por escrita atômica e
   sobrevive a uma recusa.
   **Prova:** as fixtures existentes do lock, mais as do contrato e da
   tentativa.
-- [ ] **T6 — IaC: a operação `update`, com rollback.** A sequência é: lock
-  healthy obrigatório → contrato do alvo e classificação → intenção de troca
-  registrada sob a exclusão → escritores parados → backup verificado → nota
-  de restauração → gateway com B → gate de saúde → lock novo, preservando a
+- [ ] **T6 — IaC: o caminho seguro da operação `update`, com rollback.** A
+  operação já é aceita e hoje percorre o caminho da instalação até ser recusada
+  no stage protegido; a task dá a ela a sequência segura: lock healthy
+  obrigatório → contrato do alvo e classificação → intenção de troca registrada
+  sob a exclusão → escritores parados → backup verificado → nota de
+  restauração → gateway com B → gate de saúde → lock novo, preservando a
   geração anterior do Compose → poda do backup. Qualquer falha depois da
   parada dos escritores dispara o rollback: o B que subiu é parado, o backup
   é reposto com os escritores parados, a geração anterior do Compose é
   reativada para A, o gate de saúde decide e o lock healthy anterior
-  permanece. Se o rollback falhar, os artefatos são preservados e o
-  resultado é `recovery-required`, com o runbook.
+  permanece. Se o rollback falhar, os artefatos são preservados e o resultado
+  é o `reconciliation` de `OUTCOMES`, cuja ação já reroda `--operation recover`
+  depois de reconciliar; nenhum resultado novo entra sem fixture.
   **Invariante:** o swap nunca começa sem que B esteja adquirido e classificado
   por contrato, e nunca para A antes de o backup estar verificado em disco.
-  **Prova:** fixtures da IaC e o ensaio da segunda task da Fase 3.
-- [ ] **T7 — IaC: a operação `recover`.
+  **Prova:** fixtures da IaC e os ensaios da segunda e da terceira tasks da
+  Fase 3.
+- [ ] **T7 — IaC: a operação `recover`.** A operação já é aceita e hoje é
+  recusada antes do pull; a task implementa o caminho:
   `percival-install --operation recover` prova a identidade, encontra o
   deployment healthy anterior pela tentativa ou pelo lock, para os escritores,
   repõe o backup quando existe, reativa A pela geração de Compose
@@ -978,7 +998,8 @@ task seguinte só começa quando a anterior está verde.
   B = um artefato de ensaio com digest próprio, as tasks de troca, ativação,
   falha e recuperação da Fase 3 rodam pelo instalador, não pelo harness.
   **Prova:** as contagens do ensaio, o Engine e os digests, registrados em
-  [Fase 3 — Ensaio de reexecução, troca e falha](#fase-3--ensaio-de-reexecução-troca-e-falha--2026-12-13).
+  uma seção própria do [Registro de execução](#registro-de-execução); o
+  registro de 13/12 descreve o harness e não serve de prova.
 - [ ] **T12 — A candidata nova do produto.** T1 muda o produto, e a
   candidata `0.2.1-614298e` não traz o contrato de estado. Uma candidata nova
   é construída do `main` e qualificada pela cadeia inteira da Fase 1 —
