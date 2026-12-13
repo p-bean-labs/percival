@@ -1,6 +1,6 @@
 # Percival 10 — Implementação da instalação na máquina do usuário
 
-**Data** 2026-12-11 · **Estado** aberto, Fases 0 a 2 concluídas, Fase 3 em andamento — primeira task executada em 13/12 com a candidata `0.2.1-614298e` e segunda, terceira, quarta, quinta e sexta tasks executadas em 13/12 com a candidata `0.2.1-921caf9` —, Fase 3.1 em andamento (T1, T2, T3, T4, T7 e T11 concluídas; T5, T6, T9, T10 e T12 parciais), Fases 4 e 5 por iniciar
+**Data** 2026-12-11 · **Estado** aberto, Fases 0 a 2 concluídas, Fase 3 em andamento — primeira task executada em 13/12 com a candidata `0.2.1-614298e` e segunda, terceira, quarta, quinta e sexta tasks executadas em 13/12 com a candidata `0.2.1-921caf9` —, Fase 3.1 em andamento (T1, T2, T3, T4, T5, T7 e T11 concluídas; T6, T9, T10 e T12 parciais), Fases 4 e 5 por iniciar
 
 **Revisão técnica** 2026-12-11, a partir dos checkouts locais registrados abaixo
 
@@ -119,8 +119,8 @@ checkout da distribuição Docker.
 
 | Workspace | Base local da revisão |
 |---|---|
-| Produto | `257f0b0834a473fa49168089252b95b72884d6dc`, base desta revisão, doze commits à frente de `origin/main` (`06f705ae…`) antes deste commit e sem push. Remote `origin` em `git@github.com-pblabs:p-bean-labs/percival.git`. A candidata da Fase 3 foi construída em `614298e5…`, que está nessa história. |
-| IaC | `a58c06fdd49df509314bcc9ef71ec64966ba9aac`, árvore limpa, oito commits à frente de `origin/main` (`662616b…`) e sem push. Remote `origin` em `git@github.com-pblabs:p-bean-labs/positronic-bean-IaC.git`. `356b114` era a contenção que recusava troca, retomada e recuperação automáticas; a troca, a retomada e a recuperação existem desde `880df4c`, a operação do core recusa enquanto a exclusão do preflight está segurada desde `6f76a6f`, e a prova de identidade é compartilhada com `lifecycle.py` desde `a58c06f`; ver [Fase 3.1](#fase-31--implementar-na-iac-o-ciclo-de-vida-que-a-fase-3-exige). |
+| Produto | `257f0b0834a473fa49168089252b95b72884d6dc`, base desta revisão, treze commits à frente de `origin/main` (`06f705ae…`) antes deste commit e sem push. Remote `origin` em `git@github.com-pblabs:p-bean-labs/percival.git`. A candidata da Fase 3 foi construída em `614298e5…`, que está nessa história. |
+| IaC | `40218230e81d78a1179ac0e32462dbe222ba1ea4`, árvore limpa, nove commits à frente de `origin/main` (`662616b…`) e sem push. Remote `origin` em `git@github.com-pblabs:p-bean-labs/positronic-bean-IaC.git`. `356b114` era a contenção que recusava troca, retomada e recuperação automáticas; a troca, a retomada e a recuperação existem desde `880df4c`, a operação do core recusa enquanto a exclusão do preflight está segurada desde `6f76a6f`, a prova de identidade é compartilhada com `lifecycle.py` desde `a58c06f`, e o registro do deployment nomeia o contrato publicado da imagem em uso desde `4021823`; ver [Fase 3.1](#fase-31--implementar-na-iac-o-ciclo-de-vida-que-a-fase-3-exige). |
 | Site | `5627f12ae03cf637ac4d012da238498763fea223`, árvore limpa. Remote `origin` em `git@github.com:bill-kopp-ai-dev/pblabs-landing-pages.git`, na conta pessoal; a chave da conta dona não tem acesso a esse repositório. |
 
 | Área | O que o código entrega hoje | Lacuna para este plano |
@@ -996,10 +996,15 @@ task seguinte só começa quando a anterior está verde.
   o gateway no ar não basta.
   **Prova:** fixtures que comparam origem e cópia por digest e por modo, e que
   provam que a nota cita o digest anterior.
-- [ ] **T5 — IaC: o registro do deployment com o contrato.**
-  **Parcial em 13/12.** A tentativa registra a classificação e o caminho do
-  backup, e o lock registra `state_schema` e `state_contract`. A poda das
-  gerações de Compose continua a guardar a atual e a anterior.
+- [x] **T5 — IaC: o registro do deployment com o contrato.**
+  **Concluída em 13/12.** O lock registra `state_schema` e `state_contract` a
+  partir do contrato publicado da imagem em uso, e recusa um contrato que não
+  é o publicado, um schema que não é inteiro positivo e um schema sem o seu
+  contrato. A tentativa registra o digest do alvo, a classificação e o caminho
+  do backup, e recusa um alvo que não é digest e uma classificação que o
+  contrato não define. `backups/` mantém apenas o último backup e só remove
+  gerações de backup; as gerações de Compose continuam guardando a atual e a
+  anterior.
   `deployment_lock.py` passa a registrar o `state_schema` e o contrato
   publicado da imagem em uso; a tentativa passa a registrar o digest do alvo,
   a classificação e o caminho do backup; `backups/` entra em
@@ -4869,3 +4874,58 @@ nem publicação.
 | `.worktrees/iac-phase3c/item6.py` | o item executado, ajustado para a prova compartilhada |
 | `.worktrees/iac-fase3c/home/phase3/report-item6.json` | relatório da repetição contra a operação delegada |
 | `.worktrees/iac-fase3c/home/phase3/report-item6-run1.json` | relatório da primeira execução, preservado |
+
+## Fase 3.1 — T5, o registro do deployment com o contrato — 2026-12-13
+
+**O que mudou na IaC** (`4021823`, nove commits à frente de `origin/main`, sem
+push)
+
+`scripts/deployment_lock.py` passou a ser quem registra o contrato: `build_lock`
+recebe o contrato publicado pela imagem em uso e deriva dele `state_schema` e
+`state_contract`, em vez de receber duas strings já formatadas pelo chamador.
+`validate_lock` recusa um registro que nomeie outro contrato, um schema que não
+seja inteiro positivo e um schema sem o contrato a que pertence — a recusa
+acontece antes de qualquer escrita, e o lock saudável anterior sobrevive byte a
+byte. `contract_from_record` devolve o contrato que um registro nomeia, para
+que a recuperação carregue os dois campos do registro que restaura; um registro
+escrito antes do contrato continua legível e não nomeia nenhum dos dois campos.
+
+A tentativa passou a recusar um alvo que não é digest e uma classificação que o
+contrato não define, tanto em `begin_attempt` quanto em `update_attempt`: o
+registro da tentativa sempre nomeia o digest do alvo, a classificação da troca
+e o caminho do backup.
+
+`state_backup.prune` continua mantendo apenas o último backup e passou a remover
+somente as gerações que o próprio módulo escreve, deixando intacto o staging de
+um backup em andamento. As gerações de Compose seguem guardando a atual e a
+anterior, como `prune_generations` já fazia.
+
+O import de `state_contract` ficou dentro das funções que precisam dele: o
+stage embutido executa os módulos na ordem publicada e `deployment_lock` vem
+antes de `state_contract`.
+
+`docs/deployment-lock.md` documenta os dois campos do contrato, as recusas e os
+campos da tentativa.
+
+**Prova**
+
+Fixtures da IaC, sobre as existentes do lock: o registro que nomeia o schema e o
+contrato publicado; o registro anterior ao contrato, que continua legível; o
+contrato que segue para o próximo registro; as três recusas (contrato não
+publicado, schema não inteiro positivo, schema sem contrato); a recusa que
+deixa o lock saudável byte a byte; a tentativa que nomeia alvo, classificação e
+backup; a tentativa recusada por alvo que não é digest, por classificação
+desconhecida e por `update_attempt` com classificação desconhecida. A poda de
+backups tem a fixture que mantém o último e preserva o que não é geração.
+
+Na IaC: `python3 -m unittest discover -s tests` com 316 testes, 10 pulados
+(`pwsh`), exit 0; assets regenerados e em sincronia por `--check`; `ruff check
+--select F,E9` sobre `scripts/` e `tests/` sem erro; `git diff --check` limpo.
+
+**O que não foi executado**
+
+A prova desta task é de fixture, como o plano pede: não houve ensaio no Engine
+descartável para a T5, e o último ensaio continua sendo o da T3, contra a
+operação delegada. `basedpyright` não é executável neste ambiente. Nada rodou
+em Windows ou macOS reais. Nada foi enviado a qualquer remoto: não houve push,
+tag nem publicação.
