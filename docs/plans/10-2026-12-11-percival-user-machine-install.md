@@ -1,6 +1,6 @@
 # Percival 10 — Implementação da instalação na máquina do usuário
 
-**Data** 2026-12-11 · **Estado** aberto, Fases 0 a 2 concluídas, Fase 3 em andamento — primeira task executada em 13/12 com a candidata `0.2.1-614298e` e segunda task executada em 13/12 com a candidata `0.2.1-921caf9` —, Fase 3.1 em andamento (T1, T2 e T4 concluídas; T3, T5, T6, T9, T11 e T12 parciais), Fases 4 e 5 por iniciar
+**Data** 2026-12-11 · **Estado** aberto, Fases 0 a 2 concluídas, Fase 3 em andamento — primeira task executada em 13/12 com a candidata `0.2.1-614298e` e segunda e terceira tasks executadas em 13/12 com a candidata `0.2.1-921caf9` —, Fase 3.1 em andamento (T1, T2 e T4 concluídas; T3, T5, T6, T9, T11 e T12 parciais), Fases 4 e 5 por iniciar
 
 **Revisão técnica** 2026-12-11, a partir dos checkouts locais registrados abaixo
 
@@ -815,11 +815,19 @@ de ponta a ponta.
   [Fase 3 — Segunda task pelo instalador](#fase-3--segunda-task-pelo-instalador--2026-12-13).
   O registro de 13/12 pelo harness continua válido como histórico e não é
   prova do instalador.
-- [ ] Ativar B e verificar dados, porta e identidade após a troca. O
+- [x] Ativar B e verificar dados, porta e identidade após a troca. O
   ensaio entre tags públicas fica para a segunda versão publicada.
-  **Executado em 13/12 pelo harness, não pelo instalador; a task continua
-  aberta.** A ativação, os dados, as duas portas e a correlação da identidade
-  passaram, e o Compose da geração anterior ficou preservado.
+  **Executado em 13/12 pelo instalador, com a candidata `0.2.1-921caf9`.**
+  O instalador ativa o alvo e prova a ativação antes de substituir o
+  registro saudável: a identidade do gateway que respondeu, as duas portas
+  publicadas e os dados duráveis do estado. O ensaio no Engine descartável
+  fez 62 verificações sem falha; a ativação, os dados, as duas portas e a
+  correlação da identidade passaram, e o Compose da geração anterior ficou
+  preservado. Evidência em
+  [Fase 3 — Terceira task pelo instalador](#fase-3--terceira-task-pelo-instalador--2026-12-13).
+  O registro de 13/12 pelo harness continua válido como histórico e não é
+  prova do instalador. O ensaio entre tags públicas continua para a segunda
+  versão publicada.
 - [ ] Injetar falha de pull, porta ocupada (com listener descartável nas
   portas canônicas, já que o Percival vivo foi autorizado a ser removido),
   health incorreto, concorrência e interrupções após preparar o estado e após
@@ -967,7 +975,8 @@ task seguinte só começa quando a anterior está verde.
   **Parcial em 13/12.** A sequência até a nota de restauração existe e foi
   ensaiada: lock saudável, contrato e classificação do alvo, reconciliação,
   intenção registrada sob a exclusão, escritores parados, backup verificado e
-  nota. O rollback e a reativação de A não existem.
+  nota. A ativação do alvo e a sua prova — identidade, portas e dados — também
+  existem e foram ensaiadas. O rollback e a reativação de A não existem.
   operação já é aceita e hoje percorre o caminho da instalação até ser recusada
   no stage protegido; a task dá a ela a sequência segura: lock healthy
   obrigatório → contrato do alvo e classificação → intenção de troca registrada
@@ -1003,7 +1012,7 @@ task seguinte só começa quando a anterior está verde.
 - [ ] **T9 — IaC: as fixtures.**
   **Parcial em 13/12.** Os módulos novos têm fixtures próprias
   (`test_state_contract.py`, `test_state_backup.py`, `test_lifecycle.py`) e a
-  suíte da IaC fecha com 238 testes e os assets em `--check`. Cada recusa e cada caminho de sucesso das
+  suíte da IaC fecha com 256 testes e os assets em `--check`. Cada recusa e cada caminho de sucesso das
   tasks T2 a T7 ganha fixture própria, e a suíte da IaC fica verde com o
   gerador de assets em `--check`.
   **Prova:** a saída da suíte e da verificação de assets.
@@ -1014,8 +1023,8 @@ task seguinte só começa quando a anterior está verde.
   o operador o encontra.
   **Prova:** revisão de consistência de links e `git diff --check`.
 - [ ] **T11 — O ensaio no Engine descartável.**
-  **Parcial em 13/12.** A troca com backup rodou pelo instalador; a ativação
-  de B, a injeção de falhas e a recuperação continuam por ensaiar. Com A = a candidata de T12 e
+  **Parcial em 13/12.** A troca com backup e a ativação de B rodaram pelo
+  instalador; a injeção de falhas e a recuperação continuam por ensaiar. Com A = a candidata de T12 e
   B = um artefato de ensaio com digest próprio, as tasks de troca, ativação,
   falha e recuperação da Fase 3 rodam pelo instalador, não pelo harness.
   **Prova:** as contagens do ensaio, o Engine e os digests, registrados em
@@ -4171,5 +4180,129 @@ foi tocado.
 |---|---|
 | `.worktrees/iac-phase3c/item2.py` | o item executado |
 | `.worktrees/iac-fase3c/home/phase3/report-item2.json` | relatório do item, com a tentativa e a lista dos arquivos do backup |
+| `.worktrees/iac-phase3c/prep.sh` e `refs.env` | a preparação do Engine, do registry e dos dois artefatos |
+| `.worktrees/artifact-921caf9/` | o tar preservado de A e o artefato de B |
+
+### Fase 3 — Terceira task pelo instalador — 2026-12-13
+
+**O que foi entregue**
+
+| Repositório | Arquivo | Papel |
+|---|---|---|
+| IaC | `scripts/activation.py` | A prova da ativação do alvo: a identidade do gateway que respondeu, as duas portas publicadas e os dados duráveis do estado. |
+| IaC | `scripts/state_backup.py` | `compare()` confronta o estado vivo com o manifesto do backup e nomeia o que a ativação perdeu, reescreveu, criou e consolidou. |
+| IaC | `scripts/installation_record.py` | O stage verifica a ativação depois do gate de saúde e antes de substituir o registro saudável. |
+| IaC | `scripts/deployment_lock.py` | O log operacional passa a registrar o evento da ativação com as contagens de dado. |
+| IaC | `tests/test_activation.py`, `tests/test_state_backup.py`, `tests/test_installation_record.py` | As fixtures da ativação, da comparação e da recusa dentro do stage. |
+
+O produto não mudou nesta task: a candidata `0.2.1-921caf9` já publicava o
+contrato de estado, que a ativação consome.
+
+**O que a ativação prova**
+
+A prova vem depois do gate de saúde e antes de o registro saudável ser
+substituído. Ela confere três fatos:
+
+| Fato | Como é conferido | Recusa |
+|---|---|---|
+| Identidade | o digest que respondeu é o do alvo, e o único container em execução desta instalação é o gateway que respondeu | o digest é outro, ou outro container da instalação está no ar |
+| Portas | a porta de saúde e a porta da WebUI são publicadas por esse container no loopback, e as duas responderam | falta uma das duas, ou ela é publicada fora do loopback |
+| Dados | todo arquivo durável que o backup carregou continua no estado | um arquivo durável sumiu: a ativação recusa |
+
+A recusa preserva o registro saudável anterior — que ainda nomeia a deployment
+substituída —, preserva a tentativa, preserva o estado e pede a reconciliação.
+Um arquivo que a ativação reescreveu ou criou é nomeado e não recusa: quem
+está no ar é o alvo, e ele pode reescrever os próprios índices.
+
+O sidecar de um SQLite cujo banco continua no estado é **consolidação**, não
+perda: o SQLite funde o log de escrita no banco quando a última conexão fecha
+e remove o sidecar. O primeiro ensaio do item mostrou que os arquivos `-wal`
+e `-shm` do banco de uso desaparecem no fechamento limpo de A, antes do
+backup, e que o banco principal cresce com o conteúdo consolidado. A
+comparação passou a distinguir os dois casos, e a recusa por perda ficou
+coberta por fixture.
+
+**A candidata, o alvo e o ambiente**
+
+| Referência | Digest | Papel |
+|---|---|---|
+| `0.2.1-921caf9` | `sha256:4e6a5cfc715c1859ff880d793050829df9af1c7ea6fa89bcc01f82f0bc4e633b` | candidata A, instalada |
+| `phase3c-swap` | `sha256:f633f7bd000a70543f04cd104181140764c42fabc4f26f2bd85696424e54fb12` | alvo B, artefato de ensaio |
+
+O alvo B é a mesma camada sobre os bytes de A, com o rótulo
+`io.pblabs.rehearsal=phase3c-swap-target`; é um **artefato de
+desenvolvimento**, com digest próprio, e não uma candidata de release. O
+digest do manifest mudou em relação ao ensaio da segunda task
+(`sha256:4dcb5ab3…`): a camada foi reconstruída no dia e o carimbo de tempo do
+build entra no digest, mesmo com os bytes da camada iguais.
+
+Engine descartável `percival-fase3c`, `docker:29.10.1-dind` fixado por
+digest, Engine ID `baa229ed-466c-46c0-a0ad-5159ccf555e0`, HOME descartável em
+`.worktrees/iac-fase3c/home` e registry interno `127.0.0.1:5000` dentro do
+Engine. O ensaio conferiu `HOME`, o marcador descartável, `DOCKER_HOST`, a
+versão do Engine e a ausência de container do Percival antes da primeira
+escrita. O ensaio rodou o código real da IaC: pull e probe do instalador,
+stage protegido gerado pelo próprio instalador, exclusão do preflight, gate de
+saúde, gate de credencial, backup e registro do deployment.
+
+**Os itens do ensaio**
+
+62 verificações, 0 falhas.
+
+| Grupo | Resultado |
+|---|---|
+| Ambiente descartável | 7 verificações: HOME, marcador, socket, versão do Engine, Engine ID e Engine sem container do Percival |
+| Identidade e contrato | 8 verificações: as duas imagens puxadas por digest, com digest de manifesto, revisão e versão nos rótulos |
+| Instalação de A | 7 verificações: stage protegido concluído, `outcome=activated`, lock com o digest de A, gateway saudável com o provider sintético, sessão descartável aberta e turno respondido |
+| Troca e ativação | 5 verificações: stage concluído com `outcome=activated`, `activation=verified` no transcript, sidecars nomeados, classificação `compatible` por contrato, escritores de A parados antes do backup e ativação depois do backup |
+| Identidade do container | 4 verificações: um container do core em execução, o digest do alvo no container, o rótulo da instalação e o projeto do Compose, e o bind do estado |
+| Portas | 3 verificações: a porta de saúde responde 200 com `ready` e o canal `running`, e a porta da WebUI responde a página |
+| Dados | 8 verificações: nenhum arquivo durável do backup se perdeu, configuração, verificador, sessões e workspace intactos, banco de uso presente e maior do que antes, log de escrita consolidado, a mesma sessão descartável presente e a mensagem de teste preservada |
+| Registro e preservation | 9 verificações: lock com o digest, a referência e o container de B, contrato de estado no lock, tentativa concluída, gerações de Compose de A e de B preservadas, backup de A preservado, nota citando o digest de A e o log com o evento da ativação |
+
+O instalador imprimiu `activation=verified container=10267428c0b0
+data_changed=2 data_added=0 data_consolidated=0`: a ativação reescreveu dois
+arquivos (o banco de uso, pelo checkpoint do WAL, e um índice do produto) e não
+perdeu nenhum. O lock saudável passou a nomear B, e a geração de Compose de A
+continua no disco ao lado da de B, com o backup de A e a nota de restauração.
+
+**Validação**
+
+Na IaC: `python3 -m unittest discover -s tests` com 256 testes, 10 pulados
+(`pwsh`), exit 0; assets em sincronia por `--check`; `ruff check --select
+F,E9` sobre `scripts/` e `tests/` sem erro; `git diff --check` limpo.
+
+No produto: nada mudou nesta task além do registro; os gates do produto
+permanecem os da task anterior (`ruff check .` limpo, `pytest
+tests/test_state_contract.py` com 6 aprovados, `pytest
+tests/cli/test_commands.py` com 163 aprovados e 3 falhas ambientais
+(`webui_foreground`, `EACCES` em `nanobot/web/dist/assets`, diretório
+ignorado pelo git e de propriedade de `root` desde 30/10) e `basedpyright`
+não executado, porque o ambiente do checkout não resolve `typer`).
+
+**O que não foi executado**
+
+O rollback — reverter para A quando B falha — não existe: a recusa da
+ativação pede a reconciliação, e a recuperação automática continua recusada
+(`install_bootstrap.py`). A injeção de falhas, a restauração de A com o
+estado compatível e a operação do core continuam abertas. O ensaio entre tags
+públicas fica para a segunda versão publicada. A ambiguidade da reconciliação,
+a recusa por `downgrade`, a recusa por imagem sem contrato e a recusa da
+ativação dentro do stage são cobertas por fixture, não por ensaio no Engine.
+A documentação dos contratos novos (`docs/state-contract.md`,
+`docs/lifecycle.md`, `docs/state-backup.md`) e a cadeia completa da Fase 1
+para a candidata `921caf9` continuam pendentes. Nada rodou em Windows ou
+macOS reais. Nada foi enviado a nenhum remoto: não houve push, tag nem
+publicação. O container do Engine descartável foi removido depois do ensaio; o
+HOME do ensaio foi preservado em `.worktrees/iac-fase3c/home` porque guarda
+o relatório, o log e o estado. O container `percival-fase3`, do ensaio
+anterior, continua parado no host e não foi tocado.
+
+**Arquivos de evidência**, fora do checkout
+
+| Arquivo | Conteúdo |
+|---|---|
+| `.worktrees/iac-phase3c/item3.py` | o item executado |
+| `.worktrees/iac-fase3c/home/phase3/report-item3.json` | relatório do item, com o lock de B, os arquivos duráveis antes e depois e o transcript |
 | `.worktrees/iac-phase3c/prep.sh` e `refs.env` | a preparação do Engine, do registry e dos dois artefatos |
 | `.worktrees/artifact-921caf9/` | o tar preservado de A e o artefato de B |
