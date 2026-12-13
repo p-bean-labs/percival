@@ -102,11 +102,13 @@ console = Console()
 
 # Server-console pairing stays outside the agent/gateway lifecycle.
 from nanobot.cli.remote import app as remote_app  # noqa: E402
+from nanobot.cli.state import app as state_app  # noqa: E402
 
 app.add_typer(remote_app, name="remote")
 app.add_typer(kg_app, name="kg")
 app.add_typer(mcp_docker_app, name="mcp-docker")
 app.add_typer(auth_app, name="auth")
+app.add_typer(state_app, name="state")
 
 def version_callback(value: bool):
     if value:
