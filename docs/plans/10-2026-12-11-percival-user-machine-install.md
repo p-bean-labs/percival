@@ -1,6 +1,6 @@
 # Percival 10 — Implementação da instalação na máquina do usuário
 
-**Data** 2026-12-11 · **Estado** aberto, Fases 0 a 2 concluídas, Fase 3 em andamento — primeira task executada em 13/12 com a candidata `0.2.1-614298e` e segunda, terceira, quarta e quinta tasks executadas em 13/12 com a candidata `0.2.1-921caf9` —, Fase 3.1 em andamento (T1, T2, T4 e T7 concluídas; T3, T5, T6, T9, T10, T11 e T12 parciais), Fases 4 e 5 por iniciar
+**Data** 2026-12-11 · **Estado** aberto, Fases 0 a 2 concluídas, Fase 3 em andamento — primeira task executada em 13/12 com a candidata `0.2.1-614298e` e segunda, terceira, quarta, quinta e sexta tasks executadas em 13/12 com a candidata `0.2.1-921caf9` —, Fase 3.1 em andamento (T1, T2, T4, T7 e T11 concluídas; T3, T5, T6, T9, T10 e T12 parciais), Fases 4 e 5 por iniciar
 
 **Revisão técnica** 2026-12-11, a partir dos checkouts locais registrados abaixo
 
@@ -69,17 +69,18 @@ a ativação com prova de identidade, portas e dados, a injeção das cinco
 falhas com a retomada que compara a tentativa com a instalação viva antes de
 concluir o registro, e a recuperação de A depois da falha de B, com o digest,
 a saúde, o login e a mesma sessão descartável conferidos e a identidade
-ambígua recusada com os artefatos preservados. A primeira task — a operação
-de parar ou retirar somente os recursos do core de uma instalação
-identificada — está implementada na IaC, com o procedimento manual de
-identidade equivalente, e coberta por fixtures; o ensaio dela no Engine
-continua pendente. O rollback automático da troca continua aberto: a
+ambígua recusada com os artefatos preservados. A sexta task — a operação de
+parar ou retirar somente os recursos do core de uma instalação identificada —
+rodou pelo instalador no mesmo Engine: o stop e o remove, a recusa por label
+divergente, o procedimento manual com as mesmas verificações e as falhas
+produzidas pelo instalador. O rollback automático da troca continua aberto: a
 recuperação é uma operação explícita do operador, e não um passo do `update`.
 Evidência em
 [Registro de execução](#fase-3--operação-do-core--2026-12-12),
-[Fase 3 — Quarta task pelo instalador](#fase-3--quarta-task-pelo-instalador--2026-12-13)
+[Fase 3 — Quarta task pelo instalador](#fase-3--quarta-task-pelo-instalador--2026-12-13),
+[Fase 3 — Quinta task pelo instalador](#fase-3--quinta-task-pelo-instalador--2026-12-13)
 e
-[Fase 3 — Quinta task pelo instalador](#fase-3--quinta-task-pelo-instalador--2026-12-13).
+[Fase 3 — Sexta task pelo instalador](#fase-3--sexta-task-pelo-instalador--2026-12-13).
 
 **Dono** Bill Kopp · **Fases** P0-A a P0-C, com recuperação do core em P0-H
 
@@ -118,8 +119,8 @@ checkout da distribuição Docker.
 
 | Workspace | Base local da revisão |
 |---|---|
-| Produto | `257f0b0834a473fa49168089252b95b72884d6dc`, base desta revisão, onze commits à frente de `origin/main` (`06f705ae…`) antes deste commit e sem push. Remote `origin` em `git@github.com-pblabs:p-bean-labs/percival.git`. A candidata da Fase 3 foi construída em `614298e5…`, que está nessa história. |
-| IaC | `880df4c2471ba566516162b2a32e0ea7670b1371`, árvore limpa, seis commits à frente de `origin/main` (`662616b…`) e sem push. Remote `origin` em `git@github.com-pblabs:p-bean-labs/positronic-bean-IaC.git`. `356b114` era a contenção que recusava troca, retomada e recuperação automáticas; a troca, a retomada e a recuperação existem desde `880df4c`; ver [Fase 3.1](#fase-31--implementar-na-iac-o-ciclo-de-vida-que-a-fase-3-exige). |
+| Produto | `257f0b0834a473fa49168089252b95b72884d6dc`, base desta revisão, doze commits à frente de `origin/main` (`06f705ae…`) antes deste commit e sem push. Remote `origin` em `git@github.com-pblabs:p-bean-labs/percival.git`. A candidata da Fase 3 foi construída em `614298e5…`, que está nessa história. |
+| IaC | `6f76a6f5d22855cf087b97ec7bf67dae41ff05f8`, árvore limpa, sete commits à frente de `origin/main` (`662616b…`) e sem push. Remote `origin` em `git@github.com-pblabs:p-bean-labs/positronic-bean-IaC.git`. `356b114` era a contenção que recusava troca, retomada e recuperação automáticas; a troca, a retomada e a recuperação existem desde `880df4c`, e a operação do core recusa enquanto a exclusão do preflight está segurada desde `6f76a6f`; ver [Fase 3.1](#fase-31--implementar-na-iac-o-ciclo-de-vida-que-a-fase-3-exige). |
 | Site | `5627f12ae03cf637ac4d012da238498763fea223`, árvore limpa. Remote `origin` em `git@github.com:bill-kopp-ai-dev/pblabs-landing-pages.git`, na conta pessoal; a chave da conta dona não tem acesso a esse repositório. |
 
 | Área | O que o código entrega hoje | Lacuna para este plano |
@@ -788,12 +789,11 @@ automática tampouco estava implementada. Ver
 **Primeira task refeita em 13/12** com a candidata `0.2.1-614298e`,
 construída e qualificada a partir do `main` por decisão de Bill; ver
 [Fase 3 — Candidata do main e primeira task](#fase-3--candidata-do-main-e-primeira-task--2026-12-13).
-A segunda, a terceira, a quarta e a quinta tasks rodaram pelo instalador, no
-Engine descartável, com a candidata `0.2.1-921caf9`: a troca com backup, a
-ativação do alvo, a injeção das falhas com a retomada e a recuperação de A
-depois da falha de B. A primeira task — a operação do core — continua
-implementada na IaC e coberta por fixtures, com o ensaio no Engine
-pendente.
+A segunda, a terceira, a quarta, a quinta e a sexta tasks rodaram pelo
+instalador, no Engine descartável, com a candidata `0.2.1-921caf9`: a troca
+com backup, a ativação do alvo, a injeção das falhas com a retomada, a
+recuperação de A depois da falha de B e a operação do core. As seis tasks da
+Fase 3 têm ensaio no Engine descartável.
 
 - [x] Usar duas candidatas identificadas no Linux. Instalar A em estado
   descartável, abrir a WebUI, autenticar, gravar dados de teste, reiniciar e
@@ -880,21 +880,22 @@ pendente.
   [Fase 3 — Quinta task pelo instalador](#fase-3--quinta-task-pelo-instalador--2026-12-13).
   O rollback automático da troca continua aberto: a restauração é uma
   operação explícita do operador, e não um passo do `update`.
-- [ ] Testar a operação de parar ou retirar somente os recursos do core no
+- [x] Testar a operação de parar ou retirar somente os recursos do core no
   projeto identificado, incluindo recusa diante de labels divergentes.
   Preservar `~/.percival`, a referência de recuperação e o claim por
   padrão. A liberação do claim segue o runbook do preflight. Procedimento
   manual e operação automatizada usam as mesmas verificações de identidade.
   Exercitar falhas pelo instalador, além das fixtures do produto e da IaC.
-  **Parcial em 13/12.** A operação automatizada e o procedimento manual
-  existem, na IaC, com as mesmas verificações de identidade, e as fixtures
-  cobrem a recusa por label divergente, por outro Engine, por outro ID de
-  instalação e por tentativa em andamento, além da preservação do estado, do
-  registro do deployment e do claim. O ensaio no Engine descartável e o
-  exercício das falhas pelo instalador continuam pendentes; o caminho de
-  falha do instalador foi exercitado na Fase 3 para a instalação, e para a
-  troca com a orquestração do harness. Evidência em
-  [Registro de execução](#fase-3--operação-do-core--2026-12-12).
+  **Executado em 13/12 pelo instalador, com a candidata `0.2.1-921caf9`.** O
+  stop e o remove rodaram no Engine descartável sobre o projeto identificado,
+  com quatro recusas reais por label divergente, o procedimento manual
+  provando os mesmos fatos e as falhas produzidas pelo instalador: um run vivo
+  que segura a exclusão do preflight, um run interrompido que deixa tentativa
+  e writer residual, e uma recuperação pedida sobre um core removido. O
+  ensaio fez 209 verificações sem falha e encontrou um defeito real, corrigido
+  na IaC em `6f76a6f`: a operação parava o core com um run do instalador vivo
+  e sem tentativa registrada. Evidência em
+  [Fase 3 — Sexta task pelo instalador](#fase-3--sexta-task-pelo-instalador--2026-12-13).
 
 ## Fase 3.1 — Implementar na IaC o ciclo de vida que a Fase 3 exige
 
@@ -1056,7 +1057,7 @@ task seguinte só começa quando a anterior está verde.
 - [ ] **T9 — IaC: as fixtures.**
   **Parcial em 13/12.** Os módulos novos têm fixtures próprias
   (`test_state_contract.py`, `test_state_backup.py`, `test_lifecycle.py`,
-  `test_recovery.py`) e a suíte da IaC fecha com 292 testes, 10 pulados
+  `test_recovery.py`) e a suíte da IaC fecha com 296 testes, 10 pulados
   (`pwsh`), e os assets em `--check`. Cada recusa e cada caminho de sucesso das
   tasks T2 a T7 ganha fixture própria, e a suíte da IaC fica verde com
   o gerador de assets em `--check`.
@@ -1072,13 +1073,12 @@ task seguinte só começa quando a anterior está verde.
   o procedimento manual que a recusa da recuperação exige. Os três contratos
   de `docs/state-contract.md`, `docs/lifecycle.md` e `docs/state-backup.md`
   continuam pendentes.
-- [ ] **T11 — O ensaio no Engine descartável.**
-  **Parcial em 13/12.** A troca com backup, a ativação de B, a injeção das
-  cinco falhas com a retomada e a recuperação de A rodaram pelo instalador,
-  no Engine descartável, com a candidata `0.2.1-921caf9` como A e um
-  artefato de ensaio com digest próprio como B. As tasks da Fase 3 rodam pelo
-  instalador, não pelo harness. O ensaio da operação do core continua
-  pendente.
+- [x] **T11 — O ensaio no Engine descartável.**
+  **Concluída em 13/12.** A troca com backup, a ativação de B, a injeção das
+  cinco falhas com a retomada, a recuperação de A e a operação do core
+  rodaram pelo instalador, no Engine descartável, com a candidata
+  `0.2.1-921caf9` como A e um artefato de ensaio com digest próprio como B.
+  As seis tasks da Fase 3 rodam pelo instalador, não pelo harness.
   **Prova:** as contagens do ensaio, o Engine e os digests, registrados em
   uma seção própria do [Registro de execução](#registro-de-execução); o
   registro de 13/12 descreve o harness e não serve de prova.
@@ -4647,7 +4647,8 @@ perda real do produto não foi provado. O procedimento manual do runbook não fo
 executado de ponta a ponta: a ambiguidade exercitada no ensaio é a da
 identidade da instalação; as demais divergências — outro Engine, outro
 projeto, outra geração de Compose — estão cobertas por fixture. A operação
-do core continua sem ensaio no Engine. Os contratos novos da IaC
+do core foi ensaiada depois, na
+[sexta task](#fase-3--sexta-task-pelo-instalador--2026-12-13). Os contratos novos da IaC
 (`docs/state-contract.md`, `docs/lifecycle.md`, `docs/state-backup.md`)
 continuam pendentes. Nada rodou em Windows ou macOS reais. Nada foi enviado a
 qualquer remoto: não houve push, tag nem publicação.
@@ -4659,3 +4660,130 @@ qualquer remoto: não houve push, tag nem publicação.
 | `.worktrees/iac-phase3c/item5.py` | o item executado |
 | `.worktrees/iac-fase3c/home/phase3/report-item5.json` | relatório do item, com a tentativa depois da falha, o lock depois da recuperação e os transcripts |
 | `.worktrees/iac-phase3c/prep-recovery.sh` | a preparação do Engine, do registry e dos dois artefatos preservados |
+
+### Fase 3 — Sexta task pelo instalador — 2026-12-13
+
+**O que a task pede**
+
+Parar ou retirar somente os recursos do core do projeto identificado, com
+recusa diante de labels divergentes; preservar `~/.percival`, a referência de
+recuperação e o claim por padrão; a liberação do claim segue o runbook do
+preflight; o procedimento manual e a operação automatizada usam as mesmas
+verificações de identidade; e as falhas são exercitadas pelo instalador, além
+das fixtures do produto e da IaC.
+
+**O defeito que o ensaio encontrou**
+
+A primeira passada do ensaio, no Engine descartável, fez 205 verificações com
+9 falhas. A que importa: com um run do instalador **vivo**, segurando a
+exclusão do preflight e ainda sem tentativa registrada, a operação automatizada
+parou o core (`result=stopped containers=1`) enquanto o procedimento manual
+recusava. A operação só olhava a tentativa; o instalador toma a rede
+`pblabs-installation-writer-v1` antes de registrar qualquer tentativa, então a
+janela entre as duas coisas não tinha cobertura — e, sem cobertura, os dois
+procedimentos não provavam a mesma coisa.
+
+A correção está na IaC, no commit `6f76a6f`: `core_service.refuse_writer()` lê
+a rede do writer antes de listar os containers e recusa enquanto ela existir,
+viva ou residual, nomeando o runbook do preflight. `--interrupted` responde
+pela tentativa, não pela exclusão: um writer residual é provado ocioso e
+removido pelo runbook, e só então a operação roda.
+`docs/core-service.md` ganhou a linha da exclusão na tabela de identidade e o
+passo 4 do procedimento manual; as fixtures ganharam quatro testes — a recusa
+antes de listar os containers, a recusa na remoção, a tentativa interrompida
+que não libera a exclusão e a mensagem que nomeia o runbook.
+
+As outras oito falhas da primeira passada eram do próprio ensaio: duas
+comparavam ids curtos do `docker ps` com ids completos do `inspect`, uma
+comparava o inventário com um run do instalador que tinha acabado de criar a
+rede do writer, uma exigia estado byte a byte igual depois de um `stop` — o
+gateway consolida o WAL do SQLite quando a última conexão fecha — e quatro
+eram o mesmo defeito da exclusão, contado em grupos diferentes.
+
+**O ensaio**
+
+Engine descartável `percival-fase3c`, `docker:29.10.1-dind`, Engine ID
+`741c98fd-28a1-410c-9233-56b93ff0a63e`, HOME de ensaio em
+`.worktrees/iac-fase3c/home` e registry interno `127.0.0.1:5000`, com A
+`0.2.1-921caf9` (`sha256:4e6a5cfc…`) e o alvo de ensaio B (`sha256:789b2f03…`),
+os mesmos dois artefatos das tasks anteriores. A operação automatizada rodou
+como processo real do host, `python3 scripts/core_service.py`, e o
+procedimento manual rodou como escrito em `docs/core-service.md`.
+
+209 verificações, 0 falhas.
+
+| Grupo | Resultado |
+|---|---|
+| Ambiente e instalação de A | 19 verificações: o HOME e o Engine descartáveis, a candidata por digest, o stage protegido, o provider sintético, a saúde, o login e a sessão descartável |
+| Recusas por label divergente | 72 verificações: quatro variantes reais — outro label de instalação, serviço que não é do core, bind de outro caminho de estado e container sem o bind —, cada uma recusada pela operação automatizada e pelo procedimento manual, com os mesmos fatos divergentes, sem nenhuma mutação e com o core ainda respondendo saúde |
+| Stop | 17 verificações: o container para, a porta de saúde deixa de responder, nenhum container é removido, o registro e o claim ficam intactos, nenhuma imagem, volume ou rede é tocado, a referência de recuperação continua em disco, o log registra o evento sem a senha e a geração de Compose preservada reativa o deployment com o login e a mesma sessão |
+| Stop manual | 11 verificações: o procedimento manual para exatamente os containers do projeto, verifica os mesmos três fatos e preserva o mesmo |
+| Remove | 13 verificações: para antes de remover, nenhum container do projeto sobra, a rede do Compose sobrevive, o estado, o registro e o claim ficam intactos e o deployment volta pela geração preservada |
+| Outro ID de instalação | 7 verificações: a recusa nomeia as duas instalações e nada muda |
+| Recuperação de um core removido | 14 verificações: com o core removido e sem tentativa, `--operation recover` não inventa sucesso — recusa com `outcome=reconciliation`, nomeia `docs/recovery.md`, não cria container e preserva estado, registro e claim |
+| Run vivo do instalador | 23 verificações: o run congelado na leitura do contrato segura o writer e ainda não registrou tentativa; a operação recusa, `--interrupted` não libera a exclusão, o procedimento manual recusa igual e nada muda; depois do kill, o writer residual é identificado pelos labels, está sem container anexado, é removido pelo id e o claim fica intacto |
+| Tentativa registrada | 18 verificações: o run congelado depois de parar os escritores deixa a tentativa; a operação recusa nomeando o stage, `--interrupted` ainda recusa enquanto a exclusão está segurada e nada muda |
+| Tentativa interrompida | 11 verificações: com o writer liberado pelo runbook e a tentativa preservada, `--interrupted` para o core, e a geração preservada reativa o deployment com a mesma sessão |
+| Estado final | 4 verificações: nenhum arquivo durável perdido em toda a sequência e o claim da instalação intacto |
+
+A recusa do run vivo, com a correção:
+
+```
+percival-core: result=refused operation=stop the preflight writer lock pblabs-installation-writer-v1 is held (1a0bd4bdfb40); an installer run may still be writing this daemon, so the core resources are not touched. Follow the runbook in docs/preflight.md#runbook----intervening-on-a-residual-writer; nothing was changed
+```
+
+A recusa com a tentativa registrada, antes de o runbook liberar o writer:
+
+```
+percival-core: result=refused operation=stop an installation attempt is recorded at stage 'state'; an installer run may still hold the preflight exclusion. Reconcile it, or rerun with --interrupted when the attempt is an interrupted one; nothing was changed
+```
+
+E a recuperação pedida sobre um core removido, que não inventa sucesso:
+
+```
+percival-install: stage=recovery outcome=reconciliation no attempt was recorded and the deployment the record names is not running; the state and the records were preserved. Follow the runbook in docs/recovery.md
+```
+
+O que a parada muda no estado, e que é do produto e não da operação:
+
+```
+stop state difference: {"added": [], "changed": ["llm_usage.sqlite3"], "removed": ["llm_usage.sqlite3-shm", "llm_usage.sqlite3-wal"]}
+```
+
+O gateway consolida o WAL do SQLite quando a última conexão fecha; nenhum
+arquivo durável foi perdido. A operação emite apenas `docker stop` e
+`docker rm`, e o `remove` só remove o que parou.
+
+**Validação**
+
+Na IaC: `python3 -m unittest discover -s tests` com 296 testes, 10 pulados
+(`pwsh`), exit 0; assets regenerados e em sincronia por `--check`; `ruff check
+--select F,E9` sobre `scripts/` e `tests/` sem erro; `git diff --check` limpo.
+
+No produto: nada mudou nesta task além do registro; os gates do produto
+permanecem os da task anterior (`ruff check .` limpo, `pytest
+tests/test_state_contract.py` com 6 aprovados, `pytest
+tests/cli/test_commands.py` com 163 aprovados e 3 falhas ambientais
+(`webui_foreground`, `EACCES` em `nanobot/web/dist/assets`) e `basedpyright`
+não executado, porque o ambiente do checkout não resolve `typer`).
+
+**O que não foi executado**
+
+A operação continua sendo um script do host no checkout da IaC: a Fase 5 ainda
+não decidiu se ela acompanha as entradas publicadas para a máquina do usuário.
+A recusa por outro Engine, por outro ID de instalação no registro e por
+registro do deployment ausente continua coberta por fixture, não por ensaio: o
+ensaio tem um Engine só. `core_service.py` ainda não delega a prova de
+identidade a `lifecycle.py` (T3). A recuperação de um core removido foi
+exercitada pelo caminho da recusa, e não por um core removido por engano. Os
+contratos `docs/state-contract.md`, `docs/lifecycle.md` e
+`docs/state-backup.md` da IaC continuam pendentes. Nada rodou em Windows ou
+macOS reais. Nada foi enviado a qualquer remoto: não houve push, tag nem
+publicação.
+
+**Arquivos de evidência**, fora do checkout
+
+| Arquivo | Conteúdo |
+|---|---|
+| `.worktrees/iac-phase3c/item6.py` | o item executado |
+| `.worktrees/iac-fase3c/home/phase3/report-item6.json` | relatório do item, com as recusas, a tentativa, o writer residual e o lock |
