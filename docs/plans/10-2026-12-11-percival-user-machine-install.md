@@ -1,6 +1,6 @@
 # Percival 10 — Implementação da instalação na máquina do usuário
 
-**Data** 2026-12-11 · **Estado** aberto, Fases 0 a 2 concluídas, Fase 3 em andamento — primeira task executada em 13/12 com a candidata `0.2.1-614298e` e segunda, terceira, quarta, quinta e sexta tasks executadas em 13/12 com a candidata `0.2.1-921caf9` —, Fase 3.1 em andamento (T1, T2, T3, T4, T5, T6, T7 e T11 concluídas; T9, T10 e T12 parciais), Fases 4 e 5 por iniciar
+**Data** 2026-12-11 · **Estado** aberto, Fases 0 a 2 concluídas, Fase 3 em andamento — primeira task executada em 13/12 com a candidata `0.2.1-614298e` e segunda, terceira, quarta, quinta e sexta tasks executadas em 13/12 com a candidata `0.2.1-921caf9` —, Fase 3.1 em andamento (T1, T2, T3, T4, T5, T6, T7 e T11 concluídas; T9, T10 e T12 parciais), Fases 4 e 5 por iniciar. Revisão de 13/12 do código da Fase 3.1 corrigiu a classificação do contrato e a prova de ativação; o diff está na árvore da IaC e ainda não tem commit.
 
 **Revisão técnica** 2026-12-11, a partir dos checkouts locais registrados abaixo
 
@@ -958,9 +958,15 @@ task seguinte só começa quando a anterior está verde.
   classificada: a troca é recusada antes, por decisão de 13/12.
   **Invariante:** a classificação vem da imagem alvo; `downgrade` e
   `incompatible` são recusados, porque um deles perde dados e o outro não
-  consegue lê-los.
-  **Prova:** fixtures da IaC para cada classificação e para a imagem que não
-  publica contrato.
+  consegue lê-los. O alvo só é compatível quando lê cada versão que a imagem
+  atual escreve: uma interseção parcial é `incompatible`. Um schema declarado
+  duas vezes no mesmo contrato é recusado, porque a segunda entrada apagaria
+  a primeira.
+  **Prova:** fixtures da IaC para cada classificação, para a imagem que não
+  publica contrato, para o overlap parcial de versões e para o schema
+  duplicado. A primeira implementação comparava por interseção e colapsava
+  nomes repetidos; a correção de 13/12 está no
+  [registro da revisão](#fase-31--revisão-da-classificação-e-da-ativação--2026-12-13).
 - [x] **T3 — IaC: identidade compartilhada e reconciliação.**
   `scripts/lifecycle.py` recebe de `core_service.py` a prova de identidade
   — registro da instalação contra registro do deployment, Engine conferido,
@@ -1036,7 +1042,9 @@ task seguinte só começa quando a anterior está verde.
   `reconciliation`, cuja ação manda rerodar `--operation recover`; nenhum
   resultado novo entrou sem fixture.
   **Invariante:** o swap nunca começa sem que B esteja adquirido e classificado
-  por contrato, e nunca para A antes de o backup estar verificado em disco.
+  por contrato, e nunca para A antes de o backup estar verificado em disco. A
+  prova de ativação recusa um gateway sem id de container e um gateway cujo
+  digest não é o do alvo, inclusive quando o digest vem vazio.
   **Prova:** fixtures da IaC e os ensaios da segunda e da terceira tasks da
   Fase 3. Evidência em
   [Fase 3.1 — T6](#fase-31--t6-o-caminho-seguro-da-operação-update-com-rollback--2026-12-13).
@@ -1068,10 +1076,12 @@ task seguinte só começa quando a anterior está verde.
 - [ ] **T9 — IaC: as fixtures.**
   **Parcial em 13/12.** Os módulos novos têm fixtures próprias
   (`test_state_contract.py`, `test_state_backup.py`, `test_lifecycle.py`,
-  `test_recovery.py`) e a suíte da IaC fecha com 296 testes, 10 pulados
-  (`pwsh`), e os assets em `--check`. Cada recusa e cada caminho de sucesso das
-  tasks T2 a T7 ganha fixture própria, e a suíte da IaC fica verde com
-  o gerador de assets em `--check`.
+  `test_recovery.py`, `test_activation.py`) e a suíte da IaC, na T6, fechou
+  com 326 testes, 10 pulados (`pwsh`), e os assets em `--check`. A revisão
+  do mesmo dia acrescentou as fixtures do overlap parcial, do schema
+  duplicado, do digest ausente e do container sem id. Cada recusa e cada
+  caminho de sucesso das tasks T2 a T7 ganha fixture própria, e a suíte da
+  IaC fica verde com o gerador de assets em `--check`.
   **Prova:** a saída da suíte e da verificação de assets.
 - [ ] **T10 — IaC: os contratos documentados.** `docs/state-contract.md`,
   `docs/lifecycle.md` e `docs/state-backup.md` descrevem o contrato do
@@ -4989,3 +4999,36 @@ operação delegada. Os ensaios da segunda e da terceira tasks da Fase 3
 continuam sendo a prova da sequência da troca, não a do rollback.
 `basedpyright` não é executável neste ambiente. Nada rodou em Windows ou macOS
 reais. Nada foi enviado a qualquer remoto: não houve push, tag nem publicação.
+
+## Fase 3.1 — Revisão da classificação e da ativação — 2026-12-13
+
+Revisão do código criado ou alterado na execução deste plano: o contrato de
+estado do produto (`921caf91`) e, na IaC, o ciclo de vida, a recuperação, o
+rollback, a ativação, o backup, o registro, o lock, a operação do core e os
+assets gerados, do `origin/main` até `0235219`.
+
+Três defeitos estavam no caminho da troca. Os outros módulos revisados não
+mostraram falha que mudasse o comportamento prometido.
+
+| Defeito | Onde | Efeito | Correção |
+|---|---|---|---|
+| A classificação usava a interseção das versões escritas com as lidas | `scripts/state_contract.py` | Um alvo que lê só uma das versões que a imagem atual escreve era aceito como compatível e podia perder a outra | Compatível só quando cada versão escrita é legível |
+| Dois schemas com o mesmo nome eram fundidos | `scripts/state_contract.py` | A segunda entrada apagava a primeira e a classificação via um contrato menor do que o publicado | O contrato é recusado |
+| A prova de ativação ignorava digest vazio e container sem id | `scripts/activation.py` | Uma ativação sem essas duas identidades podia substituir o registro saudável | Os dois casos recusam e o registro anterior permanece |
+
+Os assets `bootstrap/install-percival.sh` e `bootstrap/install-percival.ps1`
+foram regenerados com essas correções. A correção está na árvore de trabalho
+da IaC e ainda não tem commit. O produto não mudou nesta revisão.
+
+**Prova**
+
+Na IaC, `python3 -m unittest` sobre `test_state_contract`, `test_activation`,
+`test_install_assets`, `test_lifecycle`, `test_recovery`, `test_state_backup`,
+`test_deployment_lock`, `test_core_service` e `test_installation_record`:
+245 testes, 10 pulados (`pwsh`), exit 0. As fixtures novas cobrem o overlap
+parcial, o schema duplicado, o digest ausente e o container sem id.
+
+**O que não foi executado**
+
+A suíte completa `discover -s tests` não foi reexecutada depois da correção.
+Não houve ensaio no Engine descartável. Nada foi enviado a qualquer remoto.
