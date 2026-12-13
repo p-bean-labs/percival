@@ -1048,7 +1048,7 @@ task seguinte só começa quando a anterior está verde.
   **Prova:** fixtures da IaC e os ensaios da segunda e da terceira tasks da
   Fase 3. Evidência em
   [Fase 3.1 — T6](#fase-31--t6-o-caminho-seguro-da-operação-update-com-rollback--2026-12-13).
-- [ ] **T7 — IaC: a operação `recover`.** A operação já é aceita e hoje é
+- [x] **T7 — IaC: a operação `recover`.** A operação já é aceita e hoje é
   recusada antes do pull; a task implementa o caminho:
   `percival-install --operation recover` prova a identidade, encontra o
   deployment healthy anterior pela tentativa ou pelo lock, para os escritores,
