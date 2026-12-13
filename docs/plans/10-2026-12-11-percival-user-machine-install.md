@@ -1,6 +1,6 @@
 # Percival 10 — Implementação da instalação na máquina do usuário
 
-**Data** 2026-12-11 · **Estado** aberto, Fases 0 a 2 concluídas, Fase 3 em andamento — primeira task executada em 13/12 com a candidata `0.2.1-614298e` —, Fases 4 e 5 por iniciar
+**Data** 2026-12-11 · **Estado** aberto, Fases 0 a 2 concluídas, Fase 3 em andamento — primeira task executada em 13/12 com a candidata `0.2.1-614298e` —, Fase 3.1 por iniciar, Fases 4 e 5 por iniciar
 
 **Revisão técnica** 2026-12-11, a partir dos checkouts locais registrados abaixo
 
@@ -776,7 +776,11 @@ automática tampouco estava implementada. Ver
 **Primeira task refeita em 13/12** com a candidata `0.2.1-614298e`,
 construída e qualificada a partir do `main` por decisão de Bill; ver
 [Fase 3 — Candidata do main e primeira task](#fase-3--candidata-do-main-e-primeira-task--2026-12-13).
-As demais tasks desta fase continuam abertas.
+As demais tasks desta fase continuam abertas e dependem da
+[Fase 3.1](#fase-31--implementar-na-iac-o-ciclo-de-vida-que-a-fase-3-exige): sem
+troca, reconciliação e recuperação no instalador, a troca com backup, a
+injeção de falhas com retomada e a restauração de A não podem ser exercitadas
+de ponta a ponta.
 
 - [x] Usar duas candidatas identificadas no Linux. Instalar A em estado
   descartável, abrir a WebUI, autenticar, gravar dados de teste, reiniciar e
@@ -842,6 +846,158 @@ As demais tasks desta fase continuam abertas.
   falha pelo instalador foi exercitado na Fase 3 para a instalação e para a
   troca. Evidência em
   [Registro de execução](#fase-3--operação-do-core--2026-12-12).
+
+## Fase 3.1 — Implementar na IaC o ciclo de vida que a Fase 3 exige
+
+**Por que esta fase existe**
+
+A Fase 3 exercita troca, falha e recuperação, e o instalador não tem esses
+caminhos. As três recusas são explícitas no código da IaC:
+
+| Capacidade | Recusa atual | Onde |
+|---|---|---|
+| Troca | `switching images is not yet supported safely` | `scripts/installation_record.py:837` |
+| Retomada | `an activation attempt is already recorded`, recusa cega que não compara identidades | `scripts/installation_record.py:824` |
+| Recuperação | `automatic recovery is not implemented` | `scripts/install_bootstrap.py:564` |
+
+O backup e a orquestração que o ensaio de 13/12 exercitou vivem no harness
+(`.worktrees/iac-phase3/items_1_3.py`), não no instalador. A
+[revisão da Fase 3](#fase-3--revisão-dos-ensaios--2026-12-13) já havia
+registrado que o harness não prova o instalador. Esta fase fecha a lacuna na
+IaC. A candidata `0.2.1-614298e` é o alvo A e não precisa mudar por causa
+dela; a imagem nova que carrega o contrato de estado é o alvo A do ensaio da
+Fase 3.1.
+
+**Decisões registradas em 13/12**
+
+| Decisão | Escolha de Bill | Consequência |
+|---|---|---|
+| Compatibilidade de dados | o produto declara o contrato do estado | uma imagem que não publica o contrato não pode ser trocada; a classificação nunca é major/minor |
+| Recuperação | automática, com backup e verificação | o instalador restaura e reativa sozinho; identidade ambígua recusa e preserva os artefatos |
+| Backups | diretório privado, mantendo só o último | `~/.config/pblabs/percival/backups/<digest>/`; as demais gerações são podadas |
+
+**Ordem de execução.** T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9 → T10 →
+T11. T12 depende só de T1 e pode correr em paralelo de T2 a T10. T13 fecha o
+registro e o commit. Cada task entrega código, uma prova e um registro; a
+task seguinte só começa quando a anterior está verde.
+
+- [ ] **T1 — Produto: o contrato de estado.** Um módulo próprio declara o
+  contrato, e o CLI expõe `nanobot state contract --json`. O contrato
+  nomeia a versão do schema do estado, os schemas que a imagem lê e escreve,
+  as áreas duráveis do diretório de estado e os caminhos voláteis que um
+  backup não carrega.
+  **Invariante:** ler o contrato não toca o diretório de estado, não lê a
+  configuração e não cria diretório algum; a saída é uma linha JSON estável.
+  **Prova:** testes que affirmam o contrato e que o comando não cria
+  `~/.percival`; `ruff`, `basedpyright` e `pytest` no SHA do commit.
+- [ ] **T2 — IaC: ler e classificar o contrato.** `scripts/state_contract.py`
+  pergunta o contrato à imagem alvo pelo CLI dela, na receita que a fixation
+  define, valida o formato e classifica a troca: `initial`,
+  `compatible`, `upgrade`, `downgrade` ou `incompatible`.
+  **Invariante:** a classificação vem da imagem alvo; `downgrade` e
+  `incompatible` são recusados, porque um deles perde dados e o outro não
+  consegue lê-los.
+  **Prova:** fixtures da IaC para cada classificação e para a imagem que não
+  publica contrato.
+- [ ] **T3 — IaC: identidade compartilhada e reconciliação.**
+  `scripts/lifecycle.py` recebe de `core_service.py` a prova de identidade
+  — registro da instalação contra registro do deployment, Engine conferido,
+  containers do projeto contra os labels e o bind do estado — e acrescenta
+  `stop_writers` e `reconcile`. A reconciliação devolve `concluded`
+  (a tentativa descreve o deployment que está no ar), `resumable` (nada
+  contradiz a tentativa; ela é obsoleta e a operação continua) ou
+  `ambiguous` (nomeia cada divergência). `core_service.py` passa a delegar,
+  para que o procedimento manual e a operação automatizada usem as mesmas
+  verificações.
+  **Invariante:** a reconciliação nunca escolhe entre dois deployments; a
+  ambiguidade recusa, preserva os registros e aponta o runbook.
+  **Prova:** fixtures da IaC para os três resultados e para cada divergência
+  — `installation_id`, `engine_id`, `project`, `state_path` e o digest
+  em execução.
+- [ ] **T4 — IaC: backup e restauração do estado.**
+  `scripts/state_backup.py` copia o estado com os escritores parados e grava
+  um manifesto com o SHA-256 e o modo de cada arquivo; `restore()` repõe o
+  estado e confere o manifesto; `note()` escreve a nota de restauração
+  citando o digest anterior; `prune()` mantém apenas o último backup. O
+  escopo vem do contrato da imagem em uso: tudo do diretório de estado, exceto
+  os caminhos voláteis declarados.
+  **Invariante:** o backup fica no diretório privado e nunca dentro do estado
+  que ele restores; a restauração acontece com o processo que reescreve o
+  `config.json` parado — o ensaio de 13/12 provou que restaurar o arquivo com
+  o gateway no ar não basta.
+  **Prova:** fixtures que comparam origem e cópia por digest e por modo, e que
+  provam que a nota cita o digest anterior.
+- [ ] **T5 — IaC: o registro do deployment com o contrato.**
+  `deployment_lock.py` passa a registrar o `state_schema` e o contrato
+  publicado da imagem em uso; a tentativa passa a registrar o digest do alvo,
+  a classificação e o caminho do backup; `backups/` entra no diretório
+  privado, com a mesma disciplina de poda das gerações de Compose.
+  **Invariante:** o lock healthy continua substituído por escrita atômica e
+  sobrevive a uma recusa.
+  **Prova:** as fixtures existentes do lock, mais as do contrato e da
+  tentativa.
+- [ ] **T6 — IaC: a operação `update`, com rollback.** A sequência é: lock
+  healthy obrigatório → contrato do alvo e classificação → intenção de troca
+  registrada sob a exclusão → escritores parados → backup verificado → nota
+  de restauração → gateway com B → gate de saúde → lock novo, preservando a
+  geração anterior do Compose → poda do backup. Qualquer falha depois da
+  parada dos escritores dispara o rollback: o B que subiu é parado, o backup
+  é reposto com os escritores parados, a geração anterior do Compose é
+  reativada para A, o gate de saúde decide e o lock healthy anterior
+  permanece. Se o rollback falhar, os artefatos são preservados e o
+  resultado é `recovery-required`, com o runbook.
+  **Invariante:** o swap nunca começa sem que B esteja adquirido e classificado
+  por contrato, e nunca para A antes de o backup estar verificado em disco.
+  **Prova:** fixtures da IaC e o ensaio da segunda task da Fase 3.
+- [ ] **T7 — IaC: a operação `recover`.
+  `percival-install --operation recover` prova a identidade, encontra o
+  deployment healthy anterior pela tentativa ou pelo lock, para os escritores,
+  repõe o backup quando existe, reativa A pela geração de Compose
+  preservada, verifica a saúde e a credencial, regrava o lock e limpa a
+  tentativa.
+  **Invariante:** uma identidade ambígua recusa, preserva os artefatos e
+  aponta a intervenção do runbook; a recuperação nunca reporta sucesso sem
+  a saúde provada.
+  **Prova:** fixtures da IaC e o ensaio da quinta task da Fase 3.
+- [ ] **T8 — IaC: substituir a contenção `356b114`.** As recusas
+  provisórias saem só onde o caminho real existe, e cada uma sai com o
+  ensaio correspondente verde; o resto da contenção permanece.
+  **Invariante:** nenhuma recusa é removida por leitura de código.
+  **Prova:** o diff de `356b114` revisado item a item.
+- [ ] **T9 — IaC: as fixtures.** Cada recusa e cada caminho de sucesso das
+  tasks T2 a T7 ganha fixture própria, e a suíte da IaC fica verde com o
+  gerador de assets em `--check`.
+  **Prova:** a saída da suíte e da verificação de assets.
+- [ ] **T10 — IaC: os contratos documentados.** `docs/state-contract.md`,
+  `docs/lifecycle.md` e `docs/state-backup.md` descrevem o contrato do
+  estado, a reconciliação, o backup e a recuperação; o índice
+  `docs/README.md` passa a citá-los, e o runbook da recuperação entra onde
+  o operador o encontra.
+  **Prova:** revisão de consistência de links e `git diff --check`.
+- [ ] **T11 — O ensaio no Engine descartável.** Com A = a candidata de T12 e
+  B = um artefato de ensaio com digest próprio, as tasks de troca, ativação,
+  falha e recuperação da Fase 3 rodam pelo instalador, não pelo harness.
+  **Prova:** as contagens do ensaio, o Engine e os digests, registrados em
+  [Fase 3 — Ensaio de reexecução, troca e falha](#fase-3--ensaio-de-reexecução-troca-e-falha--2026-12-13).
+- [ ] **T12 — A candidata nova do produto.** T1 muda o produto, e a
+  candidata `0.2.1-614298e` não traz o contrato de estado. Uma candidata nova
+  é construída do `main` e qualificada pela cadeia inteira da Fase 1 —
+  build, artefato transportável, auditoria de contexto, manifestos, SBOM,
+  scan de release, gates do SHA, empacotamento e ensaio de instalação —, e é
+  ela que entra no ensaio como A.
+  **Invariante:** nada é publicado; a aprovação da candidata exata continua
+  sendo do operador.
+  **Prova:** o registro de execução da Fase 1 da candidata nova.
+- [ ] **T13 — O registro e o commit.** O plano 10 e o plano da IaC recebem o
+  registro das tasks executadas, com as provas, e os dois repositórios são
+  commitados.
+
+**O que esta fase não faz**
+
+Não publica imagem, bundle ou release. Não toca o download do bundle nem a
+atestação: o percurso ensaiado continua começando no guard de identidade do
+instalador. Não migra `~/.nanobot` e não decide o layout do host. Nada roda
+em Windows ou macOS reais.
 
 ## Fase 4 — Matriz e critérios de liberação
 
