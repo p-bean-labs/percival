@@ -1,6 +1,6 @@
 # Percival 10 — Implementação da instalação na máquina do usuário
 
-**Data** 2026-12-11 · **Estado** aberto, Fases 0 a 2 concluídas, Fase 3 em andamento — primeira task executada em 13/12 com a candidata `0.2.1-614298e` e segunda, terceira, quarta, quinta e sexta tasks executadas em 13/12 com a candidata `0.2.1-921caf9` —, Fase 3.1 em andamento (T1 a T11 concluídas; T12 parcial), Fases 4 e 5 por iniciar. Revisão de 13/12 do código da Fase 3.1 corrigiu a classificação do contrato e a prova de ativação; o diff está na árvore da IaC e ainda não tem commit.
+**Data** 2026-12-11 · **Estado** aberto, Fases 0 a 2 concluídas, Fase 3 em andamento — primeira task executada em 13/12 com a candidata `0.2.1-614298e` e segunda, terceira, quarta, quinta e sexta tasks executadas em 13/12 com a candidata `0.2.1-921caf9` —, Fase 3.1 concluída (T1 a T13), Fases 4 e 5 por iniciar. Revisão de 13/12 do código da Fase 3.1 corrigiu a classificação do contrato e a prova de ativação; o diff está na árvore da IaC e ainda não tem commit.
 
 **Revisão técnica** 2026-12-11, a partir dos checkouts locais registrados abaixo
 
@@ -1118,7 +1118,7 @@ task seguinte só começa quando a anterior está verde.
   **Prova:** as contagens do ensaio, o Engine e os digests, registrados em
   uma seção própria do [Registro de execução](#registro-de-execução); o
   registro de 13/12 descreve o harness e não serve de prova.
-- [ ] **T12 — A candidata nova do produto.**
+- [x] **T12 — A candidata nova do produto.**
   **Parcial em 13/12.** A candidata `0.2.1-921caf9` foi construída do `main`
   com o contrato de estado e serviu de A no ensaio; a cadeia completa da
   Fase 1 (artefato transportável, auditoria de contexto, manifestos, SBOM,
@@ -1131,9 +1131,16 @@ task seguinte só começa quando a anterior está verde.
   **Invariante:** nada é publicado; a aprovação da candidata exata continua
   sendo do operador.
   **Prova:** o registro de execução da Fase 1 da candidata nova.
-- [ ] **T13 — O registro e o commit.** O plano 10 e o plano da IaC recebem o
+  **Concluída em 13/12.** A candidata `percival-gateway:0.2.1-51c3375`, no SHA
+  `51c3375482e927517ca21b217a24001b24e794c8`, passou pela cadeia da Fase 1.
+  Nada foi publicado. Evidência em
+  [Fase 3.1 — T12](#fase-31--t12-a-candidata-021-51c3375--2026-12-13).
+- [x] **T13 — O registro e o commit.** O plano 10 e o plano da IaC recebem o
   registro das tasks executadas, com as provas, e os dois repositórios são
   commitados.
+  **Concluída em 13/12.** O plano 10 registra T1 a T12. O plano 2 da IaC
+  recebe a ficha da mesma candidata e dos commits da Fase 3.1. Os dois
+  repositórios são commitados neste fechamento, sem push.
 
 **O que esta fase não faz**
 
@@ -5047,6 +5054,43 @@ parcial, o schema duplicado, o digest ausente e o container sem id.
 
 A suíte completa `discover -s tests` não foi reexecutada depois da correção.
 Não houve ensaio no Engine descartável. Nada foi enviado a qualquer remoto.
+
+## Fase 3.1 — T12, a candidata 0.2.1-51c3375 — 2026-12-13
+
+A candidata saiu da worktree limpa `.worktrees/51c33754`, no SHA
+`51c3375482e927517ca21b217a24001b24e794c8` do `main`, com
+`python3 scripts/percival-docker-build.py gateway mcp-broker`. Esse SHA já
+contém o contrato de estado. A aprovação da candidata exata continua com o
+operador. Nada foi enviado a um registry público: não houve `docker push`
+para o Docker Hub, tag de release nem publicação.
+
+| Campo | Gateway | Broker |
+|---|---|---|
+| Tag local | `percival-gateway:0.2.1-51c3375` | `percival-mcp-broker:0.2.1-51c3375` |
+| Image ID no host | `sha256:b189697084adc39aa55fc92fd0b9608f1fb128e21e4635c7b2b4cbcc982f423f` | `sha256:70789063f4476cc19de6868d7e17027ed40c15c062b2d5ee64f2127c5160c4f3` |
+| Plataforma | `linux/amd64` | `linux/amd64` |
+| Versão e revisão | `0.2.1`, `51c3375482e927517ca21b217a24001b24e794c8` | os mesmos |
+| Contexto | 22,25 MB | 11,84 kB |
+
+`nanobot --version` na imagem do gateway responde `v0.2.1`. `nanobot state contract --json` publica `pblabs-state-contract/v1`.
+
+**Artefato.** `.worktrees/artifact-51c33754/percival-gateway-0.2.1-51c3375.tar`, 260395008 bytes, SHA-256 `80d22b7a8e8b7d3aa830b6879eea60e143cfb5746a4b3bd519dd3cc40ac1f1c7`. O broker está em `percival-mcp-broker-0.2.1-51c3375.tar`, 69527552 bytes, SHA-256 `ce48b1fd506d80a4be6f53ad9da6fde554cd7910246867d99995ae5263ce240d`.
+
+**Identidades do gateway.** O image ID do host, no Engine 29 com store `containerd`, é o digest do índice. No Engine descartável 27.5.1 a carga do tar e o pull por digest devolvem `sha256:9c48bad2dcae792f65809c68495aec8ea3c3b6a0df7a01907714795f17673edc`, que é o digest da configuração. O manifesto do registry descartável é `sha256:4c600495efe402590bfaabe86da4f9d3d9ccce3c25a0b96bf0da5c091a0cb515`. Esse digest não é uma publicação.
+
+**Contexto.** `scripts/check_docker_context.py --budget-bytes 41943040` passou: 22182667 bytes, 19 canários, zero vazado, diff de origem vazio.
+
+**Manifestos.** `scripts/write_docker_ci_manifest.py` aceitou as duas imagens (exit 0): `gateway-build-manifest.json` e `broker-build-manifest.json` em `.worktrees/artifact-51c33754/`.
+
+**SBOM.** Syft 1.24.0, imagem `anchore/syft@sha256:f65bc0bb…`, `--network none`, lendo o tar. CycloneDX 1.6. Gateway: 5125 componentes (255 library, 4868 file). Broker: 2761 componentes (95 library, 2664 file).
+
+**Scan.** Trivy 0.77.0, `--offline-scan`, `--input` no tar do gateway, scanners `vuln,secret,misconfig`. 646 vulnerabilidades (4 CRITICAL, 162 HIGH, 236 MEDIUM, 226 LOW, 18 UNKNOWN), 0 segredos, 0 misconfigurations. O scan não aprova a promoção. A triagem linha a linha da candidata `fc0fa46` não foi repetida: a base de vulnerabilidades é a de 13/12, e a contagem não é a de 11/12.
+
+**Gates do SHA.** `uvx ruff check .` limpo. `uv build` produziu `dist/percival_ai-0.2.1.tar.gz` e o wheel, e `uvx twine check` aceitou os dois. `pytest tests/test_state_contract.py`: 6 passed. `basedpyright` não foi executado. A suíte completa de `pytest` não foi reexecutada.
+
+**Ensaio de instalação.** `scripts/percival-install-smoke.py` no Engine descartável 27.5.1: 15 checks, todos PASS. A evidência está em `.worktrees/artifact-51c33754/install/install-6hchvr0h/results.json`, fora do checkout.
+
+**O que não foi executado.** O ensaio da WebUI pelas portas canônicas não faz parte desta task. Nada rodou em Windows ou macOS reais. Nada foi publicado.
 
 ## Fase 3.1 — T8, a contenção `356b114` revisada item a item — 2026-12-13
 
