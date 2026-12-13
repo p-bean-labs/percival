@@ -1,6 +1,6 @@
 # Percival 10 — Implementação da instalação na máquina do usuário
 
-**Data** 2026-12-11 · **Estado** aberto, Fases 0 a 2 concluídas, Fase 3 iniciada em 12/12, Fases 4 e 5 por iniciar
+**Data** 2026-12-11 · **Estado** aberto, Fases 0 a 2 concluídas, Fase 3 em andamento — primeira task executada em 13/12 com a candidata `0.2.1-614298e` —, Fases 4 e 5 por iniciar
 
 **Revisão técnica** 2026-12-11, a partir dos checkouts locais registrados abaixo
 
@@ -773,17 +773,25 @@ reconciliação das identidades antes de sobrescrever a tentativa. A recuperaç�
 automática tampouco estava implementada. Ver
 [revisão da Fase 3](#fase-3--revisão-dos-ensaios--2026-12-13).
 
-- [ ] Usar duas candidatas identificadas no Linux. Instalar A em estado
+**Primeira task refeita em 13/12** com a candidata `0.2.1-614298e`,
+construída e qualificada a partir do `main` por decisão de Bill; ver
+[Fase 3 — Candidata do main e primeira task](#fase-3--candidata-do-main-e-primeira-task--2026-12-13).
+As demais tasks desta fase continuam abertas.
+
+- [x] Usar duas candidatas identificadas no Linux. Instalar A em estado
   descartável, abrir a WebUI, autenticar, gravar dados de teste, reiniciar e
   repetir A. Usar registro e verificador existentes na reexecução.
-  **Executado em 13/12, com outra candidata.** A WebUI, a autenticação, os
-  dados de teste, o restart e a reexecução com o registro e o verificador
-  existentes passaram no Engine descartável. A candidata preservada
-  `0.2.1-fc0fa46` não pôde ser a candidata instalada: a IaC atual a recusa
-  no stage de estado, porque o produto candidato não traz o contrato que a
-  IaC exige. O percurso foi executado com a candidata `0.2.1-06f705a`.
-  Evidência em
-  [Fase 3 — Ensaio de reexecução, troca e falha](#fase-3--ensaio-de-reexecução-troca-e-falha--2026-12-13).
+  **Executado em 13/12 com a candidata `0.2.1-614298e`.** As duas candidatas
+  identificadas por digest são A `0.2.1-614298e` e B `0.2.1-06f705a`. A foi
+  instalada em estado descartável, a WebUI foi aberta e autenticada, a sessão
+  descartável recebeu a mensagem de teste respondida pelo fixture sintético, o
+  gateway foi reiniciado, a sessão e a mensagem sobreviveram, e A foi instalada
+  de novo sem novo pedido de senha, com `init=sync`, verificador reaproveitado
+  byte a byte, container não recriado e `config.json` não reescrito: 54
+  verificações, 0 falhas. A candidata preservada `0.2.1-fc0fa46` continua não
+  instalável pela IaC atual; por decisão de Bill a candidata do ensaio passou a
+  ser construída do `main`. Evidência em
+  [Fase 3 — Candidata do main e primeira task](#fase-3--candidata-do-main-e-primeira-task--2026-12-13).
 - [ ] Validar e adquirir B antes de interromper A. Registrar a intenção de
   troca sob exclusão, conservar o Compose e o digest anteriores e
   reconciliar trabalho ativo antes de parar os escritores do estado.
@@ -3660,3 +3668,196 @@ de recusa de recuperação; os módulos afetados foram executados novamente com
 processo de teste porque a fixture de credencial rejeita qualquer variável
 de ambiente com `PASSWORD` no nome. O gerador passou com `--check` e
 `git diff --check` passou. `ruff` não está no PATH; lint não executado.
+
+### Fase 3 — Candidata do main e primeira task — 2026-12-13
+
+**A decisão e o defeito que ela resolve**
+
+A candidata preservada `0.2.1-fc0fa46` continua não instalável pela IaC atual:
+falta-lhe o contrato do produto que `installation_record.initialize_state`
+exige — a linha estável `workspace=<caminho> templates=<n>` e o comando
+`workspace sync`, que só chegaram ao produto em `4b0d934c`. Bill decidiu em
+13/12 que a candidata do ensaio passaria a ser construída e qualificada a
+partir do `main`, em vez de adaptar a IaC à candidata antiga.
+
+**Candidata construída**
+
+Worktree exclusiva e limpa `.worktrees/614298e` no SHA
+`614298e54aba0a53d4854da5c6c61f3b2221c8a4`, com
+`python3 scripts/percival-docker-build.py gateway mcp-broker`; o registro
+ficou em `.worktrees/build-614298e.json`, fora do checkout.
+
+| Campo | Gateway | Broker MCP |
+|---|---|---|
+| Tag local | `percival-gateway:0.2.1-614298e` | `percival-mcp-broker:0.2.1-614298e` |
+| Image ID (índice) | `sha256:5fb5d46e0e2f…` | `sha256:45a40978a45f…` |
+| Manifesto `linux/amd64` | `sha256:b92cb6eeecba…` | não medido |
+| Configuração | `sha256:ca77cf129d2e…` | não medido |
+| `VERSION` / `GIT_SHA` | `0.2.1` / `614298e5…` | os mesmos |
+| Bases | quatro `FROM` por digest | uma base por digest |
+| Locks | 16 (uv, WebUI e canais) | 2 |
+| Contexto | 22,25 MB | 11,84 kB |
+
+Os rótulos OCI foram validados pelo script de build e `nanobot --version`
+responde `v0.2.1` dentro da imagem.
+
+**Artefato transportável e identidades**
+
+| Arquivo | Bytes | SHA-256 |
+|---|---|---|
+| `.worktrees/artifact-614298e/percival-gateway-0.2.1-614298e.tar` | 260392448 | `7aebced979566f0f42a10a2df9f18dcdeec628961da399db124b0752bfb2aaf2` |
+| `.worktrees/artifact-614298e/percival-mcp-broker-0.2.1-614298e.tar` | 69527552 | `b3e6b9d08707402096f6126b097cb588dd7f40dfb0d01c201b41b9b6853303f7` |
+
+A carga do tar no Engine descartável devolve o image ID
+`sha256:5fb5d46e0e2f…`. A cadeia do tar é índice `sha256:5fb5d46e…` →
+manifesto `sha256:b92cb6ee…` → configuração `sha256:ca77cf12…`, e o rótulo
+de revisão da configuração é `614298e5…`. O digest que o registry devolve para
+a referência fixada é o do índice, `sha256:5fb5d46e…`; o Trivy identifica a
+imagem pela configuração, `sha256:ca77cf12…`.
+
+**Contexto de build e manifestos**
+
+`scripts/check_docker_context.py --budget-bytes 41943040 --compare-head`
+(exit 0): 22 176 607 bytes de conteúdo, 19 canários e nenhum vazado, dentro do
+orçamento de 41 943 040 bytes, com diff de origem vazio. Os dois manifestos de
+`write_docker_ci_manifest.py` foram aceitos (exit 0):
+`gateway-build-manifest.json` (SHA-256 `cf4e6017…`) e
+`broker-build-manifest.json` (SHA-256 `e3edbf18…`). O digest de lock do
+manifesto inclui o nome relativo do arquivo, por isso difere do SHA-256 simples
+do mesmo lock no registro do build; os dois foram conferidos.
+
+**Gates no SHA da candidata**
+
+| Gate | Resultado |
+|---|---|
+| `ruff check .` | limpo |
+| `basedpyright` | 0 erros, 0 avisos |
+| `pytest` paralelo, sem `tests/cli/test_commands.py` | 9339 aprovados, 50 pulados |
+| `pytest tests/cli/test_commands.py` | 166 aprovados |
+| Empacotamento | `uv build` e `twine check` aprovados |
+| KG | smokes de lock e de modalidade e `pytest tests/kg` com 128 aprovados, 2 pulados |
+| WebUI e TUI | evidência reaproveitada da candidata anterior |
+
+O `bun` não está configurado no host: o shim do `mise` não tem versão e, sem
+ele, três testes de `webui_foreground` falham e o `uv build` não roda. As
+execuções foram feitas com `mise x bun@1.4.4`, sem alterar a configuração
+global do host; com o `bun` no PATH os 166 testes de CLI passam. O `twine`
+6.2.0 recusa o wheel por metadado `2.5`; o `twine` 15.0.0 aprova os dois
+artefatos.
+
+A evidência de WebUI e TUI não foi reexecutada: nenhum arquivo de `webui/` ou
+`tui/` mudou entre `fc0fa461` e `614298e5`, e o
+`webui/package-lock.json` tem o mesmo SHA-256 (`2e9119c8…`). O gate KG foi
+executado localmente no SHA da candidata, sem reaproveitar o run remoto
+anterior.
+
+**SBOM e scan de release**
+
+Syft 1.24.0 fixado por digest, em container com `--network none`, sobre o tar
+preservado:
+
+| SBOM | Bytes | Componentes |
+|---|---|---|
+| `gateway-sbom.cdx.json` | 2044541 | 5125 |
+| `broker-sbom.cdx.json` | 966850 | 2761 |
+
+Os dois são CycloneDX 1.6 e os rótulos OCI carregados confirmam a versão
+`0.2.1` e a revisão `614298e5…`.
+
+O scan de release usou o Trivy 0.77.0 nativo, em `--offline-scan` sobre o tar
+preservado e sem socket do Docker, com a mesma base de vulnerabilidades da
+candidata anterior (versão 2, `UpdatedAt 2026-12-11T19:05:46Z`): 646 registros
+de vulnerabilidade, 611 em `debian` e 35 em `python-pkg`, 399 identificadores
+distintos, nenhum segredo, nenhuma misconfiguration e 1056 registros de
+licença.
+
+| Situação | Registros |
+|---|---|
+| Versão instalada anterior à correção | 198 |
+| Sem correção publicada | 361 |
+| Corrigido na versão instalada | 87 |
+
+A exposição somada é de 559 registros (1 CRITICAL, 138 HIGH, 209 MEDIUM,
+193 LOW, 18 UNKNOWN). Contra a base fixada, 261 registros são herdados com a
+mesma versão instalada e 385 não têm correspondência nela. Em relação à
+candidata anterior, o scan acrescenta dois registros — `CVE-2026-148716` em
+`libc6` e `libc-bin`, sem correção publicada —, não remove nenhum e
+reclassifica 17 registros de UNKNOWN para MEDIUM. A política D-4 continua
+valendo: o scan não reprova o build e não é waiver; a disposição sobre os
+achados é do operador.
+
+**Ensaio de instalação do produto**
+
+`scripts/percival-install-smoke.py` no Engine descartável 27.5.1 do fixture,
+com o tar preservado e o SHA-256 conferido: 16 verificações PASS e saída 0 —
+carga do tar, registry descartável, pull por digest reproduzindo o image ID,
+receita de instalação com um bind de estado, usuário não root, raiz somente
+leitura, portas em loopback e sem socket Docker, perfil de CLI, 503 degradado
+com recuperação e SIGTERM com saída 0.
+
+**Primeira task da Fase 3**
+
+Engine descartável `percival-fase3b`, `docker:29.10.1-dind` fixado por
+digest, Engine ID `24c6efbb-bc11-457b-85d2-c2677b391263`, backend
+`linux/overlayfs`, com HOME descartável em `.worktrees/iac-fase3b/home` e
+registry interno `127.0.0.1:5000` dentro do Engine. O fixture
+`percival-disposable-env.sh` fixa o Engine 27.5.1 e a política do core exige
+28.0.0 ou mais novo, então o Engine foi criado por
+`.worktrees/iac-fase3b/up.sh` com a mesma topologia do fixture, incluindo as
+portas canônicas publicadas no loopback do host. O ensaio conferiu `HOME`, o
+marcador descartável, `DOCKER_HOST`, a versão do Engine e a ausência de
+container do Percival antes da primeira escrita.
+
+As duas candidatas identificadas por digest:
+
+| Referência | Digest | Papel |
+|---|---|---|
+| `0.2.1-614298e` | `sha256:5fb5d46e0e2f…` | candidata A, instalada |
+| `0.2.1-06f705a` | `sha256:194e423ad2be…` | candidata B, identificada e disponível |
+
+54 verificações, 0 falhas.
+
+| Grupo | Verificações | Resultado |
+|---|---|---|
+| Ambiente descartável | 7 | HOME, marcador, socket, versão do Engine e Engine sem container do Percival |
+| Identidade das duas candidatas | 11 | as duas puxadas por digest, com digest de manifesto, revisão e versão nos rótulos, e artefatos distintos |
+| Contrato do produto | 2 | o `onboard` publica a linha `workspace=` e existe `workspace sync` |
+| Instalação de A e registro do deployment | 18 | pull e probe do instalador, stage protegido concluído, `outcome=activated`, URL da WebUI, registro com digest, referência, revisão, Engine, instalação e estado, tentativa concluída, registro da instalação e, na reexecução, o mesmo digest e o container em execução |
+| WebUI e saúde | 3 | página 200 no loopback do host e `/health` 200 com o canal `running` |
+| Login e dados de teste | 3 | gateway saudável com o provider sintético, sessão descartável aberta e turno respondido |
+| Restart | 4 | gateway de volta, sessão presente, mensagem de teste preservada e novo login |
+| Reexecução | 6 | saída 0, sem novo pedido de senha, `init=sync`, container não recriado, verificador reaproveitado byte a byte, `config.json` não reescrito e nenhuma diferença no estado |
+
+O registro do deployment nomeia `manifest_digest=sha256:5fb5d46e…`,
+`product_revision=614298e5…`, o container em execução e o Engine
+`24c6efbb…`. A reexecução passou pela contenção da IaC em `356b114`, que
+recusa troca de imagem e recuperação automática: o mesmo digest sem tentativa
+pendente continua aceito.
+
+**O que não foi executado**
+
+A aprovação da candidata é do operador: nada foi enviado a nenhum remoto, não
+houve tag nem publicação, e nenhum digest de manifesto público existe. As
+outras tasks da Fase 3 continuam abertas — troca com backup, ativação de B,
+injeção de falhas, recuperação e operação do core —, que a contenção
+`356b114` ainda não implementa no instalador. O download e a atestação do
+bundle não foram exercitados. O ensaio entre tags públicas continua para a
+segunda versão publicada. Nada rodou em Windows ou macOS reais. O container do
+Engine descartável foi removido; o HOME do ensaio foi preservado em
+`.worktrees/iac-fase3b/home` porque guarda o relatório, o log e o estado do
+ensaio. O container `percival-fase3`, do ensaio anterior, continua parado no
+host e não foi tocado.
+
+**Arquivos de evidência**, fora do checkout
+
+| Arquivo | Conteúdo |
+|---|---|
+| `.worktrees/build-614298e.json` | registro do build das duas imagens |
+| `.worktrees/artifact-614298e/` | tars preservados, SBOMs e `scan/` com o relatório Trivy, a triagem e o resumo |
+| `.worktrees/manifest-614298e/` | manifestos de build do gateway e do broker |
+| `.worktrees/ctx-614298e/core-context.json` | auditoria do contexto de build |
+| `.worktrees/gates-614298e.log` | ruff, basedpyright e pytest no SHA da candidata |
+| `.worktrees/install-smoke-614298e.log` | ensaio de instalação do produto |
+| `.worktrees/iac-phase3b/item1.py` e `item1.log` | o item executado e o transcript das 54 verificações |
+| `.worktrees/iac-fase3b/home/phase3/report-item1.json` | relatório do item |
+| `.worktrees/dist-614298e/` | sdist e wheel do empacotamento |
