@@ -62,12 +62,18 @@ dentro de um item executado está anotado no próprio item. Os pontos em aberto
 das [restrições da Fase 0](#restrições-e-decisões-abertas-observadas-na-fase-0)
 continuam valendo e não são fechados por esta conclusão.
 
-**Fase 3 iniciada em 2026-12-12.** O primeiro item da Fase 3 — a operação de
-parar ou retirar somente os recursos do core de uma instalação identificada —
-está implementado na IaC, com o procedimento manual de identidade equivalente,
-e coberto por fixtures. O ensaio no Engine descartável e o exercício das
-falhas pelo instalador ainda não rodaram. Evidência em
-[Registro de execução](#fase-3--operação-do-core--2026-12-12).
+**Fase 3 em andamento.** A segunda, a terceira e a quarta task rodaram pelo
+instalador, no Engine descartável, com a candidata `0.2.1-921caf9`: a troca
+com backup verificado e classificação por contrato, a ativação com prova de
+identidade, portas e dados, e a injeção das cinco falhas com a retomada que
+compara a tentativa com a instalação viva antes de concluir o registro. A
+primeira task — a operação de parar ou retirar somente os recursos do core
+de uma instalação identificada — está implementada na IaC, com o procedimento
+manual de identidade equivalente, e coberta por fixtures; o ensaio dela no
+Engine continua pendente. A recuperação e a restauração de A continuam
+abertas. Evidência em
+[Registro de execução](#fase-3--operação-do-core--2026-12-12) e
+[Fase 3 — Quarta task pelo instalador](#fase-3--quarta-task-pelo-instalador--2026-12-13).
 
 **Dono** Bill Kopp · **Fases** P0-A a P0-C, com recuperação do core em P0-H
 
@@ -828,18 +834,26 @@ de ponta a ponta.
   O registro de 13/12 pelo harness continua válido como histórico e não é
   prova do instalador. O ensaio entre tags públicas continua para a segunda
   versão publicada.
-- [ ] Injetar falha de pull, porta ocupada (com listener descartável nas
+- [x] Injetar falha de pull, porta ocupada (com listener descartável nas
   portas canônicas, já que o Percival vivo foi autorizado a ser removido),
   health incorreto, concorrência e interrupções após preparar o estado e após
   subir B antes de gravar o lock. Em cada caso, conferir o último lock saudável
   e se houve alteração de dados. Na retomada comparar claim, writer, projeto,
   Compose, imagem, mounts, container e registro de tentativa. Com B saudável e
   identidade confirmada, testar a conclusão do registro.
-  **Executado em 13/12 com a orquestração do harness; a task continua
-  aberta.** As cinco injecções foram disparadas pelo instalador, o último lock
-  saudável sobreviveu a todas, a retomada comparou claim, writer, projeto,
-  Compose, imagem, mounts, container e registro de tentativa, e o registro foi
-  concluído — sem reconciliar a tentativa anterior antes de sobrescrevê-la.
+  **Executado em 13/12 pelo instalador, com a candidata `0.2.1-921caf9`.**
+  O stage compara a tentativa que está no disco com a instalação viva antes de
+  tocar em qualquer coisa: a própria tentativa, o claim, o writer, o projeto, a
+  geração do Compose, a imagem, os mounts e o container. Uma divergência
+  recusa a operação e preserva a tentativa, o registro saudável e o estado; uma
+  tentativa compatível é adotada, sem sobrescrever o que ela registra; e, com o
+  alvo no ar e a identidade conferida, a retomada prova a ativação de novo e
+  conclui o registro. O ensaio no Engine descartável fez 81 verificações sem
+  falha. Evidência em
+  [Fase 3 — Quarta task pelo instalador](#fase-3--quarta-task-pelo-instalador--2026-12-13).
+  O registro de 13/12 pelo harness continua válido como histórico e não é
+  prova do instalador. O ensaio entre tags públicas continua para a segunda
+  versão publicada.
 - [ ] Em caso de falha de B, restaurar
   A com o estado compatível ou restaurar A e o backup juntos. Conferir
   após a recuperação o digest, a saúde, o login e a mesma sessão
@@ -4304,5 +4318,158 @@ anterior, continua parado no host e não foi tocado.
 |---|---|
 | `.worktrees/iac-phase3c/item3.py` | o item executado |
 | `.worktrees/iac-fase3c/home/phase3/report-item3.json` | relatório do item, com o lock de B, os arquivos duráveis antes e depois e o transcript |
+| `.worktrees/iac-phase3c/prep.sh` e `refs.env` | a preparação do Engine, do registry e dos dois artefatos |
+| `.worktrees/artifact-921caf9/` | o tar preservado de A e o artefato de B |
+
+### Fase 3 — Quarta task pelo instalador — 2026-12-13
+
+**O defeito que a task encontrou**
+
+O registro de 13/12 pelo harness provou que as cinco injeções não derrubam
+o último lock saudável, mas ele **não reconciliou a tentativa anterior antes
+de sobrescrevê-la**: a retomada reiniciava o registro de tentativa e só depois
+descobria o que tinha feito. Um operador que voltava depois de uma
+interrupção não tinha, no instalador, a comparação que o manual exigia.
+
+**O que foi entregue**
+
+| Repositório | Arquivo | Papel |
+|---|---|---|
+| IaC | `scripts/lifecycle.py` | `compare_resume()` compara a tentativa que está no disco com a instalação viva: a própria tentativa, o claim, o writer, o projeto do Compose, a geração do Compose, a imagem, os mounts e o container. |
+| IaC | `scripts/deployment_lock.py` | A tentativa passa a carregar o claim, o writer, a geração do Compose e o container, e uma retomada preserva o momento em que a tentativa começou e marca que ela foi reconciliada. |
+| IaC | `scripts/installation_record.py` | O stage compara a tentativa antes de parar, escrever ou substituir qualquer coisa; adota a tentativa reconciliada e conclui o registro quando o alvo já está no ar e saudável. |
+| IaC | `tests/test_lifecycle.py`, `tests/test_deployment_lock.py`, `tests/test_installation_record.py` | As fixtures da comparação, da adoção da tentativa e da conclusão do registro. |
+
+O produto não mudou nesta task: a candidata `0.2.1-921caf9` já publicava o
+contrato de estado, que a comparação consome.
+
+**A comparação da retomada**
+
+A comparação acontece antes do primeiro corte: o writer, os escritores do
+estado, o backup e o registro saudável só são tocados depois que os oito
+itens foram conferidos e nomeados no transcript.
+
+| Item | O que é comparado | Divergência |
+|---|---|---|
+| tentativa | a instalação, o Engine, o projeto, o caminho do estado e o digest do alvo | o registro de 13/12 pelo harness escrevia o mesmo arquivo de novo |
+| claim | o claim do Engine, com o rótulo desta instalação | o claim foi recriado depois da tentativa |
+| writer | o writer do Engine, com o rótulo desta instalação | o writer pertence a outra instalação |
+| projeto | o projeto do Compose do container que está no ar | o container pertence a outro projeto |
+| Compose | a geração do Compose do alvo | a tentativa nomeou outra geração |
+| imagem | a imagem do container vivo contra o digest do alvo | o container roda outra imagem |
+| mounts | o bind do estado do container | o container não amarra o estado desta instalação |
+| container | o container vivo contra o que a tentativa registrou | o container foi recriado |
+
+Cada item sai com um veredito — `match`, `replaced`, `previous`,
+`absent` ou `divergence` — e o veredito da comparação é `ambiguous`,
+`resumable` ou `concluded`. Uma divergência **recusa** a operação: a
+tentativa, o registro saudável e o estado são preservados, e o operador recebe
+o `reconciliation` (código 11).
+
+**Os três caminhos da retomada**
+
+| Situação | O que o instalador faz |
+|---|---|
+| a tentativa contradiz a operação | recusa, preserva a tentativa, o lock e o estado, e pede a reconciliação |
+| a tentativa é compatível e o alvo não está no ar | adota a tentativa — preserva o momento em que ela começou, marca que foi reconciliada e reaproveita o backup já verificado — e continua a troca |
+| o alvo já está no ar e a identidade confere | prova a saúde e a ativação de novo contra o backup da tentativa interrompida e **conclui o registro**: escreve o lock que nomeia o alvo e apaga a tentativa |
+
+**A candidata, o alvo e o ambiente**
+
+| Referência | Digest | Papel |
+|---|---|---|
+| `0.2.1-921caf9` | `sha256:4e6a5cfc715c1859ff880d793050829df9af1c7ea6fa89bcc01f82f0bc4e633b` | candidata A, instalada |
+| `phase3c-swap` | `sha256:789b2f0378d2474f2e224294fd06db1ecfa39e9e3abd8cada54aef39c0dc2193` | alvo B, artefato de ensaio |
+
+O alvo B é a mesma camada sobre os bytes de A, com o rótulo
+`io.pblabs.rehearsal=phase3c-swap-target`; é um **artefato de
+desenvolvimento**, com digest próprio, e não uma candidata de release. O
+digest mudou em relação à terceira task
+(`sha256:f633f7bd…`): a camada foi reconstruída no dia e o carimbo de tempo
+do build entra no digest, mesmo com os bytes da camada iguais.
+
+Engine descartável `percival-fase3c`, `docker:29.10.1-dind` fixado por
+digest, Engine ID `381b5c87-82d8-498f-932b-f9e9afde1056`, HOME descartável
+em `.worktrees/iac-fase3c/home` e registry interno `127.0.0.1:5000` dentro
+do Engine. O ensaio conferiu `HOME`, o marcador descartável, `DOCKER_HOST`, a
+versão do Engine, o Engine ID e a ausência de container do Percival antes da
+primeira escrita. O ensaio rodou o código real da IaC: pull e probe do
+instalador, stage protegido gerado pelo próprio instalador, exclusão do
+preflight, gate de saúde, gate de credencial, backup, ativação e registro do
+deployment.
+
+**Os itens do ensaio**
+
+81 verificações, 0 falhas.
+
+| Grupo | Resultado |
+|---|---|
+| Ambiente descartável | 7 verificações: HOME, marcador, socket, versão do Engine, Engine ID e Engine sem container do Percival |
+| Identidade e contrato | 8 verificações: as duas imagens puxadas por digest, com digest de manifesto, revisão e versão nos rótulos |
+| Instalação de A | 7 verificações: stage protegido concluído, `outcome=activated`, lock com o digest de A, gateway saudável com o provider sintético |
+| Falha de pull | 4 verificações: o candidato ausente é recusado no stage `pull`, o último lock saudável sobrevive e nenhum arquivo durável foi perdido |
+| Porta ocupada | 5 verificações: o listener descartável ocupa as duas portas canônicas, a ativação é recusada no stage `gateway` (`failed to bind host port 127.0.0.1:8765/tcp: address already in use`), o lock e os dados sobrevivem |
+| Health incorreto | 8 verificações: o canal WebSocket desligado faz o gateway responder 200 fora do contrato, a recusa é no stage `health`, a tentativa fica em `stage=health` nomeando o deployment anterior e o lock e os dados sobrevivem |
+| Concorrência | 7 verificações: o primeiro run segura o writer, o segundo é recusado pelo writer lock, o run interrompido deixa o writer residual identificado pelos rótulos, removido pelo id, com o claim intacto e o lock ainda nomeando A |
+| Interrupção após o estado | 7 verificações: o run é interrompido no marcador `init=`, a tentativa fica em `stage=init`, o backup verificado da geração anterior é **reaproveitado** (`reused=yes`, 27 arquivos) em vez de sobrescrito, o lock e os dados sobrevivem e o writer residual é removido pelo id |
+| Interrupção com o alvo no ar | 8 verificações: o run é interrompido no marcador `activation=verified`, a tentativa fica em `stage=activation` nomeando o digest do alvo, o alvo continua no ar, o lock ainda nomeia A e o writer residual é identificado pelos rótulos, sem container anexado, removido pelo id e com o claim intacto |
+| Retomada | 17 verificações: os oito itens comparados e nomeados (`attempt`, `claim`, `writer`, `project`, `compose`, `image`, `mounts` e `container`), a reconciliação sem divergência, a ativação provada de novo contra o backup (`data_changed=1`, nada perdido), o registro gravado nomeando o digest do alvo, a tentativa concluída, o writer liberado e o container amarrando o estado |
+
+A retomada comparou, item a item:
+
+```
+resume-item=attempt attempt=sha256:789b2f03… observed=sha256:789b2f03… verdict=match
+resume-item=claim attempt=f29260bcd78d observed=f29260bcd78d verdict=match
+resume-item=writer attempt=f8372a03ff9f observed=9d9859a5b79a verdict=replaced
+resume-item=project attempt=percival observed=percival verdict=match
+resume-item=compose attempt=…/compose/sha256-789b2f03… observed=…/compose/sha256-789b2f03… verdict=match
+resume-item=image attempt=sha256:789b2f03… observed=sha256:789b2f03… verdict=match
+resume-item=mounts attempt=…/.percival observed=…/.percival verdict=match
+resume-item=container attempt=5877bd702150… observed=5877bd702150… verdict=match
+resume=reconciled verdict=resumable
+activation=verified container=5877bd702150 data_changed=1 data_added=0 data_consolidated=0
+lock=…/deployment.lock digest=sha256:789b2f0378d2474f2e224294fd06db1ecfa39e9e3abd8cada54aef39c0dc2193
+```
+
+O writer aparece como `replaced`: o writer do run interrompido foi removido
+pelo id, conforme o runbook do preflight, e a retomada correu com um writer
+novo da mesma instalação. A tentativa foi reconciliada e não sobrescrita: ela
+guarda o claim, o writer, a geração do Compose, o container e o momento em que
+começou.
+
+**Validação**
+
+Na IaC: `python3 -m unittest discover -s tests` com 270 testes, 10 pulados
+(`pwsh`), exit 0; assets em sincronia por `--check`; `ruff check --select
+F,E9` sobre `scripts/` e `tests/` sem erro; `git diff --check` limpo.
+
+No produto: nada mudou nesta task além do registro; os gates do produto
+permanecem os da task anterior (`ruff check .` limpo, `pytest
+tests/test_state_contract.py` com 6 aprovados, `pytest
+tests/cli/test_commands.py` com 163 aprovados e 3 falhas ambientais
+(`webui_foreground`, `EACCES` em `nanobot/web/dist/assets`, diretório
+ignorado pelo git e de propriedade de `root` desde 30/10) e `basedpyright`
+não executado, porque o ambiente do checkout não resolve `typer`).
+
+**O que não foi executado**
+
+A recuperação — reverter para A quando B falha — não existe: a recusa da
+ativação pede a reconciliação, e a recuperação automática continua recusada
+(`install_bootstrap.py`). A restauração de A com o estado compatível e a
+operação do core continuam abertas. O ensaio entre tags públicas fica para a
+segunda versão publicada. A ambiguidade da reconciliação — um claim recriado,
+um writer de outra instalação, um container que roda outra imagem — é coberta
+por fixture, não por ensaio no Engine. A documentação dos contratos novos
+(`docs/state-contract.md`, `docs/lifecycle.md`, `docs/state-backup.md`) e a
+cadeia completa da Fase 1 para a candidata `921caf9` continuam pendentes. Nada
+rodou em Windows ou macOS reais. Nada foi enviado a nenhum remoto: não houve
+push, tag nem publicação.
+
+**Arquivos de evidência**, fora do checkout
+
+| Arquivo | Conteúdo |
+|---|---|
+| `.worktrees/iac-phase3c/item4.py` | o item executado |
+| `.worktrees/iac-fase3c/home/phase3/report-item4.json` | relatório do item, com as diferenças de dados de cada injeção, a tentativa antes do registro e o transcript da retomada |
 | `.worktrees/iac-phase3c/prep.sh` e `refs.env` | a preparação do Engine, do registry e dos dois artefatos |
 | `.worktrees/artifact-921caf9/` | o tar preservado de A e o artefato de B |
