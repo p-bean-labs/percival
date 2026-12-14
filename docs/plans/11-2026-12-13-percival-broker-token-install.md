@@ -1,6 +1,6 @@
 # Percival 11 — Validar o token MCP Docker e preparar `~/Work` na instalação
 
-**Data** 2026-12-13 · **Estado** aberto — Fases 0 a 4 fechadas em 2026-12-14 ([Registro de execução](#registro-de-execução))
+**Data** 2026-12-13 · **Estado** aberto — Fases 0 a 4 fechadas; Fase 5 parcial em 2026-12-14 ([Registro de execução](#registro-de-execução))
 
 Uma instalação por Docker deve detectar um token MCP Docker ilegível para o gateway antes de ativar
 a candidata. O mesmo instalador deve preparar `~/Work` como raiz padrão dos projetos. Na WebUI e no
@@ -245,7 +245,7 @@ a preservação de dados e o comportamento aprovados acima são os critérios da
 
 ## Fase 5 — Verificar e documentar a candidata
 
-- [ ] **5.1 · Exercitar o gateway pelos pontos de entrada normais.** Usar um provedor de teste
+- [x] **5.1 · Exercitar o gateway pelos pontos de entrada normais.** Usar um provedor de teste
       determinístico para emitir criação e escrita no mesmo lote, validar o diretório efetivo das
       ferramentas e verificar a instrução de sistema antes e depois da troca. Cobrir colisão,
       destino inválido, escopo anterior após falha, isolamento entre sessões e reabertura de sessão
@@ -267,7 +267,7 @@ a preservação de dados e o comportamento aprovados acima são os critérios da
       ou ACLs disponíveis no host. Verificar que sobras de probes, caminhos extras e alterações nos
       arquivos preexistentes estão ausentes. Usar o resultado da prova para documentar as diferenças
       observadas por plataforma.
-- [ ] **5.4 · Vincular evidência à candidata.** Registrar revisões de Percival e IaC, manifesto OCI
+- [x] **5.4 · Vincular evidência à candidata.** Registrar revisões de Percival e IaC, manifesto OCI
       e plataforma, identificação do bundle, hashes dos dois scripts e host/Engine de cada ensaio.
       Reusar a
       [matriz do Plano 10](10-2026-12-11-percival-user-machine-install.md#fase-4--matriz-e-critérios-de-liberação)
@@ -275,7 +275,7 @@ a preservação de dados e o comportamento aprovados acima são os critérios da
       PowerShell provam os adaptadores e assets. Em hosts Docker Desktop disponíveis, provar o bind
       real com perfil nativo, registrar backend e indicar pendências quando não houver ambiente.
       Reusar a mesma evidência quando ela cobre o mesmo artefato e contrato.
-- [ ] **5.5 · Atualizar a documentação da candidata.** Registrar a checagem do token no contrato de
+- [x] **5.5 · Atualizar a documentação da candidata.** Registrar a checagem do token no contrato de
       estado e a raiz, a ferramenta e as regras de persistência no contrato de runtime. Atualizar o
       guia de instalação com exemplos de criação e retomada, os caminhos do host e do container, a
       preservação de `Work`, o diagnóstico de falhas e o escopo de backup. O README e a página de
@@ -456,3 +456,44 @@ e `recover` leem a receita da geração. A retirada do core não apaga `Work` ne
 Pendência: este host não tem runner Windows. A resolução nativa foi exercitada
 no teste com `USERPROFILE`, e o caminho com espaço e drive foi conferido por
 `docker compose config`. O ensaio ponta a ponta da candidata fica na Fase 5.
+
+### Fase 5 — Verificar e documentar a candidata (2026-12-14)
+
+**5.1.** As suítes de criação, prompt, executor, escopo enfileirado, contexto e
+raiz passaram: 96 testes. Cobrem criação e escrita no mesmo lote, colisão,
+falha sem trocar o escopo, isolamento entre turnos, revisão antiga, seleção
+explícita, raiz ausente e `AGENTS.md` anterior, atual e personalizado.
+
+**5.2 e 5.3.** Não houve instalação da candidata num perfil descartável. A
+imagem publicada `0.2.1-51c3375` não contém `create_project` nem
+`PERCIVAL_PROJECT_ROOT`. O daemon deste host é Engine `29.10.1`
+(`3ff6ad9a-7b61-4001-847a-8bffd1742cc7`) e não foi usado para ativar a
+candidata. Os cenários da tabela seguem cobertos pelas fixtures da etapa
+protegida, não por sentinelas num Engine descartável. WebUI e TUI não foram
+abertos.
+
+**5.4.** Revisões locais antes desta documentação: Percival `3c95b9cd`, IaC
+`97c64c4`. Assets regenerados na Fase 4, ainda não publicados:
+
+| Asset | Bytes | SHA-256 |
+| --- | --- | --- |
+| `bootstrap/install-percival.sh` | 383839 | `110afebe860f0b6c8dcc4b39ed245f2db1091b4b026a6e03affc9c9affa25bd6` |
+| `bootstrap/install-percival.ps1` | 388045 | `9ed6eaa5eed712d3ba91cfaf3a35b1837538d282a278f95f19cf3e5cb9e8973c` |
+
+Não há manifesto OCI novo. A tag `v0.2.1` permanece com os bytes publicados.
+Bash foi conferido com `bash -n` e os testes de asset. PowerShell não rodou:
+`pwsh` ausente. Não há Docker Desktop neste host.
+
+**5.5.** O contrato de runtime registra a raiz, `create_project` e a revisão do
+escopo. O contrato de instalação registra a checagem do token, `Work`, o
+diagnóstico e o limite do backup. O README e a página de instalação não anunciam
+a capacidade: nenhuma versão publicada a entrega.
+
+### Pendências para fechar o plano
+
+| Plataforma | Pendência |
+| --- | --- |
+| Linux | Instalar a candidata, com imagem que contenha a Fase 1 e a Fase 2, num perfil descartável. Provar criação, retomada, os cenários da tabela e o rollback com receita de um e de dois binds. |
+| Windows | Runner e Docker Desktop ausentes. |
+| macOS | Docker Desktop ausente. |
+| Publicação | Promoção segue o Plano 10. `v0.2.1` não muda. |

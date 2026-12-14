@@ -87,6 +87,31 @@ diagnostic. If the directory disappears after a successful check, the next
 operation that resolves it fails with that diagnostic. The operational workspace
 used by `onboard` and `workspace sync` remains the state workspace.
 
+On a websocket turn whose effective root is available, and when the session has
+not disabled it, the gateway registers `create_project`. The tool takes only a
+project name. It creates one child directory of the root and selects that
+directory for the session before later writes in the same turn. A name that is
+empty, a path, `.` or `..`, or a reserved device name is refused. An existing
+directory, file or link is left untouched and is not selected. If the root path
+is replaced during the call, the created child is removed and the previous
+scope stays. The tool runs alone in its batch. After success, relative file and
+shell paths use the new directory, and the next system prompt's Current Project
+block names it. If creation fails, later `write_file`, `edit_file`,
+`apply_patch` and `exec` calls in that response are skipped. Another turn keeps
+its own scope. An explicit selection of an existing project is preserved.
+
+The selection is stored on the session as `workspace_scope` with an increasing
+`revision` when the session persists. The gateway publishes the effective scope
+on `session_updated`. A queued message or a `set_workspace_scope` request whose
+revision is older does not replace the selection. A selector that sends the
+current revision still applies. A turn that does not persist updates the
+in-memory scope and does not write the session. Reopening a persisted session
+restores the selected project. The system prompt names the gateway root only on
+turns that offer `create_project`. The distributed `AGENTS.md` mentions `~/Work`
+as the Docker host default. An installed or customized copy is not replaced.
+The required instruction stays in the system prompt, so an older `AGENTS.md`
+still receives it.
+
 | Path / surface | Reader/writer and retention contract |
 | --- | --- |
 | `config.json`, provider/API credentials | Gateway/config admin; validated JSON, atomically saved mode 0600 on every replace (including legacy permissive files); backup privately before migration |
