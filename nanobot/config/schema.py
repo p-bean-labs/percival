@@ -121,6 +121,15 @@ class AgentDefaults(Base):
     """Default agent configuration."""
 
     workspace: str = default_workspace_display()
+    # File value only. The installer injects the effective root through
+    # PERCIVAL_PROJECT_ROOT, which the loader keeps off this field so a save
+    # does not rewrite an adopted config.json.
+    project_root: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("projectRoot", "project_root"),
+        serialization_alias="projectRoot",
+        exclude_if=lambda value: value is None,
+    )
     model_preset: str | None = None  # Active preset name — takes precedence over fields below
     model: str = "anthropic/claude-opus-4-5"
     provider: str = (
@@ -437,6 +446,7 @@ class Config(BaseSettings):
     """Root configuration for nanobot."""
 
     _source_path: Path | None = PrivateAttr(default=None)
+    _project_root_override: str | None = PrivateAttr(default=None)
 
     agents: AgentsConfig = Field(default_factory=AgentsConfig)
     channels: ChannelsConfig = Field(default_factory=ChannelsConfig)
@@ -460,6 +470,10 @@ class Config(BaseSettings):
     def bind_source_path(self, path: Path) -> None:
         """Record the config file that owns instance-level runtime data."""
         self._source_path = path.expanduser().resolve(strict=False)
+
+    def bind_project_root_override(self, value: str | None) -> None:
+        """Record the installer project root without changing the file value."""
+        self._project_root_override = value
 
     @property
     def runtime_data_dir(self) -> Path | None:
@@ -506,6 +520,21 @@ class Config(BaseSettings):
     def workspace_path(self) -> Path:
         """Get expanded workspace path."""
         return Path(self.agents.defaults.workspace).expanduser()
+
+    def configured_project_root(self) -> str | None:
+        """Return the installer override, or the file value when it is absent.
+
+        A session with no selected project stays on ``workspace_path``. This
+        value only names the directory new projects are created under.
+        """
+        override = self._project_root_override
+        if override:
+            return override
+        value = self.agents.defaults.project_root
+        if value is None:
+            return None
+        text = value.strip()
+        return text or None
 
     def _match_provider(
         self, model: str | None = None,

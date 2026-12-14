@@ -19,6 +19,10 @@ from nanobot.config.schema import (
 from nanobot.product import default_config_path
 from nanobot.utils.helpers import _write_text_atomic  # pyright: ignore[reportPrivateUsage]
 
+# Installer injection for the project root. It wins over agents.defaults.projectRoot
+# and is not written back into config.json.
+PROJECT_ROOT_ENV = "PERCIVAL_PROJECT_ROOT"
+
 # Global variable to store current config path (for multi-instance support)
 _current_config_path: Path | None = None
 _schema_refs_ready = False
@@ -80,6 +84,7 @@ def load_config(config_path: Path | None = None) -> Config:
                 issues=validation_issues(exc),
             ) from exc
         config.bind_source_path(path)
+        _bind_project_root_override(config)
         _apply_ssrf_whitelist(config)
         return config
 
@@ -136,8 +141,28 @@ def load_config(config_path: Path | None = None) -> Config:
         ) from exc
 
     config.bind_source_path(path)
+    _bind_project_root_override(config)
     _apply_ssrf_whitelist(config)
     return config
+
+
+def project_root_override() -> str | None:
+    """Return the installer project root, without reading config.json."""
+    raw = os.environ.get(PROJECT_ROOT_ENV)
+    if raw is None:
+        return None
+    text = raw.strip()
+    return text or None
+
+
+def _bind_project_root_override(config: Config) -> None:
+    """Record the installer override beside the validated file value.
+
+    ``Config.model_validate(data)`` does not read this variable. The loader
+    applies it after validation on both the missing-file and existing-file
+    paths, so an adopted configuration keeps its bytes.
+    """
+    config.bind_project_root_override(project_root_override())
 
 
 def _apply_ssrf_whitelist(config: Config) -> None:

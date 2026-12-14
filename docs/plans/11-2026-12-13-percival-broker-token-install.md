@@ -1,6 +1,6 @@
 # Percival 11 — Validar o token MCP Docker e preparar `~/Work` na instalação
 
-**Data** 2026-12-13 · **Estado** aberto — Fase 0 fechada em 2026-12-14 ([Registro de execução](#registro-de-execução))
+**Data** 2026-12-13 · **Estado** aberto — Fases 0 e 1 fechadas em 2026-12-14 ([Registro de execução](#registro-de-execução))
 
 Uma instalação por Docker deve detectar um token MCP Docker ilegível para o gateway antes de ativar
 a candidata. O mesmo instalador deve preparar `~/Work` como raiz padrão dos projetos. Na WebUI e no
@@ -106,7 +106,7 @@ a preservação de dados e o comportamento aprovados acima são os critérios da
 
 ## Fase 1 — Configurar a raiz de projetos no gateway
 
-- [ ] **1.1 · Fixar o contrato de configuração.** Definir no schema um campo opcional para a raiz de
+- [x] **1.1 · Fixar o contrato de configuração.** Definir no schema um campo opcional para a raiz de
       projetos e sua forma de injeção pelo Compose. A receita da distribuição fornece
       `/home/nanobot/Work` em tempo de execução, preservando os bytes de `config.json` adotado. Uma
       forma de implementação é um override do instalador lido explicitamente pelo carregador com
@@ -115,7 +115,7 @@ a preservação de dados e o comportamento aprovados acima são os critérios da
       próprio para o override. Registrar campo, precedência e resolução de caminho no contrato de
       runtime. [Schema](../../nanobot/config/schema.py#L120) ·
       [Carregador](../../nanobot/config/loader.py#L46)
-- [ ] **1.2 · Resolver a raiz efetiva no runtime.** Validar o caminho no filesystem que o gateway
+- [x] **1.2 · Resolver a raiz efetiva no runtime.** Validar o caminho no filesystem que o gateway
       vê. Exigir um diretório existente, acessível ao processo e distinto das árvores operacionais e
       de estado, sem sobrepor suas fronteiras. O instalador prepara a raiz do host. O gateway
       consome a raiz existente. Uma sessão sem projeto selecionado começa no workspace operacional.
@@ -123,7 +123,7 @@ a preservação de dados e o comportamento aprovados acima são os critérios da
       indisponível. Usar a mesma raiz validada para registrar a ferramenta, montar o prompt e
       resolver destinos. Uma falha de acesso posterior deve produzir erro da operação, inclusive se
       o bind desaparecer.
-- [ ] **1.3 · Preservar a configuração anterior.** Exercitar arquivo legado sem a nova opção,
+- [x] **1.3 · Preservar a configuração anterior.** Exercitar arquivo legado sem a nova opção,
       execução com a raiz desabilitada e imagem nova com receita antiga. Nesses casos, o agente
       mantém o workspace atual e o seletor de projetos existentes. Exercitar também configuração
       adotada com a raiz injetada pela receita nova e verificar que `onboard` e `workspace sync`
@@ -380,3 +380,15 @@ A saída JSON nomeou só o caminho do token. O fixture foi removido com `down --
 contêiner permaneceu no Engine descartável, e o daemon do host não recebeu a imagem nem o estado de
 prova. A ativação completa do instalador continua exigindo Engine >= 28; essa versão não foi necessária
 para a checagem isolada, que é o que a etapa protegida executa.
+
+### Fase 1 — Raiz de projetos no gateway (2026-12-14)
+
+`agents.defaults.projectRoot` é opcional. Ausente, nulo ou em branco, a raiz fica
+desabilitada e a sessão sem projeto continua no workspace operacional. A receita injeta
+`/home/nanobot/Work` por `PERCIVAL_PROJECT_ROOT`. O carregador lê a variável depois de
+`Config.model_validate(data)`, com precedência sobre o arquivo, e não a grava de volta.
+`resolve_project_root` exige um diretório existente, legível, gravável e atravessável,
+sem coincidir nem conter o workspace operacional ou o estado, e sem estar dentro deles.
+Diretório ausente, arquivo, acesso negado ou sobreposição devolvem diagnóstico. `onboard
+--refresh` e `workspace sync` seguem no workspace de estado; o sync não altera os bytes
+adotados. Contrato em `docs/agent-runtime-contract.md`. A montagem no Compose fica na Fase 4.

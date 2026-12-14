@@ -67,6 +67,26 @@ Container `HOME=/home/nanobot`; default config is
 the default workspace is `$HOME/.percival/workspace`, or the explicit configured
 workspace / `--workspace`. An arbitrary `--config` does not move the workspace.
 
+`agents.defaults.projectRoot` is optional. When it is absent, null or blank, the
+gateway has no project root: a session with no selected project stays on the
+operational workspace, and the existing project selector is unchanged. The
+distribution recipe injects the container path `/home/nanobot/Work` with
+`PERCIVAL_PROJECT_ROOT`. The loader reads that variable after
+`Config.model_validate(data)` and gives it precedence over the file value. The
+override stays in memory, so loading and saving do not rewrite an adopted
+`config.json`. A file value is used only when the variable is unset or blank.
+
+The effective root is the directory the gateway process sees. It must already
+exist, be a directory the process can read, write and traverse, and must not
+equal or contain the operational workspace or the state directory, nor sit
+inside either of them. The installer prepares that directory on the host. The
+gateway does not create it. Tool registration, the system prompt and destination
+resolution all use this same validated path. A configured root that is missing,
+not a directory, inaccessible or overlapping returns a configuration or access
+diagnostic. If the directory disappears after a successful check, the next
+operation that resolves it fails with that diagnostic. The operational workspace
+used by `onboard` and `workspace sync` remains the state workspace.
+
 | Path / surface | Reader/writer and retention contract |
 | --- | --- |
 | `config.json`, provider/API credentials | Gateway/config admin; validated JSON, atomically saved mode 0600 on every replace (including legacy permissive files); backup privately before migration |
