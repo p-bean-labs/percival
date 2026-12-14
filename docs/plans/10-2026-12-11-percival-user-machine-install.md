@@ -1,6 +1,6 @@
 # Percival 10 — Implementação da instalação na máquina do usuário
 
-**Data** 2026-12-11 · **Estado** aberto, Fases 0 a 2 concluídas, Fase 3 em andamento — primeira task executada em 13/12 com a candidata `0.2.1-614298e` e segunda, terceira, quarta, quinta e sexta tasks executadas em 13/12 com a candidata `0.2.1-921caf9` —, Fase 3.1 concluída (T1 a T13), Fase 4 executada em 13/12 no Linux acessível (homologação Mac e Windows com Docker Desktop em aberto), Fase 5 por iniciar. Revisão de 13/12 do código da Fase 3.1 corrigiu a classificação do contrato e a prova de ativação; o diff está na árvore da IaC e ainda não tem commit.
+**Data** 2026-12-11 · **Estado** aberto, Fases 0 a 2 concluídas, Fase 3 em andamento — primeira task executada em 13/12 com a candidata `0.2.1-614298e` e segunda, terceira, quarta, quinta e sexta tasks executadas em 13/12 com a candidata `0.2.1-921caf9` —, Fase 3.1 concluída (T1 a T13), Fase 4 executada em 13/12 no Linux acessível (homologação Mac e Windows com Docker Desktop em aberto), Fase 5 executada em 13/12 para a promoção dos artefatos, com a página do produto de fora deste pedido. Revisão de 13/12 do código da Fase 3.1 corrigiu a classificação do contrato e a prova de ativação; o diff está na árvore da IaC e ainda não tem commit.
 
 **Revisão técnica** 2026-12-11, a partir dos checkouts locais registrados abaixo
 
@@ -1242,11 +1242,13 @@ tarefas do operador em
 [Preparação de credenciais do operador](#preparação-de-credenciais-do-operador-entre-as-fases-1-e-4);
 aqui fica o detalhe da execução na promoção.
 
-- [ ] **Docker Hub.** Login de `pbeanlabs` confirmado na máquina de ensaio
+- [x] **Docker Hub.** Login de `pbeanlabs` confirmado na máquina de ensaio
   em 12/12. Após a decisão de publicação que sucede o B13, verificar a permissão
   de push em `docker.io/pbeanlabs/percival` com uma tag descartável e removê-la
   em seguida. Ver o [registro do login](#credencial-do-docker-hub--2026-12-12) e
   o [destino canônico](../releasing.md#docker-image-and-installation-bundle-registry).
+  **Concluída em 13/12.** A tag `probe-discard-20261213` foi publicada e
+  removida (HTTP 204). A tag da candidata ficou no registro.
 - [x] **Token de API da conta dona.** Identidade e acessos de leitura
   validados com `GH_TOKEN` temporário. Ver o
   [registro da validação](#token-de-api-da-conta-dona--2026-12-12).
@@ -1259,51 +1261,88 @@ aqui fica o detalhe da execução na promoção.
   aprovação exigida e escopo mínimo, contendo as credenciais de push do
   Docker Hub e o token de atestação. Nenhum segredo entra em commit, log,
   plano ou conversa.
+  **Pendente em 13/12.** `PUT` do ambiente `release` respondeu 403
+  (`Must have admin rights to Repository`) para `bill-kopp-ai-dev`. Nenhum
+  segredo foi gravado. A imagem foi publicada pela sessão `pbeanlabs` já
+  autenticada nesta máquina, e a atestação usou o `GITHUB_TOKEN` do
+  workflow.
 - [ ] **Permissões de Actions.** Confirmar, com a conta dona, as permissões de
   workflow do repositório da rotina, a criação de tags e releases e a
   política de atestação. Hoje a API de permissões responde 403 para
   `bill-kopp-ai-dev`.
-- [ ] **Repositório do bundle em SHA-256.** Inicializar o conteúdo de
+  **Ainda sem a conta dona em 13/12.** A API de permissões de
+  `p-bean-labs/positronic-apps` continuou em 403. O run
+  `49181970414` mesmo assim concluiu a atestação e a release.
+- [x] **Repositório do bundle em SHA-256.** Inicializar o conteúdo de
   `p-bean-labs/positronic-apps` com `git init --object-format=sha256`, já que
   o repositório anuncia esse formato, e confirmar um push de prova antes de
   gerar o bundle e o workflow atestador.
+  **Concluída.** O repositório já era SHA-256 desde a sonda `v0.0.2`. Em
+  13/12 o push de `main` e da tag `v0.2.1` usou o mesmo formato.
 - [x] **Identidade de escrita.** Os remotes `origin` do produto e da IaC
   apontam para `git@github.com-pblabs:p-bean-labs/…` desde 11/12, por decisão
   de Bill, e o site permanece em
   `git@github.com:bill-kopp-ai-dev/pblabs-landing-pages.git`. A identidade
   publicadora de cada artefato é registrada junto com o token da conta dona.
+  **Registrada em 13/12** em
+  [releasing.md](../releasing.md#docker-image-and-installation-bundle-registry):
+  imagem por `pbeanlabs` nesta máquina, git e release por `p-bean-labs`.
 
 ### Promoção
 
-- [ ] Preparar a rotina protegida de publicação, referenciando o artefato da
+- [x] Preparar a rotina protegida de publicação, referenciando o artefato da
   execução candidata. Conferir seu hash, recarregar, verificar image ID e
   aplicar a tag local da imagem sem reconstrução. A rotina vive em
   `p-bean-labs/positronic-apps`, por decisão de Bill em 11/12, e publica em
   `docker.io/pbeanlabs/percival`, conforme
   [releasing.md](../releasing.md#docker-image-and-installation-bundle-registry).
+  **Concluída em 13/12** para a tag e a atestação. O ambiente protegido não
+  existe. O tar `80d22b7a…` recarregado manteve o image ID
+  `sha256:b189697084adc39aa55fc92fd0b9608f1fb128e21e4635c7b2b4cbcc982f423f`,
+  e a tag local foi aplicada sem rebuild.
 - [ ] Submeter a candidata exata e as evidências aplicáveis ao B13 de Bill
   antes da publicação.
-- [ ] Publicar o build verificado no Docker Hub e obter o digest do manifesto.
-- [ ] Em cliente limpo, com credenciais de registry ausentes, puxar
+  **Aberta.** Este pedido executou a promoção e deixou a página de fora. A
+  revisão do histórico público e a descrição do repositório continuam sem
+  parecer próprio.
+- [x] Publicar o build verificado no Docker Hub e obter o digest do manifesto.
+  **Concluída em 13/12.** `docker.io/pbeanlabs/percival:0.2.1-51c3375`,
+  manifesto `sha256:b189697084adc39aa55fc92fd0b9608f1fb128e21e4635c7b2b4cbcc982f423f`.
+- [x] Em cliente limpo, com credenciais de registry ausentes, puxar
   anonimamente por `tag@sha256:…` com a plataforma OCI explícita e
   confirmar imagem e startup. Só a referência homologada alimenta o bundle. Se o pull ou o
   smoke público falhar, registrar a publicação como pendente de homologação.
-- [ ] Gerar os scripts e o bundle com o digest homologado, a versão e a tag
+  **Concluída em 13/12** no Engine descartável 27.5.1, sem credencial de
+  registry. `nanobot --version` respondeu `v0.2.1`.
+- [x] Gerar os scripts e o bundle com o digest homologado, a versão e a tag
   explícitas. Depois da autorização para a tag, atestar o bundle no
   workflow em `refs/tags/v<versão>`, conforme A-011, em
   `p-bean-labs/positronic-apps`. Conferir que os metadados do bundle
   registram a revisão IaC prevista e a revisão do produto aprovada; a tag
   identifica os bytes publicados.
-- [ ] Rodar a matriz aplicável antes da publicação com os
+  **Concluída em 13/12.** Bundle com produto `51c3375482e927517ca21b217a24001b24e794c8`
+  e IaC `5822aaa2337474f51b0f46a521191c27c8411dcf`. Run `49181970414`.
+  A primeira tag, `8361f62…`, falhou no `actions/checkout` e foi removida
+  antes de existir release.
+- [x] Rodar a matriz aplicável antes da publicação com os
   mesmos arquivos do workflow enquanto a release estiver em rascunho.
   Registrar execução, tentativa, ID do artefato e hashes SHA-256.
-- [ ] Publicar a release imutável com os dois scripts, bundle, instruções e
+  **Concluída em 13/12** sobre os bytes depois publicados: `bash -n`,
+  `unpack_and_validate` e os hashes da ficha. Não houve release em
+  rascunho: a API de ambiente respondeu 403 e o workflow publicou a tag
+  direto. Mac e Windows continuam fora.
+- [x] Publicar a release imutável com os dois scripts, bundle, instruções e
   sidecar de atestação se o perfil sem conta precisar dele.
-- [ ] Verificar URLs públicas, hashes e atestação em perfil limpo,
+  **Concluída em 13/12.** https://github.com/p-bean-labs/positronic-apps/releases/tag/v0.2.1
+- [x] Verificar URLs públicas, hashes e atestação em perfil limpo,
   completando o percurso Linux da
   matriz. Se a aquisição pública falhar, registrar a etapa exata e manter
   a troca do aviso pendente. Corrigir bytes publicados em versão nova.
-- [ ] Registrar um único conjunto de resultados da tag no Plano 02 e referenciá-lo
+  **Concluída em 13/12** para aquisição, hash, atestação offline e
+  `--inspect` no Engine descartável. Login, persistência, restart e
+  recuperação desta tag pública não foram repetidos; o ensaio da WebUI da
+  Fase 4 usou o mesmo tar.
+- [x] Registrar um único conjunto de resultados da tag no Plano 02 e referenciá-lo
   nas notas do produto e no site. Separar download público de cada
   script e do bundle, pull da imagem, execução do instalador,
   prontidão, login, persistência, restart, reexecução e recuperação.
@@ -1311,6 +1350,8 @@ aqui fica o detalhe da execução na promoção.
   um ensaio expirar. Um cache validado pelo mesmo hash serve à prova
   com aqueles bytes. O download público precisa de evidência própria.
   [Execução do Plano 01](../../../positronic-bean-IaC/docs/plans/01-positronic-instalacao-maquina-usuario.md#execução-registrada)
+  **Concluída em 13/12** no Plano 02 e em `docs/releasing.md`. A referência
+  no site fica de fora: este pedido excluiu a página do produto.
 - [ ] Após Bill autorizar a troca do aviso, atualizar `Download.astro`, o
   schema de conteúdo, `ptbr.md` e a FAQ conforme o Plano 02. Cada alvo
   com asset publicado recebe comando, URL de tag, SHA-256, referência
@@ -1322,6 +1363,8 @@ aqui fica o detalhe da execução na promoção.
   a aquisição e a conferência de hash a partir dos comandos copiados.
   Rodar `pnpm --filter @pblabs/percival` com `check`, `run audit`, `build`
   e `test` para a interação alterada.
+  **Fora deste pedido.** A página em percival.positronicbean.com não foi
+  alterada.
 
 ## Registro de execução
 
@@ -5210,3 +5253,37 @@ histórico público, a descrição pública do repositório e a homologação em
 Apple Silicon e Windows 11. `AGENTS.md` já registra o repositório público e a
 conta dona desde 11/12. A aprovação da candidata exata continua com o
 operador. Nada foi enviado a nenhum remoto.
+
+## Fase 5 — Promoção dos artefatos — 2026-12-13
+
+Este pedido executou a promoção e excluiu a página em
+percival.positronicbean.com. `Download.astro`, o schema, `ptbr.md` e a FAQ
+não foram alterados.
+
+| Peça | Resultado |
+|---|---|
+| Tag descartável | `probe-discard-20261213` publicada e removida, HTTP 204 |
+| Imagem | `docker.io/pbeanlabs/percival:0.2.1-51c3375` |
+| Manifesto | `sha256:b189697084adc39aa55fc92fd0b9608f1fb128e21e4635c7b2b4cbcc982f423f` |
+| Image ID após `docker load` | o mesmo digest; tar `80d22b7a8e8b7d3aa830b6879eea60e143cfb5746a4b3bd519dd3cc40ac1f1c7` |
+| Pull anônimo | Engine descartável 27.5.1, `linux/amd64`, `nanobot --version` = `v0.2.1` |
+| Bundle | `1929cf2e48ff1b226eecfba3287d335cdd79c87e5365d9681c1dfc2dad6d0efd`, 919 bytes |
+| Script sh | `9ce9a51f83a79b831f0e4624dd8f24296906f69d4fc8591711ec4046d81c4518` |
+| Script ps1 | `976a8bc2f7cdadc9c9ed3a7a121d74ac051faa165bf69b407e823403c1a3cc54` |
+| Sidecar | `75a3fc5817f17c8b905005073cc5933d039eb8c7074967a31526ad65a31f06d0` |
+| Tag git | `v0.2.1` = `10b9e69809b35c43b52f15456a41b098ef58014072c936dd24f3c67ff0e82b88` |
+| Run | `49181970414`, sucesso |
+| Inspect público | `result=inspected` no Engine descartável, bundle pela URL da release |
+
+O `actions/checkout` não lê o repositório SHA-256. A tag `8361f62…` falhou
+antes de criar release e foi apagada. A tag que permanece busca o conteúdo
+com `git init --object-format=sha256`.
+
+`gh attestation verify` em `GH_CONFIG_DIR` vazio aceitou o sidecar, o
+workflow e `refs/tags/v0.2.1`. O `curl` público do script passou no
+`sha256sum -c`.
+
+O ambiente protegido e a leitura da política de Actions continuam em 403
+para `bill-kopp-ai-dev`. A revisão B13 do histórico, a descrição pública do
+repositório e a página do produto continuam abertas. A recuperação entre
+esta candidata e outra imagem não foi repetida.

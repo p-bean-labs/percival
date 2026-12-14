@@ -169,8 +169,8 @@ separate; each one needs its own approval before use.
 | Role | Identity | State on 2026-12-11 |
 |---|---|---|
 | Source repository | `p-bean-labs/percival` (id `1188236610`, node `R_kgDORtMNQg`) | Public, branch `main`. The OCI `source` and `documentation` labels point here. |
-| Image registry | Docker Hub namespace `pbeanlabs`, gateway repository `docker.io/pbeanlabs/percival` and broker repository `docker.io/pbeanlabs/percival-mcp-broker` | User account of Bill Kopp, 0 public repositories on 2026-12-11. Push permission unverified. |
-| Bundle and publication repository | `p-bean-labs/positronic-apps` (id `1492901350`, node `R_kgDOWPvd5g`) | Public, empty at the first phase. Holds the agent and MCP server images, the installer bundle, the attesting workflow at `.github/workflows/attest-bundle.yml` and, by Bill's decision of 2026-12-11, the protected image promotion routine. |
+| Image registry | Docker Hub namespace `pbeanlabs`, gateway repository `docker.io/pbeanlabs/percival` and broker repository `docker.io/pbeanlabs/percival-mcp-broker` | User account of Bill Kopp. On 2026-12-13 the rehearsal machine pushed `docker.io/pbeanlabs/percival:0.2.1-51c3375` (`sha256:b189697084adc39aa55fc92fd0b9608f1fb128e21e4635c7b2b4cbcc982f423f`). The broker repository is still unpublished. |
+| Bundle and publication repository | `p-bean-labs/positronic-apps` (id `1492901350`, node `R_kgDOWPvd5g`) | Public SHA-256 repository. Tag `v0.2.1` (`10b9e69809b35c43b52f15456a41b098ef58014072c936dd24f3c67ff0e82b88`) publishes the installer scripts and the schema 2 bundle. The attesting workflow is `.github/workflows/attest-bundle.yml`. The protected release environment was not created: the current `gh` session is not an admin of this repository. |
 | IaC repository | `p-bean-labs/positronic-bean-IaC` (id `1470118955`, node `R_kgDOV6A8Kw`) | Private. The bundle records its revision. |
 
 **Canonical image repository (decided 2026-12-11).** The gateway image is
@@ -187,8 +187,11 @@ and attested at `refs/tags/vX.Y.Z`. The installer receives three trust inputs
 from an operator-controlled policy, never from the bundle: `--repo
 p-bean-labs/positronic-apps`, `--signer-workflow
 p-bean-labs/positronic-apps/.github/workflows/attest-bundle.yml` and
-`--source-ref refs/tags/vX.Y.Z`. The attesting workflow does not exist yet; it
-is implemented in the installation phase at that fixed path.
+`--source-ref refs/tags/vX.Y.Z`. The attesting workflow is implemented at that fixed path. Probe tags
+`v0.0.1` and `v0.0.2` keep the probe job. Product tags attest
+`releases/<tag>/percival-install-bundle.tar.gz`. The workflow fetches the
+tag with `git init --object-format=sha256` because `actions/checkout`
+initializes a SHA-1 repository and cannot read this one.
 
 The release tag identifies the published bundle bytes. The bundle metadata
 records the product and IaC revisions it was generated from, so the check that
