@@ -1202,21 +1202,21 @@ Antes da promoção, conferir as seguintes provas.
   **Concluída em 13/12** para `percival-gateway:0.2.1-51c3375`. A cadeia da
   Fase 1 está em [T12](#fase-31--t12-a-candidata-021-51c3375--2026-12-13); o
   ensaio da WebUI desta fase carregou o mesmo tar. `tests/test_state_contract.py`
-  no `main` atual: 6 passed. A triagem linha a linha do scan continua aberta.
+  no `main` atual: 6 passed. A triagem linha a linha está em
+  [Fechamento no Linux](#fechamento-no-linux--recuperação-percurso-público-e-triagem--2026-12-13).
 - [x] Ambos os scripts empacotados, integridade conferida e fixtures
   executadas para procedência, preflight e recusas sem alterações. Registrar
   testes de cada host e a cobertura possível para aquela tag.
   **Concluída em 13/12.** `build_install_assets.py --check` limpo. Suíte da
   IaC: 331 testes, 10 pulados por ausência de `pwsh` no PATH. Hashes e a
   cobertura por host estão na ficha.
-- [ ] Recuperação Linux entre candidatas e instruções de uso, requisitos e
+- [x] Recuperação Linux entre candidatas e instruções de uso, requisitos e
   limites coerentes com a matriz. Reservar texto de instalação pública para
   as plataformas com asset publicado.
-  **Parcial em 13/12.** Os contratos `docs/recovery.md`, `docs/state-contract.md`,
-  `docs/lifecycle.md` e `docs/state-backup.md` descrevem o procedimento, e a
-  quinta task da Fase 3 recuperou A (`0.2.1-921caf9`) no instalador. Esta
-  fase não repetiu a recuperação com `0.2.1-51c3375` como uma das duas
-  imagens. O texto de instalação pública continua reservado à Fase 5.
+  **Concluída em 13/12** para o par `0.2.1-51c3375` e `0.2.1-921caf9`. O
+  registro está em
+  [Fechamento no Linux](#fechamento-no-linux--recuperação-percurso-público-e-triagem--2026-12-13).
+  Mac e Windows continuam sem texto de instalação pública.
 - [ ] Revisão B13 do histórico tornado público, descrição pública do
   repositório atualizada e `AGENTS.md` corrigido, com a decisão de
   publicação registrada. `AGENTS.md` foi atualizado em 11/12 com o
@@ -1339,9 +1339,10 @@ aqui fica o detalhe da execução na promoção.
   matriz. Se a aquisição pública falhar, registrar a etapa exata e manter
   a troca do aviso pendente. Corrigir bytes publicados em versão nova.
   **Concluída em 13/12** para aquisição, hash, atestação offline e
-  `--inspect` no Engine descartável. Login, persistência, restart e
-  recuperação desta tag pública não foram repetidos; o ensaio da WebUI da
-  Fase 4 usou o mesmo tar.
+  `--inspect`. No mesmo dia o percurso que faltava — login, persistência,
+  restart e reexecução — rodou no Engine descartável 29.10.1, sem publicar
+  porta no host. A recuperação entre esta tag e `0.2.1-921caf9` está no
+  [Fechamento no Linux](#fechamento-no-linux--recuperação-percurso-público-e-triagem--2026-12-13).
 - [x] Registrar um único conjunto de resultados da tag no Plano 02 e referenciá-lo
   nas notas do produto e no site. Separar download público de cada
   script e do bundle, pull da imagem, execução do instalador,
@@ -5269,11 +5270,13 @@ política de execução real e Docker Desktop.
 
 **Critérios que permanecem abertos**
 
-A recuperação Linux com esta candidata como uma das duas imagens, o B13 do
-histórico público, a descrição pública do repositório e a homologação em Mac
-Apple Silicon e Windows 11. `AGENTS.md` já registra o repositório público e a
-conta dona desde 11/12. A aprovação da candidata exata continua com o
-operador. Nada foi enviado a nenhum remoto.
+O B13 do histórico público, a descrição pública do repositório e a homologação
+em Mac Apple Silicon e Windows 11. A recuperação Linux entre `0.2.1-51c3375` e
+`0.2.1-921caf9` foi executada mais tarde, no
+[Fechamento no Linux](#fechamento-no-linux--recuperação-percurso-público-e-triagem--2026-12-13).
+`AGENTS.md` já registra o repositório público e a conta dona desde 11/12. A
+aprovação da candidata exata continua com o operador. Nada foi enviado a
+nenhum remoto.
 
 ## Fase 5 — Promoção dos artefatos — 2026-12-13
 
@@ -5309,4 +5312,80 @@ O ambiente protegido e a leitura da política de Actions continuam em 403
 para `bill-kopp-ai-dev`. A revisão B13 do histórico e a descrição pública do
 repositório continuam abertas. A página do produto tem plano próprio e
 continua no aviso de pré-lançamento. A recuperação entre esta candidata e
-outra imagem não foi repetida.
+`0.2.1-921caf9`, o percurso de login da tag pública e a triagem do scan
+foram registrados em seguida.
+
+## Fechamento no Linux — recuperação, percurso público e triagem — 2026-12-13
+
+O Engine foi o descartável `percival-close-plan`, imagem
+`docker:29.10.1-dind@sha256:7cf9bd36769c77fbcdad6eb3d272dff7036ce951202b264ff24918e361d68671`,
+Engine ID `5019f2c4-0885-45c8-8fce-0c4cedaddfd6`. O instalador recusa o
+Engine 27.5.1 do fixture padrão. Nenhuma porta foi publicada no host:
+`127.0.0.1:18790` e `127.0.0.1:8765` seguiram recusando conexão no host. O
+instalador e o login correram no namespace de rede desse Engine. O HOME foi
+`.worktrees/close-plan-home`. O Engine foi removido ao final. `~/.percival`
+e `~/.nanobot` do operador não foram usados.
+
+**Tag pública `v0.2.1`**
+
+O pull anônimo, com `DOCKER_CONFIG` vazio, trouxe
+`docker.io/pbeanlabs/percival:0.2.1-51c3375` com manifesto
+`sha256:b189697084adc39aa55fc92fd0b9608f1fb128e21e4635c7b2b4cbcc982f423f`.
+O bundle público `1929cf2e…` passou na atestação e o instalador da IaC
+concluiu `result=activated state=healthy`. O prompt do produto gravou a
+credencial (`credential=usable`). O login HTTP que se seguiu usou uma
+senha nova, gravada no estado descartável por recuperação local, porque o
+processo que digitou a primeira senha já tinha terminado. A senha não entra
+neste registro.
+
+| Prova | Resultado |
+|---|---|
+| Login na WebUI | HTTP 200, bootstrap com token |
+| Persistência | `workspace/close-plan-marker.txt` permaneceu depois do restart |
+| Restart | `percival-nanobot-gateway-1` voltou `status=ok`, `ready=true`; novo login HTTP 200 |
+| Reexecução | `result=activated state=healthy`, lock no digest público `sha256:b1896970…` |
+
+**Recuperação entre `0.2.1-51c3375` e `0.2.1-921caf9`**
+
+A imagem `0.2.1-921caf9` foi carregada no Engine e publicada num registry
+em `127.0.0.1:5000` interno, sem porta no host. O manifesto obtido foi
+`sha256:4e6a5cfc715c1859ff880d793050829df9af1c7ea6fa89bcc01f82f0bc4e633b`,
+o mesmo digest da Fase 3. A classificação da troca foi `compatible`.
+
+A primeira interrupção, feita só no processo pai, não segurou o filho: a
+troca para `0.2.1-921caf9` terminou e o gateway ficou saudável nessa
+imagem. A recuperação contada é a seguinte. Com o lock ainda em
+`sha256:4e6a5cfc…`, a troca de volta para o digest público foi interrompida
+depois de `writers=stopped` e `backup verified=yes`, e antes de regravar o
+lock. A tentativa nomeava o digest público e o deployment anterior
+`sha256:4e6a5cfc…`.
+
+| Caminho | Resultado |
+|---|---|
+| Estado compatível | `result=recovered state=recovered`, `state=compatible restored=no missing=0`, container `a5bb1876f445`, imagem `0.2.1-921caf9`, login HTTP 200 |
+| Backup reposto | o marcador durável foi apagado com a tentativa ainda presente; `state=restore restored=yes missing=1`; o marcador voltou; login HTTP 200 |
+| Sem nada a recuperar | uma segunda recuperação, com o deployment saudável já no ar e sem tentativa, recusou: `the deployment the record names is still running; there is nothing to recover` |
+
+**Triagem do scan**
+
+Trivy 0.77.0, `--offline-scan`, sobre o tar preservado
+`80d22b7a…`. 646 registros (611 `debian`, 35 `python-pkg`), 0 segredos, 0
+misconfigurations. A classificação comparou a versão instalada com a versão
+corrigida. Não aprova a promoção.
+
+| Situação | Registros |
+|---|---|
+| Sem correção publicada | 361 |
+| Versão instalada anterior à correção | 198 |
+| Corrigido na versão instalada | 87 |
+
+A exposição somada é de 559 registros (1 CRITICAL, 138 HIGH, 209 MEDIUM,
+193 LOW, 18 UNKNOWN). O único CRITICAL exposto continua
+`CVE-2026-60002` em `openssh-client 1:10.6p1-1+local1`, sem correção
+publicada. `CVE-2016-1908`, `CVE-2023-28531` e `CVE-2023-38408` estão
+corrigidos na versão instalada. Os 35 registros Python continuam em
+`filelock 4.2.4`, `lxml_html_clean 0.4.5` e `soupsieve 2.10`, com 2 HIGH
+(`CVE-2026-126190`, `CVE-2026-126191`). Em relação ao scan de `fc0fa46`,
+entraram dois registros e não saiu nenhum: `CVE-2026-148716` em `libc6` e
+`libc-bin`, sem correção publicada. A política D-4 permanece: o scan não
+reprova o build nem aprova a release.
