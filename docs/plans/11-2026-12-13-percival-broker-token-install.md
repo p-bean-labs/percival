@@ -1,6 +1,6 @@
 # Percival 11 — Validar o token MCP Docker e preparar `~/Work` na instalação
 
-**Data** 2026-12-13 · **Estado** aberto — Fases 0 a 3 fechadas em 2026-12-14 ([Registro de execução](#registro-de-execução))
+**Data** 2026-12-13 · **Estado** aberto — Fases 0 a 4 fechadas em 2026-12-14 ([Registro de execução](#registro-de-execução))
 
 Uma instalação por Docker deve detectar um token MCP Docker ilegível para o gateway antes de ativar
 a candidata. O mesmo instalador deve preparar `~/Work` como raiz padrão dos projetos. Na WebUI e no
@@ -197,7 +197,7 @@ a preservação de dados e o comportamento aprovados acima são os critérios da
 
 ## Fase 4 — Preparar, montar e preservar `Work` na instalação
 
-- [ ] **4.1 · Resolver e preparar no host.** Resolver uma vez o caminho absoluto do perfil nativo da
+- [x] **4.1 · Resolver e preparar no host.** Resolver uma vez o caminho absoluto do perfil nativo da
       conta, pelas fontes Python compartilhadas entre Bash e PowerShell. No Windows, usar o perfil
       nativo entregue ao Docker Desktop. Manter a resolução e a renderização sem efeitos e limitar a
       criação à etapa protegida. Criar a pasta sob a conta da instalação apenas se estiver ausente e
@@ -207,7 +207,7 @@ a preservação de dados e o comportamento aprovados acima são os critérios da
       instalador continua somente leitura.
       [Bootstrap compartilhado](../../../positronic-bean-IaC/scripts/install_bootstrap.py) ·
       [Preparação protegida](../../../positronic-bean-IaC/scripts/installation_record.py#L822)
-- [ ] **4.2 · Renderizar e validar a receita.** Substituir a validação que hoje exige um único bind
+- [x] **4.2 · Renderizar e validar a receita.** Substituir a validação que hoje exige um único bind
       pela validação dos dois binds esperados, de estado e de projetos, em gateway e perfil CLI.
       Para `Work`, exigir origem absoluta do host, destino `/home/nanobot/Work`, leitura e escrita
       e `create_host_path: false`. Manter a pinagem de imagem, o usuário e os outros limites do
@@ -215,7 +215,7 @@ a preservação de dados e o comportamento aprovados acima são os critérios da
       que caminhos com espaços, drive e barras do Windows preservam a origem prevista após
       `docker compose config`.
       [Renderização e validação](../../../positronic-bean-IaC/scripts/distribution_compose.py)
-- [ ] **4.3 · Provar acesso efetivo antes da troca.** Usar a imagem pinada, o Engine selecionado e o
+- [x] **4.3 · Provar acesso efetivo antes da troca.** Usar a imagem pinada, o Engine selecionado e o
       UID:GID efetivo da receita. Provar que o container lê um dado escrito pelo host e que o host
       lê o dado gravado pelo container em `Work`. Reservar arquivos ou diretório temporário
       exclusivos para a prova e remover apenas o que a prova criou, inclusive em falha. Recusar
@@ -224,7 +224,7 @@ a preservação de dados e o comportamento aprovados acima são os critérios da
       Informar se o problema está no caminho, nas permissões ou no acesso do Docker ao diretório.
       Preservar os arquivos existentes e usar o bind de estado para a checagem do token.
       [Prova atual do bind de estado](../../../positronic-bean-IaC/scripts/installation_record.py#L498)
-- [ ] **4.4 · Correlacionar ativação e retomada com a receita.** Estender a prova de saúde para
+- [x] **4.4 · Correlacionar ativação e retomada com a receita.** Estender a prova de saúde para
       conferir no contêiner inspecionado origem, destino e escrita do bind de projetos esperado para
       a candidata. Aplicar a verificação à instalação normal, à candidata em execução sem registro
       concluído e ao caso em que o registro já nomeia a candidata. Divergência pede reconciliação e
@@ -235,7 +235,7 @@ a preservação de dados e o comportamento aprovados acima são os critérios da
       [Conferência do contêiner](../../../positronic-bean-IaC/scripts/health_gate.py#L345) ·
       [Retomada](../../../positronic-bean-IaC/scripts/installation_record.py#L1044) ·
       [Receitas por geração](../../../positronic-bean-IaC/docs/deployment-lock.md)
-- [ ] **4.5 · Gerar e verificar as duas entradas.** Regenerar os assets Bash e PowerShell no fluxo
+- [x] **4.5 · Gerar e verificar as duas entradas.** Regenerar os assets Bash e PowerShell no fluxo
       da IaC. Rodar `build_install_assets.py --check` e os testes afetados de Compose, etapa
       protegida, saúde, registro, recuperação e assets. Exercitar as entradas com perfis
       descartáveis, com espaço no caminho e com resolução nativa no runner Windows. Conferir que os
@@ -428,3 +428,31 @@ continua sem substituir arquivo existente. A cópia idêntica ao template atual 
 omitida pelo carregador. Uma cópia do template anterior deixa de coincidir e
 passa a entrar no prompt. A orientação obrigatória permanece no prompt de
 sistema, também para `AGENTS.md` antigo ou personalizado.
+
+### Fase 4 — Preparar, montar e preservar `Work` (2026-12-14)
+
+A resolução do perfil fica em `profile_text`, sem criar diretório. No Windows o
+perfil é `USERPROFILE`, o caminho nativo que o Docker Desktop recebe. A criação
+de `Work` ocorre só na etapa protegida: ausente cria, diretório existente é
+reusado com conteúdo e modo intactos, e arquivo, link ou junction é conflito
+de caminho com o objeto preservado. A inspeção continua somente leitura.
+
+A receita passa a ter dois binds, estado e projetos, no gateway e no perfil
+CLI. O destino dos projetos é `/home/nanobot/Work`, com origem absoluta,
+leitura e escrita e `create_host_path: false`. `PERCIVAL_PROJECT_ROOT` aponta
+para esse destino. `docker compose config` conserva origem com espaço, drive e
+barras do Windows.
+
+A prova de `Work` usa a imagem pinada e o usuário da receita, antes de parar o
+gateway anterior. Ela grava e apaga só os dois nomes exclusivos da prova. A
+recusa distingue caminho, permissão e acesso do Docker. O bind de estado
+continua sendo o da checagem do token.
+
+A saúde da candidata exige o bind de projetos gravável quando a receita o
+nomeia. Receita antiga, só com o bind de estado, continua recuperável. Rollback
+e `recover` leem a receita da geração. A retirada do core não apaga `Work` nem
+`~/.percival`. Os assets Bash e PowerShell foram regenerados.
+
+Pendência: este host não tem runner Windows. A resolução nativa foi exercitada
+no teste com `USERPROFILE`, e o caminho com espaço e drive foi conferido por
+`docker compose config`. O ensaio ponta a ponta da candidata fica na Fase 5.
