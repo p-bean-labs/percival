@@ -1,6 +1,6 @@
 # Percival 11 — Validar o token MCP Docker e preparar `~/Work` na instalação
 
-**Data** 2026-12-13 · **Estado** aberto — Fase 0.1 e 0.2 implementadas e verificadas localmente em 2026-12-14; 0.3 provada nos testes do produto e na fixture da etapa protegida, com o ensaio em contêiner real no Engine descartável pendente ([Registro de execução](#registro-de-execução))
+**Data** 2026-12-13 · **Estado** aberto — Fase 0 fechada em 2026-12-14 ([Registro de execução](#registro-de-execução))
 
 Uma instalação por Docker deve detectar um token MCP Docker ilegível para o gateway antes de ativar
 a candidata. O mesmo instalador deve preparar `~/Work` como raiz padrão dos projetos. Na WebUI e no
@@ -93,17 +93,16 @@ a preservação de dados e o comportamento aprovados acima são os critérios da
       troca que já parou os escritores, propagar a falha ao rollback existente.
       [Ordem da ativação](../../../positronic-bean-IaC/scripts/installation_record.py#L822) ·
       [Recuperação](../../../positronic-bean-IaC/docs/recovery.md)
-- [ ] **0.3 · Provar a decisão nos dois pontos de entrada.** Exercitar no produto `0600` aceito,
+- [x] **0.3 · Provar a decisão nos dois pontos de entrada.** Exercitar no produto `0600` aceito,
       `0640` aceito com GID dedicado, `0640` com outro GID recusado, ausência, leitura impossível e
       conteúdo inválido. Provar que o comando conclui sem requisição de rede. Na instalação, usar
       estado adotado e provar que a ausência e o token privado válido permitem a ativação com o
       restante da etapa em ordem. Reproduzir a recusa por GID com fixture e verificar
       `result=refused`, candidata fora de execução e token intacto. Na atualização, verificar a
       preservação ou restauração do gateway anterior conforme a etapa da recusa.
-      **Parcial em 2026-12-14:** todos os casos do produto e da fixture da etapa
-      protegida (adoção, ordem das etapas, recusa por GID, falha/desconhecido e
-      rollback na troca) passaram; falta executar a checagem em contêiner real
-      no Engine descartável (ver [Registro de execução](#registro-de-execução)).
+      Provado em 2026-12-14 nos testes do produto, na fixture da etapa protegida e na
+      checagem em contêiner real no Engine descartável
+      ([Registro de execução](#registro-de-execução)).
 
 ## Fase 1 — Configurar a raiz de projetos no gateway
 
@@ -354,12 +353,30 @@ Numa troca que já parou os escritores, a exceção segue para o rollback autom�
 | IaC | `python3 -m unittest discover -s tests -p "test_install_assets.py" -q` | 52 passed, 10 skipped (`pwsh` ausente) |
 | IaC | `python3 scripts/build_install_assets.py --check`, `bash -n bootstrap/install-percival.sh`, `ruff check --select F,E9 scripts/ tests/` | limpos e em sincronia |
 
-**Pendente na Fase 0:**
+**Ensaio em contêiner real (0.3), no mesmo dia.** O ensaio anterior falhou porque o HOME ficava em
+`/tmp`, árvore que `docker:27.5.1-dind` cobre com tmpfs. A retomada usou
+`scripts/percival-disposable-env.sh up --home /var/tmp/percival-fase0-rehearsal --name percival-fase0-dind`
+e o Engine `27.5.1` respondeu pelo socket do ensaio. A imagem pinada
+`pbeanlabs/percival:0.2.1-51c3375` foi carregada só nesse Engine. Ela ainda não contém o comando
+`check-token`; o módulo `nanobot/cli/mcp_docker_f1.py` do commit `437c9807` foi montado, somente
+leitura, sobre
+`/app/.venv/lib/python3.12/site-packages/nanobot/cli/mcp_docker_f1.py`, que é o arquivo que o
+interpretador do `nanobot` importa. `BrokerClient.token()` permaneceu o da imagem. O contêiner efêmero
+usou `--user 1000:1000`, `--network none`, `--pull never`, bind de estado `readonly` em
+`/home/nanobot/.percival` e não recebeu `PERCIVAL_BROKER_TOKEN_GID`. O token de prova tinha 64 bytes e
+não é o de `~/.percival`.
 
-- **Ensaio em contêiner real no Engine descartável (0.3):** `scripts/percival-disposable-env.sh up
-  --home /tmp/percival-fase0-rehearsal --name percival-fase0-dind` falhou na partida do
-  `docker:27.5.1-dind`: `failed to load listeners: can't create unix socket
-  /tmp/percival-fase0-rehearsal/.engine/docker.sock: bind: no such file or directory`. O fixture foi
-  removido com `down --purge-home`, sem deixar contêineres ou diretórios. Retomar investigando o bind do
-  socket no dind (ou usando Engine descartável >= 28, necessário também para o `require_core_engine` da
-  ativação completa) e executar a checagem com bind `readonly` real antes de fechar 0.3.
+| Caso | Resultado |
+| --- | --- |
+| Arquivo ausente | exit `0`, `token-missing` |
+| `0600`, UID `1000` | exit `0`, `ok`; SHA-256 do arquivo inalterado |
+| `0640`, UID `1000`, GID `65532` | exit `0`, `ok` |
+| `0640`, UID `1000`, GID `1999` | exit `1`, `token-permissions`; modo, dono, grupo, tamanho e SHA-256 iguais |
+| Conteúdo curto em `0600` | exit `1`, `token-invalid` |
+| Modo `000` | exit `1`, `token-unreadable` |
+| Inspeção do contêiner | `NetworkMode=none`, usuário `1000:1000` |
+
+A saída JSON nomeou só o caminho do token. O fixture foi removido com `down --purge-home`. Nenhum
+contêiner permaneceu no Engine descartável, e o daemon do host não recebeu a imagem nem o estado de
+prova. A ativação completa do instalador continua exigindo Engine >= 28; essa versão não foi necessária
+para a checagem isolada, que é o que a etapa protegida executa.
