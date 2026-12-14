@@ -21,7 +21,7 @@
 
 Percival is built to do more than answer a question. It keeps context you can return to, uses tools you authorize, and leaves the result for you to review.
 
-This repository is the private development tree. There is no published Percival release and no public download. The current forecast for the public release is January 2027. Until that release exists, install and run Percival from this checkout.
+Release **0.2.1** publishes the installer and the Linux image. [Install](#install) is the way to put that release on a machine. This repository remains the development tree. The product page can still show a pre-launch notice until that notice is changed on its own.
 
 <p align="center">
   <a href="#what-percival-does">What it does</a>
@@ -30,7 +30,7 @@ This repository is the private development tree. There is no published Percival 
   &nbsp;·&nbsp;
   <a href="#where-it-runs">Where it runs</a>
   &nbsp;·&nbsp;
-  <a href="#install-from-this-checkout">Install</a>
+  <a href="#install">Install</a>
   &nbsp;·&nbsp;
   <a href="#quick-start">Quick start</a>
   &nbsp;·&nbsp;
@@ -101,7 +101,7 @@ These screens are from a working installation of this tree. A screen shows that 
 
 Percival runs in an environment you administer: your own computer, or a VPS you control. The browser workbench, the terminal, and connected chat apps share one gateway. That gateway can keep channels and scheduled work running after you close a local client.
 
-Linux is the supported platform. The first Percival images are planned for `linux/amd64` on Debian stable slim. That target does not qualify every Linux distribution, Windows, or macOS.
+The published image is `linux/amd64`. Linux x86-64 with Docker Engine 28 or newer is the platform exercised end to end for release 0.2.1. The same release ships a shell installer for macOS and a PowerShell installer for Windows. Those two scripts have not had a Docker Desktop session, so a Mac or a Windows machine can run the checks below and still meet a limit the Linux rehearsal did not see.
 
 | Surface | How you open it |
 |---|---|
@@ -140,11 +140,152 @@ The product is Percival. Several inherited names are still the names the softwar
 | Command you run | `nanobot` |
 | Python import | `nanobot` |
 | Package metadata | `percival-ai` 0.2.1 in `pyproject.toml` |
-| Publication | local metadata only; not a published package |
+| Publication | installer and image for 0.2.1; `pip install percival-ai` is not that installer |
 | State directory | `~/.percival` |
 | Container state directory | `/home/nanobot/.percival` |
 
-`percival-ai` 0.2.1 is the Percival launch version in local metadata. It does not publish Percival. On 2026-12-06 the operator set that name and the default directory `~/.percival`. That request replaces the 2026-12-03 refusal of the default name. An existing `~/.nanobot` tree is not copied. Previous data stays there until an explicit operator migration. The upstream project [HKUDS/nanobot](https://github.com/HKUDS/nanobot) has its own releases, its own PyPI package `nanobot-ai`, and its own site at `nanobot.wiki`. Do not install that package as Percival. `pip install percival-ai` is not an installer for this checkout. Install Percival from this checkout. Copyright in the inherited work remains with Xubin Ren and the nanobot contributors. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+`percival-ai` 0.2.1 is the version of this release. On 2026-12-06 the operator set that name and the default directory `~/.percival`. An existing `~/.nanobot` tree is not copied. Previous data stays there until an explicit operator migration. The upstream project [HKUDS/nanobot](https://github.com/HKUDS/nanobot) has its own releases, its own PyPI package `nanobot-ai`, and its own site at `nanobot.wiki`. Do not install that package as Percival. `pip install percival-ai` does not install this release. Copyright in the inherited work remains with Xubin Ren and the nanobot contributors. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Install
+
+Release **0.2.1** is the published install. The tag [v0.2.1](https://github.com/p-bean-labs/positronic-apps/releases/tag/v0.2.1) is immutable and points at commit `10b9e69809b35c43b52f15456a41b098ef58014072c936dd24f3c67ff0e82b88` in `p-bean-labs/positronic-apps`. The image is `docker.io/pbeanlabs/percival:0.2.1-51c3375`, manifest `sha256:b189697084adc39aa55fc92fd0b9608f1fb128e21e4635c7b2b4cbcc982f423f`.
+
+The installer asks for an instance password in the terminal, pulls the pinned image, and starts the gateway on `127.0.0.1:18790` and the workbench on `http://127.0.0.1:8765`. State stays in `~/.percival` on the host. The installer does not install Docker, Python, or the GitHub CLI. It stops when one of them is missing, and it changes nothing until those checks pass.
+
+Do this in two steps. First install the host tools. Then download the installer, check its SHA-256, and run it.
+
+### 1. Install the host tools
+
+| System | Put these on the machine | The installer also requires |
+| --- | --- | --- |
+| Linux x86-64 | `python3` 3.11 or newer, `gh`, and `curl` | Docker Engine 28.0.0 or newer, with `docker compose` v2, and a Linux container backend. Run as your own user. |
+| macOS Apple Silicon | `python3` 3.11 or newer and `gh` | Docker Desktop, able to run `linux/amd64` images. `curl` is already there. |
+| Windows x64 | `py -3` at Python 3.11 or newer, with 3.12 as the reference, and `gh` | Docker Desktop with Linux containers. PowerShell is already there. |
+
+`gh` verifies the bundle attestation before the installer downloads the image. Install it from [cli.github.com](https://cli.github.com/). Docker's own instructions are the ones to follow for the engine: [Engine](https://docs.docker.com/engine/install/), [macOS](https://docs.docker.com/desktop/setup/install/mac-install/), [Windows](https://docs.docker.com/desktop/setup/install/windows-install/).
+
+#### Linux
+
+These commands install Python and `curl`. They do not install Percival or Docker.
+
+Ubuntu and Debian:
+
+```sh
+sudo apt-get update
+sudo apt-get install python3 curl
+```
+
+Fedora:
+
+```sh
+sudo dnf install python3 curl
+```
+
+Arch Linux:
+
+```sh
+sudo pacman -S --needed python curl
+```
+
+Then check:
+
+```sh
+python3 --version
+command -v gh docker curl
+docker version --format '{{.Server.Version}}'
+docker compose version
+```
+
+`python3 --version` must report 3.11 or newer. `docker version` must report Engine 28.0.0 or newer, and `docker compose version` must report major version 2. Set `PERCIVAL_PYTHON` when the `python3` on `PATH` is older than 3.11 and another interpreter is the one you want.
+
+#### macOS Apple Silicon
+
+```sh
+brew install python gh
+```
+
+When `brew` is missing, install Homebrew from [brew.sh](https://brew.sh) and run the command again. Open a new terminal when the checks below do not see the new tools. Install Docker Desktop from the Docker documentation linked above, and leave it running.
+
+```sh
+python3 --version
+command -v gh docker
+docker version --format '{{.Server.Version}}'
+uname -m
+```
+
+`python3 --version` must report 3.11 or newer, and `uname -m` must report `arm64`. The published image is `linux/amd64`, so Docker Desktop runs it by emulation. This release has not been exercised on a Mac.
+
+#### Windows x64
+
+```powershell
+winget install --id Python.Python.3.12 -e --accept-package-agreements --accept-source-agreements
+winget install --id GitHub.cli -e --accept-package-agreements --accept-source-agreements
+```
+
+Close the terminal and open a new one so the new commands are on `PATH`. Keep the Python launcher enabled. Install Docker Desktop, switch it to Linux containers, and leave it running.
+
+```powershell
+py -3 --version
+gh --version
+docker version
+docker compose version
+```
+
+`py -3 --version` must report 3.11 or newer. The Windows installer looks for `py -3.12`, then `py -3`, then `python`, unless `PERCIVAL_PYTHON` names an interpreter. This release has not been exercised on Windows. Local execution policy can block the script, and a browser download can carry a `Zone.Identifier` mark.
+
+### 2. Install Percival
+
+Download the installer from the tag, check its SHA-256, and then run it. The same bytes are on the release for every system. Linux and macOS use the shell script. Windows uses the PowerShell script.
+
+#### Linux x86-64
+
+```sh
+curl -fsSL --output install-percival.sh \
+  https://github.com/p-bean-labs/positronic-apps/releases/download/v0.2.1/install-percival.sh &&
+printf '%s  %s\n' 9ce9a51f83a79b831f0e4624dd8f24296906f69d4fc8591711ec4046d81c4518 install-percival.sh | sha256sum -c - &&
+sh ./install-percival.sh
+```
+
+#### macOS Apple Silicon
+
+```sh
+curl -fsSL --output install-percival.sh \
+  https://github.com/p-bean-labs/positronic-apps/releases/download/v0.2.1/install-percival.sh &&
+printf '%s  %s\n' 9ce9a51f83a79b831f0e4624dd8f24296906f69d4fc8591711ec4046d81c4518 install-percival.sh | shasum -a 256 -c - &&
+sh ./install-percival.sh
+```
+
+#### Windows x64
+
+```powershell
+Invoke-WebRequest -Uri https://github.com/p-bean-labs/positronic-apps/releases/download/v0.2.1/install-percival.ps1 -OutFile install-percival.ps1
+$hash = (Get-FileHash -Algorithm SHA256 -LiteralPath .\install-percival.ps1).Hash
+if ($hash -ne '976A8BC2F7CDADC9C9ED3A7A121D74AC051FAA165BF69B407E823403C1A3CC54') {
+  throw 'SHA-256 mismatch'
+} else {
+  powershell -NoProfile -File .\install-percival.ps1
+}
+```
+
+The bundle in this release is `percival-install-bundle.tar.gz`, SHA-256 `1929cf2e48ff1b226eecfba3287d335cdd79c87e5365d9681c1dfc2dad6d0efd`. The installer checks that file, and its attestation, before it pulls the image.
+
+### What has been exercised on 0.2.1
+
+| System | Exercised | Still open |
+| --- | --- | --- |
+| Linux x86-64 | Anonymous pull of the pinned image, attestation, guided install, WebUI login, a file that survived restart, a second run of the installer, and recovery between `0.2.1-51c3375` and `0.2.1-921caf9`. | A native session outside the disposable Engine used for the rehearsal. |
+| macOS Apple Silicon | The shell script's arguments, exit codes, and refusal paths on this Linux host. | A Mac, Docker Desktop, `linux/amd64` emulation, bind mounts, login, restart, and recovery. |
+| Windows x64 | The script parsed by PowerShell 7.4.6 in a container, plus fixture tests. Ten execution tests stay skipped where `pwsh` is absent. | Windows 11, Windows PowerShell 5.1, execution policy, `Zone.Identifier`, drives, and Docker Desktop. |
+
+### After the installer finishes
+
+Open [http://127.0.0.1:8765](http://127.0.0.1:8765). Choose a provider and a model in **Settings → Models**, then send a short message. The gateway keeps running after you close the browser. To see the recorded deployment:
+
+```sh
+python3 -c 'from pathlib import Path; print(Path.home().joinpath(".config/pblabs/percival/deployment.lock").read_text())'
+```
+
+On Windows, the same record is under `%USERPROFILE%\.config\pblabs\percival\deployment.lock` when the installer used that home.
 
 ## Install from this checkout
 
@@ -161,7 +302,7 @@ If `nanobot` is not on `PATH`, call `.venv/bin/nanobot`.
 
 The contributor environment is in [CONTRIBUTING.md](CONTRIBUTING.md). It installs the `dev` extra, then runs `uv sync --all-extras --dev`, the channel-dependency install, `basedpyright nanobot`, and `ruff check .`.
 
-Pages under `docs/` still show the command `nanobot`. Two of them, [Start Without Technical Background](docs/start/start-without-technical-background.md) and [Install and Quick Start](docs/start/quick-start.md), also still print the HKUDS/nanobot PyPI installer. Use the commands in this section for Percival. For identity, distribution, and release status, this README and [project governance](docs/percival-governance.md) prevail.
+Pages under `docs/` still show the command `nanobot`. Two of them, [Start Without Technical Background](docs/start/start-without-technical-background.md) and [Install and Quick Start](docs/start/quick-start.md), also still print the HKUDS/nanobot PyPI installer. For a machine install, use [Install](#install). For work inside this checkout, use the commands in this section. For identity, distribution, and release status, this README and [project governance](docs/percival-governance.md) prevail.
 
 ## Quick start
 
