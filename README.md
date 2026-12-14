@@ -139,7 +139,7 @@ The product is Percival. Several inherited names are still the names the softwar
 | Owner | Positronic Bean Labs, Bill Kopp (`bill.kopp.dev@gmail.com`) |
 | Command you run | `nanobot` |
 | Python import | `nanobot` |
-| Package metadata | `percival-ai` 0.2.1 in `pyproject.toml` |
+| Package metadata | `percival-ai` 0.2.2 in `pyproject.toml` |
 | Publication | installer and image for 0.2.1; `pip install percival-ai` is not that installer |
 | State directory | `~/.percival` |
 | Container state directory | `/home/nanobot/.percival` |

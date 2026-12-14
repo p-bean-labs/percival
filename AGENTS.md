@@ -148,7 +148,7 @@ Credentials never appear in flags, logs, plans or commits.
   push from approved publication, recording source/version/platform/SBOM/scan and a
   clean anonymous pull/smoke. I1 chooses `pyproject.toml` as product version authority;
    I2 aligned inherited metadata/locks/defaults with Percival 0.1.0 locally.
-   The launch version is now 0.2.1. A release
+   The launch version is now 0.2.2. A release
    candidate still needs its exact clean SHA and I3 evidence.
 - I1 limits initial P0 support to one Percival instance per Docker daemon. New catalog
   installs require explicit local consent. Percival's broker default is broad host R/W
