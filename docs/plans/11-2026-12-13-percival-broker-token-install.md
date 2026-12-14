@@ -1,10 +1,13 @@
-# Percival 11 — Recusar token MCP Docker incompatível na instalação
+# Percival 11 — Validar o token MCP Docker e preparar `~/Work` na instalação
 
 **Data** 2026-12-13 · **Estado** aberto
 
-**Origem** Instalação no host com o instalador publicado da tag `v0.2.1`, adotando `~/.percival`. O gateway subiu saudável e a WebUI recusou o broker com `token-permissions`: "Broker token owner, group or mode does not match this gateway."
+Uma instalação por Docker deve detectar um token MCP Docker ilegível para o gateway antes de ativar
+a candidata. O mesmo instalador deve preparar `~/Work` como raiz padrão dos projetos. Na WebUI e no
+TUI, o usuário poderá pedir um projeto pelo nome, gravar arquivos nele já no primeiro turno e
+retomá-lo na mesma conversa após reiniciar o gateway.
 
-## O que foi observado
+## Diagnóstico da instalação publicada
 
 | Fato | Valor |
 | --- | --- |
@@ -12,41 +15,283 @@
 | Comando | `--non-interactive --adopt-state --installation-id host-percival --version 0.2.1` |
 | Resultado | `result=activated state=healthy`, `credential=usable`, `init=sync config=preserved` |
 | Imagem | `docker.io/pbeanlabs/percival:0.2.1-51c3375`, manifesto `sha256:b189697084adc39aa55fc92fd0b9608f1fb128e21e4635c7b2b4cbcc982f423f` |
-| Token | `~/.percival/mcp-docker/broker-token`, modo `0640`, uid `1000`, gid `1999` |
-| Gateway | `percival-nanobot-gateway-1`, uid `1000`, gid `1000`. `PERCIVAL_BROKER_TOKEN_GID` não está definido, então o cliente usa `65532` |
-| Configuração e senha | `config.json` e `auth/verifier.json` ficaram com a data e o tamanho de antes |
+| Token | `~/.percival/mcp-docker/broker-token`, modo `0640`, UID `1000`, GID `1999` |
+| Gateway | `percival-nanobot-gateway-1`, UID `1000`, GID `1000`. Sem `PERCIVAL_BROKER_TOKEN_GID`, o cliente usa `65532` para o grupo do token. |
+| Configuração e senha | `config.json` e `auth/verifier.json` conservaram data e tamanho. |
 
-A regra está em `nanobot/mcp_docker/client.py`. O arquivo precisa ser legível pelo dono, sem escrita de grupo e sem acesso para outros. Se o modo concede leitura ao grupo, o gid tem de ser o de `PERCIVAL_BROKER_TOKEN_GID`. Um arquivo `0600` do uid do gateway passa. O arquivo adotado tem leitura de grupo e o grupo `1999`, então a leitura falha antes de qualquer contato com o broker.
+A WebUI recusou o token com `token-permissions` e a mensagem “Broker token owner, group or mode does
+not match this gateway.” `BrokerClient.token()` lê o arquivo e valida o conteúdo e os metadados no
+contexto do gateway. Um token válido em modo `0600` do UID do gateway passa. Quando há leitura de
+grupo, a regra exige o GID dedicado. Por isso o arquivo observado, em modo `0640` e GID `1999`, foi
+recusado antes da requisição de rede. [Regra do cliente](../../nanobot/mcp_docker/client.py#L78)
 
-O instalador não chama essa regra. A etapa de estado preserva a configuração e a credencial e não inspeciona `mcp-docker/broker-token`. `nanobot mcp-docker doctor` também não serve como prova de instalação: ele chama a saúde do broker, e o Compose de distribuição não sobe o broker.
+A etapa de estado prova o bind, executa `onboard` ou `workspace sync` e verifica a credencial da
+WebUI. Hoje ela deixa a leitura do token para o gateway. O comando `nanobot mcp-docker doctor`
+também tenta consultar a saúde do broker, que fica fora do Compose de distribuição.
+[Etapa protegida](../../../positronic-bean-IaC/scripts/installation_record.py#L822) ·
+[Comando doctor](../../nanobot/cli/mcp_docker_f1.py#L24)
 
-## Decisão
+## Decisões e limites
 
-Quando o token existir, a etapa protegida de estado executa só a leitura de permissão que o gateway já faz, com o usuário do gateway e o bind do estado. Se a leitura falhar, a instalação para antes de subir o gateway e antes de `result=activated`. Nada no instalador altera dono, grupo, modo ou conteúdo do token.
+- **Token MCP Docker.** Executar a mesma leitura do gateway na etapa protegida, com a imagem pinada,
+  o usuário do Compose e o bind de estado. A ausência do arquivo permite prosseguir. Uma recusa de
+  leitura ou validação impede a ativação da candidata. O arquivo permanece com seu dono, grupo, modo
+  e conteúdo. A disponibilidade do broker continua fora do critério de instalação.
+- **Raiz de projetos aprovada por Bill em 2026-12-14.** Na instalação, adoção, atualização e
+  reexecução, localizar `Work` no perfil do usuário do host. Criar somente se estiver ausente.
+  Reutilizar o diretório existente, vazio ou preenchido, preservando seus arquivos, subpastas,
+  propriedade e permissões. Cada projeto novo ocupa uma subpasta própria, como `~/Work/orcamento`.
+  No container, a mesma raiz fica em `/home/nanobot/Work`.
+- **Estado da instância.** `~/.percival` mantém configuração, credenciais, sessões e memória global.
+  `agents.defaults.workspace` continua sendo o workspace operacional, usado para inicialização e
+  memória. Projetos antigos permanecem onde estão e continuam selecionáveis conforme o fluxo atual.
+  Transferir projetos existentes requer uma migração explícita. O backup de estado cobre
+  `~/.percival` e o usuário administra o backup de `Work` separadamente.
+  [Contrato de runtime](../agent-runtime-contract.md#2-config-filesystem-and-credentials) ·
+  [Backup de estado](../../../positronic-bean-IaC/docs/state-backup.md#what-the-copy-carries)
+- **Orientação do agente.** O gateway anuncia a raiz efetiva ao modelo e disponibiliza a ferramenta
+  de criação. O `AGENTS.md` distribuído ganha uma orientação curta para workspaces novos. Arquivos
+  instalados e personalizados são preservados. Uma skill fica reservada para procedimentos
+  reutilizáveis de inicialização, como convenções de README, estrutura de diretórios ou configuração
+  de Git.
+- **Operação e distribuição.** O trabalho usa fixtures e ambientes descartáveis. A intervenção sobre
+  o token deste host, sua rotação, a criação ou alteração do grupo do broker e a operação dos
+  contêineres `percival-mcp-*` e `percival-fase3` ficam fora do plano. A tag `v0.2.1` permanece com
+  os bytes publicados. A próxima candidata segue o fluxo versionado do
+  [Plano 10](10-2026-12-11-percival-user-machine-install.md#fase-5--promover-os-artefatos-e-habilitar-a-página).
 
-A ausência do arquivo não é falha. Uma instalação nova, sem `mcp-docker/broker-token`, continua até o gateway. A falha de transporte do broker, com um token de permissão válida, também fica fora desta recusa: o broker não faz parte do Compose publicado.
+As escolhas de interface nas tarefas abaixo são propostas técnicas para implementação. Os caminhos,
+a preservação de dados e o comportamento aprovados acima são os critérios da entrega.
 
-A tag `v0.2.1` não se move. Os bytes publicados continuam sem esta checagem até uma release nova.
+## Ordem de implementação
 
-## Fora deste plano
+| Entrega | Responsável | Dependência |
+| --- | --- | --- |
+| Fase 0 · Checagem do token | Percival e IaC | A etapa da IaC consome a interface do produto. Segue em paralelo com o contrato de projetos. |
+| Fase 1 · Contrato da raiz | Percival | Define a configuração que o runtime e o Compose compartilham. |
+| Fases 2 e 3 · Criação, sessão e instruções | Percival | Usam a raiz efetiva da Fase 1. O prompt acompanha a disponibilidade da ferramenta da Fase 2. |
+| Fase 4 · Preparação e montagem no host | IaC | Pode começar com o contrato da Fase 1. A integração exige a imagem com as interfaces do token e da raiz. |
+| Fase 5 · Verificação e documentação | Percival e IaC | Exercita a mesma combinação de imagem, bundle e scripts candidata à distribuição. |
 
-- Regravar, girar ou ajustar o token que já está em `~/.percival` neste host.
-- Subir, reconciliar ou remover os contêineres `percival-mcp-*` e `percival-fase3`.
-- Fazer o instalador criar o grupo `65532` ou exportar `PERCIVAL_BROKER_TOKEN_GID`.
-- Tratar a ausência do broker como falha de instalação.
-- Mover a tag `v0.2.1` ou republicar os artefatos dessa tag.
+## Fase 0 — Validar o token antes da ativação
 
-## Tarefas
+- [ ] **0.1 · Expor a checagem local no produto.** Acrescentar uma operação de diagnóstico do CLI
+      que resolva `mcp-docker/broker-token` a partir da configuração selecionada, como o gateway, e
+      chame `BrokerClient.token()`. Definir um resultado estável com status e código de saída.
+      Distinguir `token-missing`, que permite prosseguir, de `token-permissions`,
+      `token-unreadable` e `token-invalid`, que recusam a candidata. Descartar o valor lido e
+      manter o segredo fora de argumentos, saída e logs. Reutilizar a regra do cliente e o GID
+      efetivo em vez de reproduzir a política na IaC.
+      [CLI MCP Docker](../../nanobot/cli/mcp_docker_f1.py) ·
+      [Testes atuais do token](../../tests/mcp_docker/test_broker_token.py)
+- [ ] **0.2 · Integrar à etapa protegida do instalador.** Após provar o bind de estado e antes de
+      `onboard`/`workspace sync`, da credencial e da partida da candidata, executar a operação em
+      um contêiner efêmero da imagem pinada. Usar o mesmo usuário e os mesmos parâmetros efetivos de
+      configuração e de grupo do gateway, com o estado montado para leitura e sem rede. Resultado
+      desconhecido ou falha na execução da checagem gera recusa com diagnóstico. Para token presente
+      e recusado, registrar `stage=state` e o motivo e orientar a reconciliação externa. Em uma
+      troca que já parou os escritores, propagar a falha ao rollback existente.
+      [Ordem da ativação](../../../positronic-bean-IaC/scripts/installation_record.py#L822) ·
+      [Recuperação](../../../positronic-bean-IaC/docs/recovery.md)
+- [ ] **0.3 · Provar a decisão nos dois pontos de entrada.** Exercitar no produto `0600` aceito,
+      `0640` aceito com GID dedicado, `0640` com outro GID recusado, ausência, leitura impossível e
+      conteúdo inválido. Provar que o comando conclui sem requisição de rede. Na instalação, usar
+      estado adotado e provar que a ausência e o token privado válido permitem a ativação com o
+      restante da etapa em ordem. Reproduzir a recusa por GID com fixture e verificar
+      `result=refused`, candidata fora de execução e token intacto. Na atualização, verificar a
+      preservação ou restauração do gateway anterior conforme a etapa da recusa.
 
-- [ ] **Produto.** Expor uma saída estável da leitura já implementada em `BrokerClient.token()`, sem abrir o broker e sem escrever o arquivo. A saída nomeia o motivo `token-permissions` quando a regra falha, e distingue arquivo ausente de arquivo ilegível. O teste cobre `0600` aceito, `0640` com o gid configurado aceito, e `0640` com outro gid recusado antes de qualquer rede.
-- [ ] **IaC.** Na etapa de estado, depois da prova do bind e antes da credencial e do gateway, rodar essa leitura no container de uso único da imagem pinada, com o usuário do Compose. Arquivo ausente segue a instalação. `token-permissions` e arquivo ilegível recusam com estágio identificável e uma ação que manda reconciliar o token por fora. O instalador não muda o arquivo.
-- [ ] **Prova.** Um ensaio com estado adotado e token `0640` num gid que não é o do gateway termina em `result=refused`, sem gateway e sem alteração do arquivo. Um estado adotado sem o arquivo, e outro com token `0600` do uid do gateway, continuam até a ativação quando o restante da etapa passa.
-- [ ] **Registro.** Documentar a recusa ao lado do contrato de estado da instalação. O README do produto só muda quando a release que contém a checagem existir. Até lá, a página de instalação não promete essa proteção.
+## Fase 1 — Configurar a raiz de projetos no gateway
 
-## Repositórios
+- [ ] **1.1 · Fixar o contrato de configuração.** Definir no schema um campo opcional para a raiz de
+      projetos e sua forma de injeção pelo Compose. A receita da distribuição fornece
+      `/home/nanobot/Work` em tempo de execução, preservando os bytes de `config.json` adotado. Uma
+      forma de implementação é um override do instalador lido explicitamente pelo carregador com
+      precedência sobre o valor de arquivo nessa receita. Provar o caso de configuração já
+      existente. Esse caminho do carregador usa `Config.model_validate(data)` e precisa de teste
+      próprio para o override. Registrar campo, precedência e resolução de caminho no contrato de
+      runtime. [Schema](../../nanobot/config/schema.py#L120) ·
+      [Carregador](../../nanobot/config/loader.py#L46)
+- [ ] **1.2 · Resolver a raiz efetiva no runtime.** Validar o caminho no filesystem que o gateway
+      vê. Exigir um diretório existente, acessível ao processo e distinto das árvores operacionais e
+      de estado, sem sobrepor suas fronteiras. O instalador prepara a raiz do host. O gateway
+      consome a raiz existente. Uma sessão sem projeto selecionado começa no workspace operacional.
+      O gateway retorna um diagnóstico de configuração ou acesso se ela foi configurada e está
+      indisponível. Usar a mesma raiz validada para registrar a ferramenta, montar o prompt e
+      resolver destinos. Uma falha de acesso posterior deve produzir erro da operação, inclusive se
+      o bind desaparecer.
+- [ ] **1.3 · Preservar a configuração anterior.** Exercitar arquivo legado sem a nova opção,
+      execução com a raiz desabilitada e imagem nova com receita antiga. Nesses casos, o agente
+      mantém o workspace atual e o seletor de projetos existentes. Exercitar também configuração
+      adotada com a raiz injetada pela receita nova e verificar que `onboard` e `workspace sync`
+      continuam trabalhando no workspace de estado.
+      [Inicialização do estado](../../../positronic-bean-IaC/scripts/installation_record.py#L587)
 
-| Peça | Onde |
+## Fase 2 — Criar projetos e vincular a sessão
+
+- [ ] **2.1 · Registrar a ferramenta no gateway.** Expor uma operação de criação que recebe apenas o
+      nome do projeto, como `orcamento`. Aceitar um único componente de diretório. Definir limites
+      e recusar nomes vazios, caminhos absolutos, separadores, travessia e nomes incompatíveis com
+      os hosts suportados. A resposta informa o nome e o caminho efetivo em caso de sucesso ou um
+      motivo acionável em caso de recusa. Registrar a ferramenta somente quando o contexto do turno
+      oferecer a capacidade e puder aplicar o escopo. A WebUI e o TUI conectados ao gateway usam o
+      mesmo runtime. A ação cria a pasta e seleciona o projeto. A escrita de README e demais
+      arquivos segue pelas ferramentas existentes.
+      [Registro de ferramentas](../../nanobot/agent/loop.py#L618)
+- [ ] **2.2 · Conter a criação e tratar concorrência.** Validar o pai efetivo contra a raiz
+      configurada e as regras existentes de acesso. Criar exclusivamente um diretório filho, com uma
+      operação atômica que distingue criação de colisão. Tratar diretório, arquivo e link
+      preexistentes como colisão, preservando o destino. A criação também precisa respeitar a
+      fronteira da raiz quando o diretório ou destino é substituído durante a operação. Em repetição
+      ou disputa pelo mesmo nome, só a chamada que criou a pasta seleciona o projeto. A outra recebe
+      a orientação para abrir o projeto existente ou escolher outro nome. Manter o modo de acesso do
+      turno e as proteções de filesystem, shell e sandbox.
+      [Política de escopo](../../nanobot/security/workspace_access.py#L239) ·
+      [Regras de caminho](../../.agent/security.md#workspace-restriction)
+- [ ] **2.3 · Trocar o escopo antes das próximas ferramentas.** Hoje o turno fixa o escopo na
+      entrada, e o executor pode paralelizar chamadas independentes. Usar a divisão existente de
+      lotes para que a criação rode isolada e as chamadas posteriores só comecem após a transição.
+      Atualizar o contexto do turno no executor antes de criar tarefas filhas. A escrita relativa e
+      o shell devem usar o projeto novo, e a próxima invocação do modelo deve refletir esse projeto.
+      Se a criação falhar, manter o escopo anterior e devolver ao modelo o erro sem executar as
+      escritas ou o shell que dependiam da criação naquela resposta. Provar que outro turno
+      simultâneo conserva seu próprio escopo.
+      [Escopo inicial do turno](../../nanobot/agent/loop.py#L1207) ·
+      [Particionamento de lotes](../../nanobot/agent/tools/execution.py#L294)
+- [ ] **2.4 · Salvar e publicar o escopo.** Usar os metadados existentes de sessão para registrar o
+      caminho e o modo de acesso quando a política permite persistência. Seguir o ciclo de gravação
+      do gateway, inclusive checkpoints e encerramento. Se a criação já foi confirmada e uma escrita
+      posterior falhar, conservar o projeto criado e seu escopo para a próxima tentativa. Turnos sem
+      persistência seguem sua política de sessão, e permissões enviadas por outro turno ou cliente
+      continuam passando pela validação existente. Conferir que uma mensagem enfileirada ou uma
+      atualização tardia do cliente não sobrescreve a seleção com um caminho antigo. Publicar o
+      escopo efetivo pelo transporte existente de atualização da sessão, preservando o seletor para
+      projetos antigos. [Escopo por turno](../../nanobot/security/workspace_access.py#L128) ·
+      [Coordenador WebSocket](../../nanobot/session/webui_turns.py#L569) ·
+      [Metadados na WebUI](../../nanobot/webui/workspaces.py#L363)
+
+## Fase 3 — Orientar o modelo e atualizar o template
+
+- [ ] **3.1 · Incluir a instrução no prompt de sistema.** Quando a ferramenta estiver disponível
+      naquele turno, informar a raiz efetiva que o modelo e as ferramentas veem. Orientar o modelo a
+      chamar a ferramenta em pedidos de projeto novo sem pasta indicada, a aguardar o resultado
+      antes de escrever e a continuar no diretório ativo em pedidos de retomada. Preservar a seleção
+      explícita de um projeto existente. Quando houver troca de escopo, refletir o caminho novo no
+      bloco de projeto ativo e nos caminhos relativos. Conferir que instrução e ferramenta são
+      habilitadas juntas e que o prompt não anuncia um caminho do host inacessível ao gateway.
+      [Montagem do prompt](../../nanobot/agent/context.py#L101)
+- [ ] **3.2 · Atualizar a cópia distribuída de `AGENTS.md`.** Mencionar brevemente a ferramenta e
+      `~/Work` como padrão no host da instalação Docker. O texto usa a raiz efetiva informada pelo
+      gateway quando disponível e preserva o padrão de outros runtimes. Exercitar instalação nova,
+      reexecução com o template antigo e atualização com arquivo personalizado, sem substituir
+      cópias instaladas. O carregador pode omitir a cópia que coincide com o template atual. Por
+      isso a instrução necessária ao modelo vem do prompt e funciona também para sessões com
+      `AGENTS.md` antigo. Conferir se a mudança do template altera o tratamento da cópia padrão
+      anterior pelo carregador e validar a instrução resultante.
+      [Template do agente](../../nanobot/templates/AGENTS.md) ·
+      [Carregamento de documentos](../../nanobot/agent/context.py#L194) ·
+      [Sincronização de templates](../../nanobot/utils/helpers.py#L967)
+
+## Fase 4 — Preparar, montar e preservar `Work` na instalação
+
+- [ ] **4.1 · Resolver e preparar no host.** Resolver uma vez o caminho absoluto do perfil nativo da
+      conta, pelas fontes Python compartilhadas entre Bash e PowerShell. No Windows, usar o perfil
+      nativo entregue ao Docker Desktop. Manter a resolução e a renderização sem efeitos e limitar a
+      criação à etapa protegida. Criar a pasta sob a conta da instalação apenas se estiver ausente e
+      revalidar se outro processo a criar no intervalo. Reutilizar diretórios existentes com seu
+      conteúdo e metadados de acesso. Tratar arquivo, link ou junction em `Work` como conflito de
+      caminho quando desviarem da raiz esperada, preservando o objeto encontrado. A inspeção do
+      instalador continua somente leitura.
+      [Bootstrap compartilhado](../../../positronic-bean-IaC/scripts/install_bootstrap.py) ·
+      [Preparação protegida](../../../positronic-bean-IaC/scripts/installation_record.py#L822)
+- [ ] **4.2 · Renderizar e validar a receita.** Substituir a validação que hoje exige um único bind
+      pela validação dos dois binds esperados, de estado e de projetos, em gateway e perfil CLI.
+      Para `Work`, exigir origem absoluta do host, destino `/home/nanobot/Work`, leitura e escrita
+      e `create_host_path: false`. Manter a pinagem de imagem, o usuário e os outros limites do
+      Compose. Injetar a configuração definida na Fase 1 apontando para o destino interno. Verificar
+      que caminhos com espaços, drive e barras do Windows preservam a origem prevista após
+      `docker compose config`.
+      [Renderização e validação](../../../positronic-bean-IaC/scripts/distribution_compose.py)
+- [ ] **4.3 · Provar acesso efetivo antes da troca.** Usar a imagem pinada, o Engine selecionado e o
+      UID:GID efetivo da receita. Provar que o container lê um dado escrito pelo host e que o host
+      lê o dado gravado pelo container em `Work`. Reservar arquivos ou diretório temporário
+      exclusivos para a prova e remover apenas o que a prova criou, inclusive em falha. Recusar
+      caminho inválido, bind indisponível ou acesso insuficiente antes de iniciar a candidata e,
+      numa atualização, antes de parar o gateway anterior quando a prova independe da parada.
+      Informar se o problema está no caminho, nas permissões ou no acesso do Docker ao diretório.
+      Preservar os arquivos existentes e usar o bind de estado para a checagem do token.
+      [Prova atual do bind de estado](../../../positronic-bean-IaC/scripts/installation_record.py#L498)
+- [ ] **4.4 · Correlacionar ativação e retomada com a receita.** Estender a prova de saúde para
+      conferir no contêiner inspecionado origem, destino e escrita do bind de projetos esperado para
+      a candidata. Aplicar a verificação à instalação normal, à candidata em execução sem registro
+      concluído e ao caso em que o registro já nomeia a candidata. Divergência pede reconciliação e
+      impede concluir a tentativa como ativada. Preservar a receita validada por geração e usar essa
+      receita como fonte da expectativa no rollback ou `recover`. A receita antiga com apenas o
+      bind de estado continua recuperável. A recuperação com receita nova valida também o bind de
+      projetos. Preservar `Work` na troca, na restauração de `~/.percival` e na retirada do core.
+      [Conferência do contêiner](../../../positronic-bean-IaC/scripts/health_gate.py#L345) ·
+      [Retomada](../../../positronic-bean-IaC/scripts/installation_record.py#L1044) ·
+      [Receitas por geração](../../../positronic-bean-IaC/docs/deployment-lock.md)
+- [ ] **4.5 · Gerar e verificar as duas entradas.** Regenerar os assets Bash e PowerShell no fluxo
+      da IaC. Rodar `build_install_assets.py --check` e os testes afetados de Compose, etapa
+      protegida, saúde, registro, recuperação e assets. Exercitar as entradas com perfis
+      descartáveis, com espaço no caminho e com resolução nativa no runner Windows. Conferir que os
+      dois assets e o bundle invocam o mesmo contrato do produto.
+      [Gerador de assets](../../../positronic-bean-IaC/scripts/build_install_assets.py) ·
+      [Testes do instalador](../../../positronic-bean-IaC/tests/test_installation_record.py)
+
+## Fase 5 — Verificar e documentar a candidata
+
+- [ ] **5.1 · Exercitar o gateway pelos pontos de entrada normais.** Usar um provedor de teste
+      determinístico para emitir criação e escrita no mesmo lote, validar o diretório efetivo das
+      ferramentas e verificar a instrução de sistema antes e depois da troca. Cobrir colisão,
+      destino inválido, escopo anterior após falha, isolamento entre sessões e reabertura de sessão
+      persistida. Conferir seleção de projeto existente, execução sem a opção e o comportamento com
+      `AGENTS.md` padrão anterior, atual e personalizado. Reusar as suítes afetadas de configuração,
+      executor, escopo, prompt e sessão.
+      [Testes do executor](../../tests/agent/test_runner_tool_execution.py) ·
+      [Escopo de mensagens enfileiradas](../../tests/agent/test_queued_workspace_authority.py)
+- [ ] **5.2 · Fazer o ensaio ponta a ponta.** Na candidata instalada em perfil descartável, pedir
+      “Crie um projeto chamado orcamento e escreva um README”, sem fornecer caminho. Conferir que o
+      gateway chamou a ferramenta, registrou o escopo da conversa e gravou
+      `~/Work/orcamento/README.md` no host no mesmo turno. Recriar o gateway e reexecutar o
+      instalador. Na mesma conversa, pedir “Atualize o README” e conferir o mesmo arquivo do host. A
+      WebUI e o TUI devem exibir ou retomar o escopo retornado pelo gateway pelo transporte
+      existente. Fazer uma criação real e comprovar a retomada em ambos os clientes sem duplicar a
+      instalação.
+- [ ] **5.3 · Executar os cenários de instalação e recuperação abaixo.** Capturar antes e depois o
+      conteúdo e a identidade do diretório e dos arquivos sentinela, a propriedade e as permissões
+      ou ACLs disponíveis no host. Verificar que sobras de probes, caminhos extras e alterações nos
+      arquivos preexistentes estão ausentes. Usar o resultado da prova para documentar as diferenças
+      observadas por plataforma.
+- [ ] **5.4 · Vincular evidência à candidata.** Registrar revisões de Percival e IaC, manifesto OCI
+      e plataforma, identificação do bundle, hashes dos dois scripts e host/Engine de cada ensaio.
+      Reusar a
+      [matriz do Plano 10](10-2026-12-11-percival-user-machine-install.md#fase-4--matriz-e-critérios-de-liberação)
+      . O Engine Linux descartável prova bind, atualização e rollback reais. Runners Bash e
+      PowerShell provam os adaptadores e assets. Em hosts Docker Desktop disponíveis, provar o bind
+      real com perfil nativo, registrar backend e indicar pendências quando não houver ambiente.
+      Reusar a mesma evidência quando ela cobre o mesmo artefato e contrato.
+- [ ] **5.5 · Atualizar a documentação da candidata.** Registrar a checagem do token no contrato de
+      estado e a raiz, a ferramenta e as regras de persistência no contrato de runtime. Atualizar o
+      guia de instalação com exemplos de criação e retomada, os caminhos do host e do container, a
+      preservação de `Work`, o diagnóstico de falhas e o escopo de backup. O README e a página de
+      instalação passam a anunciar essas capacidades quando houver uma versão publicada que as
+      entregue.
+      [Contrato de estado da IaC](../../../positronic-bean-IaC/docs/installation-record.md) ·
+      [Contrato de runtime do Percival](../agent-runtime-contract.md)
+
+### Cenários da candidata
+
+| Cenário | Resultado a demonstrar |
 | --- | --- |
-| Regra do token | `nanobot/mcp_docker/client.py` |
-| Etapa de estado | `positronic-bean-IaC/scripts/installation_record.py` |
-| Assets publicados | gerados de novo a partir dessa etapa; a tag `v0.2.1` permanece |
+| Primeira instalação com `Work` ausente | Cria o diretório no perfil correto, prova o acesso pelo uid/gid da receita e ativa o gateway com os dois binds. |
+| Primeira instalação com `Work` vazio e, em outra fixture, com `Work` preenchido | Reutiliza o diretório. Na fixture preenchida, todos os sentinelas, subpastas e permissões observadas são preservados. |
+| Adoção de estado com token ausente, válido e recusado | Os dois primeiros prosseguem quando as outras condições passam. A recusa identifica o motivo na etapa de estado, deixa a candidata fora de execução e conserva o token. |
+| `Work` ocupado por arquivo ou inacessível ao usuário do Compose | Recusa antes de ativar a candidata, preserva o caminho e fornece diagnóstico de correção. |
+| Atualização de receita anterior com `Work` preenchido | Ativa a receita nova usando a mesma pasta, mantém os sentinelas e preserva configuração, credencial e sessões. Abrir um projeto antigo continua funcionando para os caminhos acessíveis ao runtime. |
+| Reexecução e retomada de candidata já em execução | Conserva os projetos e comprova o bind da receita esperada antes de concluir ou confirmar a ativação. Exercitar também a divergência do bind. |
+| Falha após interromper os escritores e rollback | Recupera a receita anterior, comprova sua saúde e preserva `Work`. Cobrir recuperação com receita de um bind e com receita de dois binds. |
+
+Fechar o plano com os resultados das Fases 0 a 5 e as pendências por plataforma. A promoção da
+versão usa o registro e o fluxo do Plano 10.
