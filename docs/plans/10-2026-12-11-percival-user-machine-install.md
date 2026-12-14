@@ -1,6 +1,6 @@
 # Percival 10 — Implementação da instalação na máquina do usuário
 
-**Data** 2026-12-11 · **Estado** aberto, Fases 0 a 2 concluídas, Fase 3 em andamento — primeira task executada em 13/12 com a candidata `0.2.1-614298e` e segunda, terceira, quarta, quinta e sexta tasks executadas em 13/12 com a candidata `0.2.1-921caf9` —, Fase 3.1 concluída (T1 a T13), Fase 4 executada em 13/12 no Linux acessível (homologação Mac e Windows com Docker Desktop em aberto), Fase 5 executada em 13/12 para a promoção dos artefatos, com a página do produto de fora deste pedido. Revisão de 13/12 do código da Fase 3.1 corrigiu a classificação do contrato e a prova de ativação; o diff está na árvore da IaC e ainda não tem commit.
+**Data** 2026-12-11 · **Estado** aberto, Fases 0 a 3 concluídas — primeira task da Fase 3 em 13/12 com a candidata `0.2.1-614298e` e as tasks seguintes no mesmo dia com `0.2.1-921caf9` —, Fase 3.1 concluída (T1 a T13), Fase 4 executada em 13/12 no Linux acessível (homologação Mac e Windows com Docker Desktop em aberto), Fase 5 executada em 13/12 para a promoção dos artefatos. As tarefas da página saíram deste plano em 13/12 e vivem em [percival-publicar-comando.md](../../../pblabs-landing-pages/docs/plans/percival-publicar-comando.md). A revisão da classificação e da ativação está no commit da IaC `a7024bd`. Uma revisão posterior do instalador, no mesmo dia, está em `ff67df1` e ainda não foi republicada na tag `v0.2.1`.
 
 **Revisão técnica** 2026-12-11, a partir dos checkouts locais registrados abaixo
 
@@ -62,7 +62,7 @@ dentro de um item executado está anotado no próprio item. Os pontos em aberto
 das [restrições da Fase 0](#restrições-e-decisões-abertas-observadas-na-fase-0)
 continuam valendo e não são fechados por esta conclusão.
 
-**Fase 3 em andamento.** A segunda, a terceira, a quarta e a quinta task
+**Fase 3 concluída.** A segunda, a terceira, a quarta e a quinta task
 rodaram pelo instalador, no Engine descartável, com a candidata
 `0.2.1-921caf9`: a troca com backup verificado e classificação por contrato,
 a ativação com prova de identidade, portas e dados, a injeção das cinco
@@ -110,7 +110,7 @@ rege a aprovação da candidata exata.
 |---|---|
 | `nanobot` | Imagem, contrato, smoke do gateway/CLI, evidência por SHA e rotina de promoção Docker Hub. |
 | `positronic-bean-IaC` | Entradas Bash/PowerShell, bootstrap compartilhado, bundle, Compose de distribuição, instalação e recuperação. |
-| `pblabs-landing-pages` | Comandos versionados e limites de validação no diálogo e na FAQ de `/ptbr`, quando autorizada a troca do aviso. |
+| `pblabs-landing-pages` | Comandos versionados e limites de validação no diálogo e na FAQ de `/ptbr`. A execução está em [percival-publicar-comando.md](../../../pblabs-landing-pages/docs/plans/percival-publicar-comando.md) e espera a autorização de Bill para trocar o aviso. |
 
 Fases próprias cobrem broker/MCP, VPS, migração de `~/.nanobot` e
 distribuição PyPI ou TUI. O Docker Engine ou Docker Desktop é um pré-requisito
@@ -132,7 +132,7 @@ checkout da distribuição Docker.
 | CI do produto | O job `docker` constrói gateway e broker `linux/amd64`, executa verificações da imagem e guarda manifestos locais, SBOM e resultados. O smoke I2 exige gateway e broker e usa um Engine descartável com overlays de fixture. [CI](../../.github/workflows/ci.yml) · [Smoke I2](../../scripts/percival-i2-runtime-smoke.py) | Guardar o artefato promovível e testar a composição de distribuição pelo instalador. O checkout não tem workflow de promoção Docker Hub para o core; por decisão de Bill em 11/12 a rotina vive em `p-bean-labs/positronic-apps`, que está vazio, e publica em `docker.io/pbeanlabs/percival`. |
 | Bundle e preflight | `bootstrap/install.sh` exige checkout, invoca `bundle.py` (schema 1, entrada Bash) e delega a `preflight.py`. O preflight lê o Engine do ambiente, valida ou cria o claim antes do writer e remove o writer pelo nome. Fixtures usam dublês de Docker e `gh`. [Bootstrap](../../../positronic-bean-IaC/bootstrap/install.sh) · [Verificador](../../../positronic-bean-IaC/scripts/bundle.py) · [Preflight](../../../positronic-bean-IaC/scripts/preflight.py) · [Fixtures](../../../positronic-bean-IaC/tests/test_preflight.py) | Criar os dois assets autônomos e o empacotador, estender o verificador e adaptar o preflight compartilhado a um Engine fixado e à exclusão comprovada. Definir o registro e a recuperação do core na IaC. O repositório do bundle está definido, é SHA-256 e o workflow atestador ainda não existe. |
 | Ambiente de ensaio | `scripts/percival-disposable-env.sh` cria HOME descartável e Engine `docker:27.5.1-dind` fixado por digest, com socket Unix no host e o HOME montado no mesmo caminho dentro do container; `up`, `status` e `down` falam sempre com o daemon externo. [Fixture](../../scripts/percival-disposable-env.sh) | Usar o fixture em todo ensaio com mutação, com verificação fail-fast antes da primeira escrita. Por decisão de Bill em 11/12, o Percival vivo desta máquina é removido antes dos ensaios que usam as portas do core, o bootstrap aceita a faixa do produto (`>= 3.11`), o ShellCheck roda em container fixado e o `.venv` do checkout é recriado. |
-| Página | `/ptbr` usa `Download.astro` com aviso e contagem regressiva para 15/01/2027. O schema de conteúdo modela a seção de pré-lançamento. [Seção](../../../pblabs-landing-pages/percival/src/components/sections/Download.astro) · [Schema](../../../pblabs-landing-pages/percival/src/lib/content-schema.ts) · [FAQ](../../../pblabs-landing-pages/percival/src/data/percival/faq.ts) | Acrescentar os dados por alvo, a interação de seleção e cópia e os testes de `/ptbr` na etapa autorizada. |
+| Página | `/ptbr` usa `Download.astro` com aviso e contagem regressiva para 15/01/2027. O schema de conteúdo modela a seção de pré-lançamento. [Seção](../../../pblabs-landing-pages/percival/src/components/sections/Download.astro) · [Schema](../../../pblabs-landing-pages/percival/src/lib/content-schema.ts) · [FAQ](../../../pblabs-landing-pages/percival/src/data/percival/faq.ts) | A troca do aviso está em [percival-publicar-comando.md](../../../pblabs-landing-pages/docs/plans/percival-publicar-comando.md). |
 
 ## Fase 0 — Fixar base e preparar os repositórios
 
@@ -1351,20 +1351,12 @@ aqui fica o detalhe da execução na promoção.
   com aqueles bytes. O download público precisa de evidência própria.
   [Execução do Plano 01](../../../positronic-bean-IaC/docs/plans/01-positronic-instalacao-maquina-usuario.md#execução-registrada)
   **Concluída em 13/12** no Plano 02 e em `docs/releasing.md`. A referência
-  no site fica de fora: este pedido excluiu a página do produto.
-- [ ] Após Bill autorizar a troca do aviso, atualizar `Download.astro`, o
-  schema de conteúdo, `ptbr.md` e a FAQ conforme o Plano 02. Cada alvo
-  com asset publicado recebe comando, URL de tag, SHA-256, referência
-  OCI, requisitos de host e próximo passo na WebUI. A página informa a
-  cobertura parcial de Docker Desktop onde se aplicar. O user agent
-  sugere a aba e o instalador valida o host.
-- [ ] Conferir foco, Escape, seleção da aba e cópia pelo teclado. Em
-  diretório descartável, executar
-  a aquisição e a conferência de hash a partir dos comandos copiados.
-  Rodar `pnpm --filter @pblabs/percival` com `check`, `run audit`, `build`
-  e `test` para a interação alterada.
-  **Fora deste pedido.** A página em percival.positronicbean.com não foi
-  alterada.
+  no site saiu deste plano no mesmo dia.
+- **Página.** `Download.astro`, o schema, `ptbr.md`, a FAQ, o percurso de
+  teclado e o `pnpm` do app `percival` passaram em 13/12 para
+  [percival-publicar-comando.md](../../../pblabs-landing-pages/docs/plans/percival-publicar-comando.md).
+  A troca do aviso continua dependendo da autorização de Bill. A página em
+  percival.positronicbean.com não foi alterada.
 
 ## Registro de execução
 
@@ -5105,8 +5097,11 @@ mostraram falha que mudasse o comportamento prometido.
 | A prova de ativação ignorava digest vazio e container sem id | `scripts/activation.py` | Uma ativação sem essas duas identidades podia substituir o registro saudável | Os dois casos recusam e o registro anterior permanece |
 
 Os assets `bootstrap/install-percival.sh` e `bootstrap/install-percival.ps1`
-foram regenerados com essas correções. A correção está na árvore de trabalho
-da IaC e ainda não tem commit. O produto não mudou nesta revisão.
+foram regenerados com essas correções. A correção está no commit da IaC
+`a7024bd` (`fix(state): require every written schema version and a proved activation`).
+O produto não mudou nesta revisão. A prova de ativação desse commit recusa
+digest observado vazio e container sem id. O digest alvo vazio ficou para a
+revisão seguinte.
 
 **Prova**
 
@@ -5119,7 +5114,33 @@ parcial, o schema duplicado, o digest ausente e o container sem id.
 **O que não foi executado**
 
 A suíte completa `discover -s tests` não foi reexecutada depois da correção.
-Não houve ensaio no Engine descartável. Nada foi enviado a qualquer remoto.
+Não houve ensaio no Engine descartável. Nada foi enviado a qualquer remoto
+nesta revisão.
+
+## Fase 3.1 — Revisão do backup e da recuperação — 2026-12-13
+
+Auditoria posterior do instalador, depois da promoção da tag `v0.2.1`.
+Quatro falhas estavam no caminho da troca e da recuperação. A classificação
+de `a7024bd` e a ordem parar-escritores-depois-backup permaneceram como o
+plano pede.
+
+| Defeito | Onde | Efeito | Correção |
+|---|---|---|---|
+| Uma tentativa retomada reescrevia `backup_path` e `classification` vazios | `scripts/deployment_lock.py` | Uma queda entre `begin_attempt` e o registro do backup fazia a retomada seguinte copiar o estado já alterado por cima do backup verificado | Com retomada e campo vazio, os dois valores já gravados permanecem |
+| `backup()` apagava a geração antes do `rename` da cópia nova | `scripts/state_backup.py` | Uma queda nessa janela não deixava backup | A geração atual vai para `.replaced-<pid>` até a cópia nova estar no lugar |
+| Um registro ilegível era tratado como instalação ausente | `scripts/installation_record.py` | O stage podia seguir e substituir o arquivo | `invalid` e `unreadable` recusam antes da instalação |
+| `verify` pulava o digest quando o alvo vinha vazio | `scripts/activation.py` | Qualquer digest observado passava | Alvo vazio recusa, com o texto `no digest` |
+| `recover()` sem diretório de backup lia o estado vivo como compatível | `scripts/recovery.py` | A recuperação podia parar os escritores sem manifesto para comparar | Recusa antes de parar qualquer coisa e nomeia `docs/recovery.md` |
+
+O commit da IaC é `ff67df1` (`fix(install): keep a verified backup and refuse an unproved recovery`). Os dois assets de bootstrap foram regenerados nesse commit. O produto não mudou. A tag `v0.2.1` e os bytes publicados continuam nos hashes da [Fase 4](#fase-4--matriz-no-linux-acessível--2026-12-13), anteriores a este commit.
+
+**Prova**
+
+`python3 -m unittest` sobre `test_activation`, `test_deployment_lock`, `test_state_backup`, `test_recovery`, `test_installation_record` e `test_state_contract`: 150 testes, exit 0. Em seguida `test_install_assets` e `test_lifecycle`: 79 testes, 10 pulados (`pwsh`), exit 0. `build_install_assets.py --check` limpo.
+
+**O que não foi executado**
+
+`discover -s tests` não foi reexecutado. Não houve ensaio no Engine descartável. `basedpyright` não rodou. A tag `v0.2.1` não foi movida e os artefatos publicados não foram substituídos.
 
 ## Fase 3.1 — T12, a candidata 0.2.1-51c3375 — 2026-12-13
 
@@ -5256,9 +5277,10 @@ operador. Nada foi enviado a nenhum remoto.
 
 ## Fase 5 — Promoção dos artefatos — 2026-12-13
 
-Este pedido executou a promoção e excluiu a página em
-percival.positronicbean.com. `Download.astro`, o schema, `ptbr.md` e a FAQ
-não foram alterados.
+Este pedido executou a promoção. A página em percival.positronicbean.com
+não foi alterada. Em 13/12 as tarefas de `Download.astro`, schema, `ptbr.md`,
+FAQ, teclado e `pnpm` saíram daqui e foram para
+[percival-publicar-comando.md](../../../pblabs-landing-pages/docs/plans/percival-publicar-comando.md).
 
 | Peça | Resultado |
 |---|---|
@@ -5284,6 +5306,7 @@ workflow e `refs/tags/v0.2.1`. O `curl` público do script passou no
 `sha256sum -c`.
 
 O ambiente protegido e a leitura da política de Actions continuam em 403
-para `bill-kopp-ai-dev`. A revisão B13 do histórico, a descrição pública do
-repositório e a página do produto continuam abertas. A recuperação entre
-esta candidata e outra imagem não foi repetida.
+para `bill-kopp-ai-dev`. A revisão B13 do histórico e a descrição pública do
+repositório continuam abertas. A página do produto tem plano próprio e
+continua no aviso de pré-lançamento. A recuperação entre esta candidata e
+outra imagem não foi repetida.
