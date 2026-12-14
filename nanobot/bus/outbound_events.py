@@ -84,6 +84,7 @@ class GoalStateSyncEvent(AgentEvent):
 @dataclass(frozen=True)
 class SessionUpdatedEvent(AgentEvent):
     scope: str | None = None
+    workspace_scope: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)

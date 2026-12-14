@@ -1,6 +1,6 @@
 # Percival 11 — Validar o token MCP Docker e preparar `~/Work` na instalação
 
-**Data** 2026-12-13 · **Estado** aberto — Fases 0 e 1 fechadas em 2026-12-14 ([Registro de execução](#registro-de-execução))
+**Data** 2026-12-13 · **Estado** aberto — Fases 0, 1 e 2 fechadas em 2026-12-14 ([Registro de execução](#registro-de-execução))
 
 Uma instalação por Docker deve detectar um token MCP Docker ilegível para o gateway antes de ativar
 a candidata. O mesmo instalador deve preparar `~/Work` como raiz padrão dos projetos. Na WebUI e no
@@ -132,7 +132,7 @@ a preservação de dados e o comportamento aprovados acima são os critérios da
 
 ## Fase 2 — Criar projetos e vincular a sessão
 
-- [ ] **2.1 · Registrar a ferramenta no gateway.** Expor uma operação de criação que recebe apenas o
+- [x] **2.1 · Registrar a ferramenta no gateway.** Expor uma operação de criação que recebe apenas o
       nome do projeto, como `orcamento`. Aceitar um único componente de diretório. Definir limites
       e recusar nomes vazios, caminhos absolutos, separadores, travessia e nomes incompatíveis com
       os hosts suportados. A resposta informa o nome e o caminho efetivo em caso de sucesso ou um
@@ -141,7 +141,7 @@ a preservação de dados e o comportamento aprovados acima são os critérios da
       mesmo runtime. A ação cria a pasta e seleciona o projeto. A escrita de README e demais
       arquivos segue pelas ferramentas existentes.
       [Registro de ferramentas](../../nanobot/agent/loop.py#L618)
-- [ ] **2.2 · Conter a criação e tratar concorrência.** Validar o pai efetivo contra a raiz
+- [x] **2.2 · Conter a criação e tratar concorrência.** Validar o pai efetivo contra a raiz
       configurada e as regras existentes de acesso. Criar exclusivamente um diretório filho, com uma
       operação atômica que distingue criação de colisão. Tratar diretório, arquivo e link
       preexistentes como colisão, preservando o destino. A criação também precisa respeitar a
@@ -151,7 +151,7 @@ a preservação de dados e o comportamento aprovados acima são os critérios da
       turno e as proteções de filesystem, shell e sandbox.
       [Política de escopo](../../nanobot/security/workspace_access.py#L239) ·
       [Regras de caminho](../../.agent/security.md#workspace-restriction)
-- [ ] **2.3 · Trocar o escopo antes das próximas ferramentas.** Hoje o turno fixa o escopo na
+- [x] **2.3 · Trocar o escopo antes das próximas ferramentas.** Hoje o turno fixa o escopo na
       entrada, e o executor pode paralelizar chamadas independentes. Usar a divisão existente de
       lotes para que a criação rode isolada e as chamadas posteriores só comecem após a transição.
       Atualizar o contexto do turno no executor antes de criar tarefas filhas. A escrita relativa e
@@ -161,7 +161,7 @@ a preservação de dados e o comportamento aprovados acima são os critérios da
       simultâneo conserva seu próprio escopo.
       [Escopo inicial do turno](../../nanobot/agent/loop.py#L1207) ·
       [Particionamento de lotes](../../nanobot/agent/tools/execution.py#L294)
-- [ ] **2.4 · Salvar e publicar o escopo.** Usar os metadados existentes de sessão para registrar o
+- [x] **2.4 · Salvar e publicar o escopo.** Usar os metadados existentes de sessão para registrar o
       caminho e o modo de acesso quando a política permite persistência. Seguir o ciclo de gravação
       do gateway, inclusive checkpoints e encerramento. Se a criação já foi confirmada e uma escrita
       posterior falhar, conservar o projeto criado e seu escopo para a próxima tentativa. Turnos sem
@@ -392,3 +392,23 @@ sem coincidir nem conter o workspace operacional ou o estado, e sem estar dentro
 Diretório ausente, arquivo, acesso negado ou sobreposição devolvem diagnóstico. `onboard
 --refresh` e `workspace sync` seguem no workspace de estado; o sync não altera os bytes
 adotados. Contrato em `docs/agent-runtime-contract.md`. A montagem no Compose fica na Fase 4.
+
+### Fase 2 — Criar projetos e vincular a sessão (2026-12-14)
+
+`create_project` recebe só o nome e aparece no turno quando a raiz efetiva está
+disponível, o canal é `websocket` e a sessão não desabilitou a ferramenta. A
+criação usa `mkdir` no descritor da raiz. Diretório, arquivo ou link já
+existentes ficam intactos e a chamada perdedora não seleciona o projeto. Se a
+raiz muda durante a operação, o diretório criado é removido e o escopo anterior
+permanece. A ferramenta roda sozinha no lote. Depois do sucesso, o executor
+rebinda o escopo antes das ferramentas seguintes, a escrita relativa cai no
+projeto novo e o bloco `Current Project` da próxima invocação aponta para ele.
+Se a criação falha, `write_file`, `edit_file`, `apply_patch` e `exec` posteriores
+da mesma resposta não rodam. Outro turno conserva o próprio escopo.
+
+A seleção grava `workspace_scope` com `revision` crescente quando a sessão
+permite persistência, segue o checkpoint do gateway e sai em `session_updated`
+com o escopo efetivo. Mensagem ou `set_workspace_scope` com revisão mais antiga
+não substitui essa seleção. O seletor continua valendo quando envia a revisão
+atual. Turno sem persistência não grava a sessão. O prompt de orientação e o
+`AGENTS.md` ficam na Fase 3.

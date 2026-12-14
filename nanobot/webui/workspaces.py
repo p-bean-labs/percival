@@ -330,12 +330,14 @@ class WebUIWorkspaceController:
     ) -> WorkspaceScope:
         if chat_running:
             raise WorkspaceScopeError("chat_running", status=409)
-        return self.scope_from_envelope(
+        session_key = webui_session_key(chat_id)
+        scope = self.scope_from_envelope(
             envelope,
-            session_key=webui_session_key(chat_id),
+            session_key=session_key,
             can_change_project=can_change_project,
             can_use_full_access=can_use_full_access,
         )
+        return self._accepted_scope(session_key, scope)
 
     def scope_for_message(
         self,
@@ -346,12 +348,16 @@ class WebUIWorkspaceController:
         can_change_project: bool,
         can_use_full_access: bool,
     ) -> WorkspaceScope:
+        session_key = webui_session_key(chat_id)
+        current = self.scope_for_session_key(session_key)
         scope = self.scope_from_envelope(
             envelope,
-            session_key=webui_session_key(chat_id),
+            session_key=session_key,
             can_change_project=can_change_project,
             can_use_full_access=can_use_full_access,
         )
+        if scope.revision != current.revision:
+            scope = current
         if (
             WORKSPACE_SCOPE_METADATA_KEY in envelope
             and chat_running
@@ -360,9 +366,30 @@ class WebUIWorkspaceController:
             raise WorkspaceScopeError("chat_running", status=409)
         return scope
 
+    def _accepted_scope(self, session_key: str, scope: WorkspaceScope) -> WorkspaceScope:
+        current = self.scope_for_session_key(session_key)
+        if scope.revision != current.revision:
+            raise WorkspaceScopeError("workspace scope is stale", status=409)
+        changed = (
+            scope.project_path != current.project_path
+            or scope.access_mode != current.access_mode
+        )
+        revision = current.revision + 1 if changed else current.revision
+        return build_workspace_scope(
+            scope.project_path,
+            scope.access_mode,
+            source_channel=scope.source_channel,
+            revision=revision,
+        )
+
     def persist_scope(self, chat_id: str, scope: WorkspaceScope) -> None:
         session_key = webui_session_key(chat_id)
         if self._sessions is not None:
+            current = self.scope_for_session_key(session_key)
+            if scope.revision == current.revision:
+                scope = self._accepted_scope(session_key, scope)
+            elif scope.revision != current.revision + 1:
+                raise WorkspaceScopeError("workspace scope is stale", status=409)
             session = self._sessions.get_or_create(session_key)
             session.metadata["webui"] = True
             session.metadata[WORKSPACE_SCOPE_METADATA_KEY] = scope.metadata()

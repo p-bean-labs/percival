@@ -12,7 +12,7 @@ from typing import Any, cast
 
 from loguru import logger
 
-from nanobot.agent.context import TranscriptInput
+from nanobot.agent.context import TranscriptInput, reflect_active_project
 from nanobot.agent.context_governance import (
     ContextCompactionState,
     ContextGovernanceConfig,
@@ -540,6 +540,16 @@ class AgentRunner:
 
                 await hook.before_execute_tools(context)
 
+                def _reflect_scope(scope: Any) -> None:
+                    project_path = getattr(scope, "project_path", None)
+                    if not isinstance(project_path, Path):
+                        return
+                    if messages and isinstance(messages[0].get("content"), str):
+                        messages[0]["content"] = reflect_active_project(
+                            messages[0]["content"],
+                            project_path,
+                        )
+
                 results, new_events = await execute_tool_calls(
                     spec.tools,
                     response.tool_calls,
@@ -550,6 +560,7 @@ class AgentRunner:
                     context=context,
                     model_messages=messages_for_model,
                     compacted_tool_results=request_state.compacted_tool_results,
+                    on_applied_workspace_scope=_reflect_scope,
                 )
                 tool_events.extend(new_events)
                 tools_used.extend(

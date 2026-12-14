@@ -46,15 +46,18 @@ from nanobot.agent.turn_delivery import TurnRoute as TurnRoute
 from nanobot.agent.turn_hooks import AgentTurnHookSpec, build_agent_turn_hook
 from nanobot.bus.events import INBOUND_META_USER_SHELL, InboundMessage, OutboundMessage
 from nanobot.bus.outbound_events import (
+    SessionUpdatedEvent,
     StreamDeltaEvent,
     StreamedResponseEvent,
     StreamEndEvent,
+    outbound_message_for_event,
 )
 from nanobot.bus.queue import MessageBus
 from nanobot.command import CommandContext, CommandRouter, register_builtin_commands
 from nanobot.command.router import command_text, normalize_command_text
 from nanobot.config.kg import PercivalKgConfig
-from nanobot.config.schema import AgentDefaults, ModelPresetConfig
+from nanobot.config.project_root import resolve_project_root
+from nanobot.config.schema import AgentDefaults, Config, ModelPresetConfig
 from nanobot.events import NO_EVENTS, AgentEvent, EventSink
 from nanobot.llm_usage.context import source_from_request
 from nanobot.providers.base import LLMProvider, LLMUsage, ProviderConversationState
@@ -381,6 +384,7 @@ class AgentLoop:
         # duplicating cleanup in each consumer.
         self.sessions.set_delete_observer(self._file_state_store.discard)
         self.tools = tool_registry if tool_registry is not None else ToolRegistry()
+        self._project_config: Config | None = None
         self._exec_session_manager = ExecSessionManager()
         self.runner = AgentRunner()
         self.consolidator = Consolidator(
@@ -490,7 +494,7 @@ class AgentLoop:
             config,
             provider_snapshot_loader,
         )
-        return cls(
+        loop = cls(
             bus=bus,
             provider=provider,
             workspace=config.workspace_path,
@@ -519,6 +523,61 @@ class AgentLoop:
             tool_registry=tool_registry,
             **extra,
         )
+        loop._project_config = config
+        return loop
+
+    def _tools_for_turn(
+        self,
+        tools: ToolRegistry,
+        *,
+        session: Session | None,
+        channel: str | None,
+        chat_id: str | None,
+        persist: bool,
+    ) -> ToolRegistry:
+        """Offer project creation only when this turn can apply the scope."""
+        config = self._project_config
+        if (
+            config is None
+            or channel != self.workspace_scopes.scoped_channel
+            or session is None
+            or "create_project" in session.policy.disabled_tools
+            or tools.has("create_project")
+        ):
+            return tools
+        root = resolve_project_root(config)
+        if not root.available:
+            return tools
+        from nanobot.agent.tools.create_project import CreateProjectTool
+
+        overlay = ToolRegistry()
+        for name in tools.tool_names:
+            tool = tools.get(name)
+            if tool is not None:
+                overlay.register(tool)
+
+        async def _publish(scope: Any) -> None:
+            if not chat_id:
+                return
+            await self.bus.publish_outbound(
+                outbound_message_for_event(
+                    channel=channel or self.workspace_scopes.scoped_channel,
+                    chat_id=chat_id,
+                    event=SessionUpdatedEvent(
+                        scope="metadata",
+                        workspace_scope=scope.payload(),
+                    ),
+                )
+            )
+
+        overlay.register(CreateProjectTool(
+            project_root=lambda: resolve_project_root(config),
+            session=session,
+            sessions=self.sessions,
+            persist=persist and session.policy.persist,
+            publish_scope=_publish,
+        ))
+        return overlay
 
     def _sync_subagent_runtime_limits(self) -> None:
         """Keep subagent runtime limits aligned with mutable loop settings."""
@@ -1231,7 +1290,13 @@ class AgentLoop:
                 and (session is None or session.policy.persist)
             ),
         )
-        effective_tools = tools if tools is not None else self.tools
+        effective_tools = self._tools_for_turn(
+            tools if tools is not None else self.tools,
+            session=session,
+            channel=request_ctx.channel,
+            chat_id=request_ctx.chat_id,
+            persist=request_ctx.persist_session and not ephemeral,
+        )
         file_state_token = bind_file_states(self._file_state_store.for_session(active_session_key))
         request_token = bind_request_context(request_ctx)
         workspace_token = bind_workspace_scope(effective_scope)

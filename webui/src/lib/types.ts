@@ -454,6 +454,8 @@ export interface WorkspaceScopePayload {
   project_path: string;
   project_name?: string;
   access_mode: WorkspaceAccessMode;
+  /** Server generation. A later project selection replaces an older one. */
+  revision?: number;
   restrict_to_workspace?: boolean;
   sandbox_status?: {
     restrict_to_workspace: boolean;

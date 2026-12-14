@@ -15,6 +15,7 @@ from nanobot.agent.tools.context import tool_log_content_allowed
 from nanobot.agent.tools.file_state import file_read_context
 from nanobot.agent.tools.registry import ToolRegistry, is_tool_error_result
 from nanobot.providers.base import ToolCallRequest
+from nanobot.security.workspace_access import bind_workspace_scope
 from nanobot.utils.runtime import (
     repeated_external_lookup_error,
     repeated_workspace_violation_error,
@@ -37,6 +38,15 @@ _SSRF_BOUNDARY_NOTE = (
     "the exact IP/CIDR via tools.ssrfWhitelist."
 )
 # Non-SSRF boundary markers returned to the model as recoverable tool errors.
+_MUTATIONS_AFTER_FAILED_CREATE = frozenset({
+    "write_file",
+    "edit_file",
+    "apply_patch",
+    "exec",
+})
+_FAILED_CREATE_SKIP = (
+    "Skipped because project creation failed. The previous workspace is unchanged."
+)
 _WORKSPACE_VIOLATION_MARKERS: tuple[str, ...] = (
     "outside the configured workspace",
     "outside allowed directory",
@@ -65,6 +75,7 @@ async def execute_tool_calls(
     context: AgentHookContext,
     model_messages: list[dict[str, Any]] | None = None,
     compacted_tool_results: set[str] | None = None,
+    on_applied_workspace_scope: Callable[[Any], None] | None = None,
 ) -> tuple[list[Any], list[dict[str, str]]]:
     """Execute one model response's tool calls in stable result order."""
     @cache
@@ -79,8 +90,16 @@ async def execute_tool_calls(
             and message["tool_call_id"] not in (compacted_tool_results or ())
         }
     tool_results: list[tuple[Any, dict[str, str]]] = []
+    creation_failed = False
     for batch in _partition_tool_batches(tools, tool_calls, concurrent=concurrent):
-        if concurrent and len(batch) > 1:
+        runnable: list[ToolCallRequest] = []
+        for tool_call in batch:
+            if creation_failed and tool_call.name in _MUTATIONS_AFTER_FAILED_CREATE:
+                tool_results.append(_skipped_after_failed_create(tool_call))
+                continue
+            runnable.append(tool_call)
+        batch_results: list[tuple[Any, dict[str, str]]]
+        if concurrent and len(runnable) > 1:
             batch_results = await asyncio.gather(*(
                 _execute_tool_call(
                     tools,
@@ -91,12 +110,12 @@ async def execute_tool_calls(
                     context,
                     read_results,
                 )
-                for tool_call in batch
+                for tool_call in runnable
             ))
-            tool_results.extend(batch_results)
         else:
-            for tool_call in batch:
-                result = await _execute_tool_call(
+            batch_results = []
+            for tool_call in runnable:
+                batch_results.append(await _execute_tool_call(
                     tools,
                     tool_call,
                     external_lookup_counts,
@@ -104,8 +123,17 @@ async def execute_tool_calls(
                     hook,
                     context,
                     read_results,
-                )
-                tool_results.append(result)
+                ))
+        for result, event in batch_results:
+            tool_results.append((result, event))
+            if event.get("name") == "create_project" and event.get("status") == "error":
+                creation_failed = True
+            scope = getattr(result, "applied_workspace_scope", None)
+            if scope is not None:
+                # Bind in this task before the next batch starts child tasks.
+                bind_workspace_scope(scope)
+                if on_applied_workspace_scope is not None:
+                    on_applied_workspace_scope(scope)
 
     results = [result for result, _event in tool_results]
     events = [event for _result, event in tool_results]
@@ -289,6 +317,16 @@ def _ssrf_soft_payload(raw_text: str) -> str:
 
 def _event_detail(prefix: str, text: str, limit: int = 160) -> str:
     return (prefix + text.replace("\n", " ").strip())[:limit]
+
+
+def _skipped_after_failed_create(
+    tool_call: ToolCallRequest,
+) -> tuple[str, dict[str, str]]:
+    return _with_retry_hint(_FAILED_CREATE_SKIP), {
+        "name": tool_call.name,
+        "status": "error",
+        "detail": "skipped after failed project creation",
+    }
 
 
 def _partition_tool_batches(

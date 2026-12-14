@@ -72,16 +72,20 @@ class WorkspaceScope:
     restrict_to_workspace: bool
     sandbox_status: WorkspaceSandboxStatus
     source_channel: str | None = None
+    revision: int = 0
 
     @property
     def project_name(self) -> str:
         return self.project_path.name or str(self.project_path)
 
-    def metadata(self) -> dict[str, str]:
-        return {
+    def metadata(self) -> dict[str, str | int]:
+        payload: dict[str, str | int] = {
             "project_path": str(self.project_path),
             "access_mode": self.access_mode,
         }
+        if self.revision:
+            payload["revision"] = self.revision
+        return payload
 
     def payload(self) -> dict[str, Any]:
         return {
@@ -151,7 +155,23 @@ class WorkspaceScopeResolver:
         metadata_data = cast(dict[str, Any], metadata)
         raw = metadata_data.get(WORKSPACE_SCOPE_METADATA_KEY)
         if isinstance(raw, dict):
-            session.metadata[WORKSPACE_SCOPE_METADATA_KEY] = dict(cast(dict[str, Any], raw))
+            current = session.metadata.get(WORKSPACE_SCOPE_METADATA_KEY)
+            if workspace_scope_revision(raw) < workspace_scope_revision(current):
+                return
+            stored = dict(cast(dict[str, Any], raw))
+            current_scope = cast(dict[str, Any], current) if isinstance(current, dict) else {}
+            current_path = current_scope.get("project_path")
+            current_mode = current_scope.get("access_mode")
+            if (
+                stored.get("project_path") != current_path
+                or stored.get("access_mode") != current_mode
+            ):
+                stored["revision"] = workspace_scope_revision(current) + 1
+            elif workspace_scope_revision(current):
+                stored["revision"] = workspace_scope_revision(current)
+            else:
+                stored.pop("revision", None)
+            session.metadata[WORKSPACE_SCOPE_METADATA_KEY] = stored
 
 
 def workspace_sandbox_status(
@@ -207,6 +227,7 @@ def build_workspace_scope(
     access_mode: str,
     *,
     source_channel: str | None = None,
+    revision: int = 0,
 ) -> WorkspaceScope:
     mode = _normalize_access_mode(access_mode)
     root = Path(project_path).expanduser().resolve(strict=False)
@@ -220,7 +241,18 @@ def build_workspace_scope(
             workspace=root,
         ),
         source_channel=source_channel,
+        revision=revision if revision > 0 else 0,
     )
+
+
+def workspace_scope_revision(raw: Any) -> int:
+    """Return a stored scope generation. Missing and malformed values are zero."""
+    if not isinstance(raw, dict):
+        return 0
+    value = cast(dict[str, Any], raw).get("revision")
+    if isinstance(value, int) and not isinstance(value, bool) and value > 0:
+        return value
+    return 0
 
 
 def default_workspace_scope(
@@ -274,7 +306,12 @@ def validate_workspace_scope_payload(
         raw_mode = default_access_mode(default_restrict_to_workspace)
     if not isinstance(raw_mode, str):
         raise WorkspaceScopeError("access_mode must be a string")
-    return build_workspace_scope(project, raw_mode, source_channel=source_channel)
+    return build_workspace_scope(
+        project,
+        raw_mode,
+        source_channel=source_channel,
+        revision=workspace_scope_revision(scope_data),
+    )
 
 
 def workspace_scope_from_metadata(
@@ -317,6 +354,20 @@ def resolve_effective_workspace_scope(
 ) -> WorkspaceScope:
     if isinstance(message_metadata, dict) and WORKSPACE_SCOPE_METADATA_KEY in message_metadata:
         message_metadata_data = cast(dict[str, Any], message_metadata)
+        session_data = cast(dict[str, Any], session_metadata) if isinstance(session_metadata, dict) else {}
+        message_revision = workspace_scope_revision(
+            message_metadata_data.get(WORKSPACE_SCOPE_METADATA_KEY)
+        )
+        session_revision = workspace_scope_revision(
+            session_data.get(WORKSPACE_SCOPE_METADATA_KEY)
+        )
+        if message_revision < session_revision:
+            return workspace_scope_from_metadata(
+                session_metadata,
+                default_workspace=default_workspace,
+                default_restrict_to_workspace=default_restrict_to_workspace,
+                source_channel=source_channel,
+            )
         return workspace_scope_from_metadata(
             message_metadata_data,
             default_workspace=default_workspace,

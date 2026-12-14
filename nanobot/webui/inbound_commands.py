@@ -128,6 +128,7 @@ class WebUICommandTransport(Protocol):
         chat_id: str,
         *,
         scope: str | None = None,
+        workspace_scope: dict[str, Any] | None = None,
     ) -> None: ...
 
 

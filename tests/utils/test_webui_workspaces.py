@@ -318,12 +318,14 @@ def test_remote_existing_chat_can_reduce_its_workspace_access(tmp_path, monkeypa
         "remote-chat",
         default_workspace_scope(project, restrict_to_workspace=False),
     )
+    current = controller.scope_for_session_key("websocket:remote-chat")
 
     scope = controller.scope_for_set_request(
         {
             "workspace_scope": {
                 "project_path": str(project),
                 "access_mode": "restricted",
+                "revision": current.revision,
             }
         },
         chat_id="remote-chat",

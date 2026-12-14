@@ -3,6 +3,7 @@
 import base64
 import mimetypes
 import platform
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping, Sequence, cast
@@ -84,6 +85,26 @@ class TranscriptInput:
     def message_count(self) -> int:
         """Number of boundary-preserving messages in the assembled transcript."""
         return 1 + len(self.history) + (self.current_message is not None)
+
+
+_CURRENT_PROJECT_BLOCK = re.compile(
+    r"# Current Project\n\nWorking directory: .*?\n"
+    r"Use it as the default root for project files and relative tool paths\.",
+    re.DOTALL,
+)
+
+
+def reflect_active_project(prompt: str, project_path: Path) -> str:
+    """Point the current-project block at a directory selected during the turn."""
+    resolved = project_path.expanduser().resolve(strict=False)
+    block = (
+        "# Current Project\n\n"
+        f"Working directory: {resolved}\n"
+        "Use it as the default root for project files and relative tool paths."
+    )
+    if _CURRENT_PROJECT_BLOCK.search(prompt):
+        return _CURRENT_PROJECT_BLOCK.sub(lambda _match: block, prompt, count=1)
+    return f"{prompt}\n\n---\n\n{block}"
 
 
 class ContextBuilder:

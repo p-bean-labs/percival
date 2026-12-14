@@ -1591,7 +1591,13 @@ class WebSocketChannel(BaseChannel):
         for connection in conns:
             await self._safe_send_to(connection, raw, label=" goal_status ")
 
-    async def send_session_updated(self, chat_id: str, *, scope: str | None = None) -> None:
+    async def send_session_updated(
+        self,
+        chat_id: str,
+        *,
+        scope: str | None = None,
+        workspace_scope: dict[str, Any] | None = None,
+    ) -> None:
         """Notify WebUI clients that a session row should refresh."""
         conns = list(self._conn_chats)
         if not conns:
@@ -1599,6 +1605,8 @@ class WebSocketChannel(BaseChannel):
         body: dict[str, Any] = {"event": "session_updated", "chat_id": chat_id}
         if scope:
             body["scope"] = scope
+        if workspace_scope:
+            body["workspace_scope"] = workspace_scope
         raw = json.dumps(body, ensure_ascii=False)
         for connection in conns:
             await self._safe_send_to(connection, raw, label=" session_updated ")
