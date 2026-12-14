@@ -152,7 +152,7 @@ Release **0.2.2** is the published install. The tag [v0.2.2](https://github.com/
 
 The installer asks for an instance password in the terminal, pulls the pinned image, and starts the gateway on `127.0.0.1:18790` and the workbench on `http://127.0.0.1:8765`. State stays in `~/.percival` on the host. New projects go in `~/Work`, which the gateway sees at `/home/nanobot/Work`. The image already contains the agent. The installer does not install Docker, Python, the GitHub CLI, or a model provider. It stops when Python, Docker, Compose, or `gh` is missing, and it changes nothing until those checks pass.
 
-An upgrade from `v0.2.1` is a compatible image swap. It prepares `~/Work` when that directory is absent and leaves an existing `Work` directory in place. A missing MCP Docker broker token is not an install failure. A token whose owner, group, or mode does not match the gateway is refused and is left unchanged.
+An upgrade from `v0.2.1` is a compatible image swap. It prepares `~/Work` when that directory is absent and leaves an existing `Work` directory in place. On a machine that already has an installation, `--installation-id` must be the id already recorded. The commands below use `percival`, which is the id for a first install. A missing MCP Docker broker token is not an install failure. The published Compose starts the gateway and does not start MCP Docker servers. A token file mode `0600`, readable by its owner, is accepted. A token whose owner, group, or mode does not match the gateway is refused and is left unchanged.
 
 Do this in two steps. First install the dependencies below. Then download the installer, check its SHA-256, and run it.
 
@@ -309,7 +309,7 @@ The bundle in this release is `percival-install-bundle.tar.gz`, SHA-256 `c543996
 
 | System | Exercised | Still open |
 | --- | --- | --- |
-| Linux x86-64 | Anonymous pull of the pinned image, attestation, `--inspect`, guided install, WebUI login, `create_project` under `Work`, a file that survived restart, a second run of the installer, an upgrade from `v0.2.1`, interrupted-swap recovery back to `0.2.1-51c3375`, and the completed swap to `0.2.2-4fd3fbf`. | A native session outside the disposable Engine used for the rehearsal. |
+| Linux x86-64 | Anonymous pull of the pinned image, attestation, `--inspect`, guided install, WebUI login, `create_project` under `Work`, a file that survived restart, a second run of the installer, an upgrade from `v0.2.1`, interrupted-swap recovery back to `0.2.1-51c3375`, the completed swap to `0.2.2-4fd3fbf`, and a native host upgrade from `v0.2.1` to `0.2.2-4fd3fbf` that reached the WebUI login screen and left the existing `~/Work` directory in place. | — |
 | macOS Apple Silicon | The shell script's arguments, exit codes, and refusal paths on this Linux host. | A Mac, Docker Desktop, `linux/amd64` emulation, bind mounts, login, restart, and recovery. |
 | Windows x64 | The script parsed by PowerShell 7.4.6 in a container, plus fixture tests. Ten execution tests stay skipped where `pwsh` is absent. | Windows 11, Windows PowerShell 5.1, execution policy, `Zone.Identifier`, drives, and Docker Desktop. |
 
