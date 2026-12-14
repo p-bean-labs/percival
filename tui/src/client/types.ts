@@ -80,6 +80,8 @@ export interface WorkspaceScopePayload {
   project_path: string
   project_name?: string
   access_mode: "restricted" | "full"
+  /** Server generation. A later project selection replaces an older one. */
+  revision?: number
   restrict_to_workspace?: boolean
 }
 

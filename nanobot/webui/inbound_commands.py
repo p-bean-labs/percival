@@ -463,7 +463,11 @@ class WebUICommandRouter:
             if scope is None:
                 return
             self._workspaces.stage_scope(chat_id, scope)
-            await self._transport.send_session_updated(chat_id, scope="metadata")
+            await self._transport.send_session_updated(
+                chat_id,
+                scope="metadata",
+                workspace_scope=scope.payload(),
+            )
             await self._transport.webui_send_event(
                 connection,
                 "session_updated",

@@ -72,6 +72,7 @@ def create_project_directory(root: Path, name: str) -> Path:
     does not retarget the new directory, and a child that is no longer inside
     the opened root is removed when it is the directory just created.
     """
+    created: Path | None = None
     directory = _open_directory(root)
     try:
         try:
@@ -87,16 +88,18 @@ def create_project_directory(root: Path, name: str) -> Path:
             ) from exc
         try:
             _assert_child_remains(directory, root, name)
+            created = (root / name).resolve(strict=False)
+            if created.parent != root.resolve(strict=False):
+                raise ProjectCreateError(
+                    f"created project '{name}' is outside the project root"
+                )
         except ProjectCreateError:
             _remove_created(directory, name)
             raise
     finally:
         os.close(directory)
-    created = (root / name).resolve(strict=False)
-    if created.parent != root.resolve(strict=False):
-        raise ProjectCreateError(
-            f"created project '{name}' is outside the project root"
-        )
+    if created is None:
+        raise ProjectCreateError(f"could not create project '{name}' in {root}")
     return created
 
 

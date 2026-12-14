@@ -1908,11 +1908,11 @@ async def test_workspace_scope_change_invalidates_other_attached_clients(
     )
 
     peer_event = json.loads(peer.send.await_args.args[0])
-    assert peer_event == {
-        "event": "session_updated",
-        "chat_id": "shared",
-        "scope": "metadata",
-    }
+    assert peer_event["event"] == "session_updated"
+    assert peer_event["chat_id"] == "shared"
+    assert peer_event["scope"] == "metadata"
+    assert peer_event["workspace_scope"]["access_mode"] == "full"
+    assert peer_event["workspace_scope"]["project_path"] == str(tmp_path.resolve())
     origin_event = json.loads(origin.send.await_args.args[0])
     assert origin_event["workspace_scope"]["access_mode"] == "full"
 
@@ -4118,6 +4118,35 @@ async def test_send_session_updated_includes_scope_when_present() -> None:
     mock_ws.send.assert_awaited_once()
     body = json.loads(mock_ws.send.await_args.args[0])
     assert body == {"event": "session_updated", "chat_id": "chat-1", "scope": "metadata"}
+
+
+@pytest.mark.asyncio
+async def test_send_session_updated_includes_workspace_scope_when_present() -> None:
+    bus = MagicMock()
+    channel = WebSocketChannel({"enabled": True, "allowFrom": ["*"]}, bus, gateway=_basic_handler(bus))
+    mock_ws = AsyncMock()
+    channel._attach(mock_ws, "chat-1")
+    workspace_scope = {
+        "project_path": "/home/nanobot/Work/orcamento",
+        "access_mode": "restricted",
+        "revision": 1,
+    }
+
+    await channel.send(OutboundMessage(
+        channel="websocket",
+        chat_id="chat-1",
+        content="",
+        event=SessionUpdatedEvent(scope="metadata", workspace_scope=workspace_scope),
+    ))
+
+    mock_ws.send.assert_awaited_once()
+    body = json.loads(mock_ws.send.await_args.args[0])
+    assert body == {
+        "event": "session_updated",
+        "chat_id": "chat-1",
+        "scope": "metadata",
+        "workspace_scope": workspace_scope,
+    }
 
 
 @pytest.mark.asyncio

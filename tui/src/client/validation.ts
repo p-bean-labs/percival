@@ -117,6 +117,7 @@ export function isWorkspaceScope(value: unknown): value is WorkspaceScopePayload
     && typeof value.project_path === "string"
     && (value.access_mode === "restricted" || value.access_mode === "full")
     && optional(value.project_name, "string")
+    && optional(value.revision, "number")
     && optional(value.restrict_to_workspace, "boolean")
 }
 

@@ -106,8 +106,12 @@ def test_replaced_root_does_not_select_or_keep_an_escaped_directory(
 
     monkeypatch.setattr(os, "mkdir", _swap_after_create)
 
+    with pytest.raises(ProjectCreateError, match="changed"):
+        create_project_directory(root, "orcamento")
+
     assert not (tmp_path / "Work.real" / "orcamento").exists()
     assert not (other / "orcamento").exists()
+    assert root.is_symlink()
 
 
 @pytest.mark.asyncio

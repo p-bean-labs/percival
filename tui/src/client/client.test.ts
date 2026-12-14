@@ -674,6 +674,63 @@ describe("gateway protocol", () => {
     }
   })
 
+  test("round-trips a session_updated workspace revision on the next message", () => {
+    const original = globalThis.WebSocket
+    let socket: FakeSocket | undefined
+    Object.defineProperty(globalThis, "WebSocket", {
+      configurable: true,
+      value: class extends FakeSocket {
+        constructor() {
+          super()
+          socket = this
+        }
+      },
+    })
+
+    try {
+      const client = new NanobotClient({
+        url: "ws://nanobot.test/ws",
+        onEvent: () => undefined,
+        onStatus: () => undefined,
+      })
+      client.connect()
+      if (!socket) throw new Error("socket was not created")
+      socket.emit("message", {
+        data: JSON.stringify({ event: "ready", chat_id: "", client_id: "client" }),
+      })
+      socket.emit("message", {
+        data: JSON.stringify({ event: "attached", chat_id: "chat-1" }),
+      })
+      socket.emit("message", {
+        data: JSON.stringify({
+          event: "session_updated",
+          chat_id: "chat-1",
+          scope: "metadata",
+          workspace_scope: {
+            project_path: "/home/nanobot/Work/orcamento",
+            access_mode: "restricted",
+            revision: 1,
+          },
+        }),
+      })
+      client.send("Atualize o README")
+
+      const frames = socket.sent.map((value) => JSON.parse(value))
+      expect(frames.at(-1)).toEqual(expect.objectContaining({
+        type: "message",
+        chat_id: "chat-1",
+        content: "Atualize o README",
+        workspace_scope: {
+          project_path: "/home/nanobot/Work/orcamento",
+          access_mode: "restricted",
+          revision: 1,
+        },
+      }))
+    } finally {
+      Object.defineProperty(globalThis, "WebSocket", { configurable: true, value: original })
+    }
+  })
+
   test("loads runtime model and access controls from canonical APIs", async () => {
     const original = globalThis.fetch
     globalThis.fetch = (async (input: string | URL | Request) => {
