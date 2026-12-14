@@ -1,6 +1,6 @@
 # Percival 11 — Validar o token MCP Docker e preparar `~/Work` na instalação
 
-**Data** 2026-12-13 · **Estado** aberto
+**Data** 2026-12-13 · **Estado** aberto — Fase 0.1 e 0.2 implementadas e verificadas localmente em 2026-12-14; 0.3 provada nos testes do produto e na fixture da etapa protegida, com o ensaio em contêiner real no Engine descartável pendente ([Registro de execução](#registro-de-execução))
 
 Uma instalação por Docker deve detectar um token MCP Docker ilegível para o gateway antes de ativar
 a candidata. O mesmo instalador deve preparar `~/Work` como raiz padrão dos projetos. Na WebUI e no
@@ -75,7 +75,7 @@ a preservação de dados e o comportamento aprovados acima são os critérios da
 
 ## Fase 0 — Validar o token antes da ativação
 
-- [ ] **0.1 · Expor a checagem local no produto.** Acrescentar uma operação de diagnóstico do CLI
+- [x] **0.1 · Expor a checagem local no produto.** Acrescentar uma operação de diagnóstico do CLI
       que resolva `mcp-docker/broker-token` a partir da configuração selecionada, como o gateway, e
       chame `BrokerClient.token()`. Definir um resultado estável com status e código de saída.
       Distinguir `token-missing`, que permite prosseguir, de `token-permissions`,
@@ -84,7 +84,7 @@ a preservação de dados e o comportamento aprovados acima são os critérios da
       efetivo em vez de reproduzir a política na IaC.
       [CLI MCP Docker](../../nanobot/cli/mcp_docker_f1.py) ·
       [Testes atuais do token](../../tests/mcp_docker/test_broker_token.py)
-- [ ] **0.2 · Integrar à etapa protegida do instalador.** Após provar o bind de estado e antes de
+- [x] **0.2 · Integrar à etapa protegida do instalador.** Após provar o bind de estado e antes de
       `onboard`/`workspace sync`, da credencial e da partida da candidata, executar a operação em
       um contêiner efêmero da imagem pinada. Usar o mesmo usuário e os mesmos parâmetros efetivos de
       configuração e de grupo do gateway, com o estado montado para leitura e sem rede. Resultado
@@ -100,6 +100,10 @@ a preservação de dados e o comportamento aprovados acima são os critérios da
       restante da etapa em ordem. Reproduzir a recusa por GID com fixture e verificar
       `result=refused`, candidata fora de execução e token intacto. Na atualização, verificar a
       preservação ou restauração do gateway anterior conforme a etapa da recusa.
+      **Parcial em 2026-12-14:** todos os casos do produto e da fixture da etapa
+      protegida (adoção, ordem das etapas, recusa por GID, falha/desconhecido e
+      rollback na troca) passaram; falta executar a checagem em contêiner real
+      no Engine descartável (ver [Registro de execução](#registro-de-execução)).
 
 ## Fase 1 — Configurar a raiz de projetos no gateway
 
@@ -295,3 +299,67 @@ a preservação de dados e o comportamento aprovados acima são os critérios da
 
 Fechar o plano com os resultados das Fases 0 a 5 e as pendências por plataforma. A promoção da
 versão usa o registro e o fluxo do Plano 10.
+
+## Registro de execução
+
+### Fase 0 — Checagem do token antes da ativação (2026-12-14)
+
+**Base:** Percival `36b145a4` e IaC `c17d5f0`, ambos com árvore limpa no início. Nenhum contêiner vivo
+(`percival-nanobot-gateway-1`, `positronic-mcp-*`), token real de `~/.percival` ou tag publicada foi
+alterado.
+
+**Interface entregue no produto (0.1).** `nanobot mcp-docker check-token [--config <config.json>] [--json]`
+em `nanobot/cli/mcp_docker_f1.py` resolve `<pai da config>/mcp-docker/broker-token` como `doctor` e o
+gateway, chama `BrokerClient.token()` e descarta o valor lido. Com `--json`, emite uma linha
+`{"status": ..., "token": ...}`; sem `--json`, emite `token=<status> path=<caminho>` (mais a mensagem
+estática do cliente na recusa). Códigos de saída: `0` para `ok` e `token-missing`; `1` para
+`token-permissions`, `token-unreadable` e `token-invalid`; `2` para falha inesperada (por exemplo, erro
+ao resolver o caminho da configuração).
+
+**Integração na etapa protegida (0.2).** `check_broker_token` em
+`scripts/installation_record.py` roda em `activate_deployment` logo após `prove_bind` e
+`foreign_write_allowed` e antes de `update_attempt("init")` / `initialize_state`, da credencial e da
+partida da candidata. Usa a imagem pinada, `--user` do Compose, `--network none`, `--config
+/home/nanobot/.percival/config.json` e bind de estado `readonly`. Status ausente/desconhecido, saída sem
+JSON ou falha do contêiner geram recusa com `stage=state`. Token recusado gera `RecordError` com
+`stage=state`, nomeia o status e orienta reconciliação externa sem alterar dono, grupo, modo ou conteúdo.
+Numa troca que já parou os escritores, a exceção segue para o rollback automático existente. Assets
+`bootstrap/install-percival.sh` e `bootstrap/install-percival.ps1` regenerados; contrato documentado em
+`docs/installation-record.md` e `docs/recovery.md` da IaC.
+
+**Achados e ajustes de implementação:**
+
+1. **`entrypoint.sh` exige estado gravável.** Com usuário não-root, o entrypoint da imagem aborta se
+   `$HOME/.percival` não for gravável, o que impediria montar o bind `readonly`. A checagem usa
+   `--entrypoint nanobot` no contêiner efêmero para executar somente a CLI de leitura.
+2. **GID efetivo do gateway.** A receita de distribuição (`distribution_compose.render()`) não injeta
+   `PERCIVAL_BROKER_TOKEN_GID` no serviço do gateway; portanto o gateway sempre aplica o fallback
+   `65532` do cliente. Repassar o `PERCIVAL_BROKER_TOKEN_GID` do shell do host ao contêiner de checagem
+   criaria um falso positivo (aprovando um `0640` que o gateway recusaria). A checagem não herda essa
+   variável do host, reproduzindo o contexto efetivo do gateway — inclusive recusando o caso observado
+   (`0640`, UID `1000`, GID `1999`).
+3. **Retomada de tentativa na fixture.** Na suíte da IaC, reutilizar a mesma instalação após uma recusa
+   faz o `lifecycle.reconcile` concluir a tentativa em andamento sem repetir `activate_deployment`. Os
+   testes de falha da checagem usam instalações independentes para exercitar o caminho de recusa.
+
+**Verificação executada:**
+
+| Repositório | Comando | Resultado |
+| --- | --- | --- |
+| Percival | `pytest tests/mcp_docker/test_broker_token.py -q --no-cov` (venv `.worktrees/venv-main`) | 27 passed: `0600` aceito, `0640` com GID dedicado aceito, `0640` com outro GID (fallback e explícito) recusado, ausência, `chmod 000`, UTF-8 inválido, conteúdo curto/vazio, `--config` explícito e proibição de rede |
+| Percival | `nanobot mcp-docker check-token` real (venv) sobre fixtures temporárias | `token-missing`/`0`, `ok`/`0` (`0600` e `0640` com GID dedicado), `token-permissions`/`1` (`0640` sem GID dedicado), `token-invalid`/`1` |
+| Percival | `ruff check .` | limpo |
+| Percival | `basedpyright --pythonpath .worktrees/venv-main/bin/python nanobot/cli` | 0 erros, 0 avisos (o `.venv` do checkout continua apontando para `/usr/local/bin` inexistente) |
+| IaC | `python3 -m unittest discover -s tests -p "test_installation_record.py" -q` | 60 passed: ordem `token-check → init → credential → gateway` na adoção sem token e com `0600`, recusa por GID sem vazar GID do host e com token intacto, falha/saída desconhecida/silenciosa e rollback com gateway anterior restaurado |
+| IaC | `python3 -m unittest discover -s tests -p "test_install_assets.py" -q` | 52 passed, 10 skipped (`pwsh` ausente) |
+| IaC | `python3 scripts/build_install_assets.py --check`, `bash -n bootstrap/install-percival.sh`, `ruff check --select F,E9 scripts/ tests/` | limpos e em sincronia |
+
+**Pendente na Fase 0:**
+
+- **Ensaio em contêiner real no Engine descartável (0.3):** `scripts/percival-disposable-env.sh up
+  --home /tmp/percival-fase0-rehearsal --name percival-fase0-dind` falhou na partida do
+  `docker:27.5.1-dind`: `failed to load listeners: can't create unix socket
+  /tmp/percival-fase0-rehearsal/.engine/docker.sock: bind: no such file or directory`. O fixture foi
+  removido com `down --purge-home`, sem deixar contêineres ou diretórios. Retomar investigando o bind do
+  socket no dind (ou usando Engine descartável >= 28, necessário também para o `require_core_engine` da
+  ativação completa) e executar a checagem com bind `readonly` real antes de fechar 0.3.

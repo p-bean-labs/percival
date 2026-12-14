@@ -41,6 +41,52 @@ def doctor(
     typer.echo("MCP Docker broker ready (token, transport and Docker host policy verified)")
 
 
+@app.command("check-token")
+def check_token(
+    config: Path | None = typer.Option(None, "--config", help="Path to this instance's config.json"),
+    json_output: bool = typer.Option(False, "--json", help="Machine-readable result"),
+) -> None:
+    """Validate the local broker token with the gateway's own rule, without network.
+
+    Resolves ``mcp-docker/broker-token`` from the selected config and calls
+    ``BrokerClient.token()``. The exit code is 0 for ``ok`` and
+    ``token-missing`` (both allow an install to proceed), 1 for
+    ``token-permissions``, ``token-unreadable`` and ``token-invalid``, and 2
+    for an unexpected failure. The token value is discarded and never printed.
+    """
+    from nanobot.config.loader import get_config_path
+    from nanobot.mcp_docker.client import BrokerClient, BrokerUnavailableError
+
+    try:
+        path = (config or get_config_path()).expanduser().resolve(strict=False)
+    except (OSError, RuntimeError) as exc:
+        typer.echo(f"token check failed: cannot resolve the config path ({exc})", err=True)
+        raise typer.Exit(2) from exc
+    token_file = path.parent / "mcp-docker" / "broker-token"
+    try:
+        BrokerClient(token_file).token()
+    except BrokerUnavailableError as exc:
+        status = exc.reason
+        if status == "token-missing":
+            code = 0
+        elif status in {"token-permissions", "token-unreadable", "token-invalid"}:
+            code = 1
+        else:
+            code = 2
+        if json_output:
+            typer.echo(json.dumps({"status": status, "token": str(token_file)}, sort_keys=True))
+        else:
+            typer.echo(f"token={status} path={token_file}", err=True)
+            typer.echo(str(exc), err=True)
+        if code:
+            raise typer.Exit(code) from exc
+        return
+    if json_output:
+        typer.echo(json.dumps({"status": "ok", "token": str(token_file)}, sort_keys=True))
+    else:
+        typer.echo(f"token=ok path={token_file}")
+
+
 def _object(value: object, label: str) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise ValueError(f"{label} must be an object")
