@@ -241,5 +241,7 @@ tarefa. Reuse evidência pelo link original, com a justificativa de aplicabilida
 
 ## Registro de execuções
 
+- `v0.2.2` · 2026-12-14. Produto `4fd3fbf047f8b030f340f95dbe721b25f48c6a5d`, IaC `0a329ecbcefe7daabe08441a68c5b38fd816c89b`, imagem `docker.io/pbeanlabs/percival:0.2.2-4fd3fbf@sha256:0cf3c326969e4981d5daffcf8faf6eddf7fe44f87927620212030d5f4e21f6d3`. A decisão B13 cobriu a publicação desta versão; a tag `v0.2.1` não foi movida. Mac Apple Silicon e Windows 11 com Docker Desktop seguem sem sessão. A página do produto ficou de fora.
+  [Ficha canônica da IaC](../../../../positronic-bean-IaC/docs/plans/02-percival-instalacao-maquina-usuario.md#ficha--tag-v022--2026-12-14)
 - `v0.2.1` · referência anterior à criação desta tarefa.
   [Ficha canônica da IaC](../../../../positronic-bean-IaC/docs/plans/02-percival-instalacao-maquina-usuario.md#ficha--tag-v021--2026-12-13)

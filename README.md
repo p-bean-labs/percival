@@ -21,7 +21,7 @@
 
 Percival is built to do more than answer a question. It keeps context you can return to, uses tools you authorize, and leaves the result for you to review.
 
-Release **0.2.1** publishes the installer and the Linux image. [Install](#install) is the way to put that release on a machine. This repository remains the development tree. The product page can still show a pre-launch notice until that notice is changed on its own.
+Release **0.2.2** publishes the installer and the Linux image. [Install](#install) is the way to put that release on a machine. This repository remains the development tree. The product page can still show a pre-launch notice until that notice is changed on its own.
 
 <p align="center">
   <a href="#what-percival-does">What it does</a>
@@ -101,7 +101,7 @@ These screens are from a working installation of this tree. A screen shows that 
 
 Percival runs in an environment you administer: your own computer, or a VPS you control. The browser workbench, the terminal, and connected chat apps share one gateway. That gateway can keep channels and scheduled work running after you close a local client.
 
-The published image is `linux/amd64`. Linux x86-64 with Docker Engine 28 or newer is the platform exercised end to end for release 0.2.1. The same release ships a shell installer for macOS and a PowerShell installer for Windows. Those two scripts have not had a Docker Desktop session, so a Mac or a Windows machine can run the checks below and still meet a limit the Linux rehearsal did not see.
+The published image is `linux/amd64`. Linux x86-64 with Docker Engine 28 or newer is the platform exercised end to end for release 0.2.2. The same release ships a shell installer for macOS and a PowerShell installer for Windows. Those two scripts have not had a Docker Desktop session, so a Mac or a Windows machine can run the checks below and still meet a limit the Linux rehearsal did not see.
 
 | Surface | How you open it |
 |---|---|
@@ -140,17 +140,19 @@ The product is Percival. Several inherited names are still the names the softwar
 | Command you run | `nanobot` |
 | Python import | `nanobot` |
 | Package metadata | `percival-ai` 0.2.2 in `pyproject.toml` |
-| Publication | installer and image for 0.2.1; `pip install percival-ai` is not that installer |
+| Publication | installer and image for 0.2.2; `pip install percival-ai` is not that installer |
 | State directory | `~/.percival` |
 | Container state directory | `/home/nanobot/.percival` |
 
-`percival-ai` 0.2.1 is the version of this release. On 2026-12-06 the operator set that name and the default directory `~/.percival`. An existing `~/.nanobot` tree is not copied. Previous data stays there until an explicit operator migration. The upstream project [HKUDS/nanobot](https://github.com/HKUDS/nanobot) has its own releases, its own PyPI package `nanobot-ai`, and its own site at `nanobot.wiki`. Do not install that package as Percival. `pip install percival-ai` does not install this release. Copyright in the inherited work remains with Xubin Ren and the nanobot contributors. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+`percival-ai` 0.2.2 is the version of this release. On 2026-12-06 the operator set that name and the default directory `~/.percival`. An existing `~/.nanobot` tree is not copied. Previous data stays there until an explicit operator migration. The upstream project [HKUDS/nanobot](https://github.com/HKUDS/nanobot) has its own releases, its own PyPI package `nanobot-ai`, and its own site at `nanobot.wiki`. Do not install that package as Percival. `pip install percival-ai` does not install this release. Copyright in the inherited work remains with Xubin Ren and the nanobot contributors. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Install
 
-Release **0.2.1** is the published install. The tag [v0.2.1](https://github.com/p-bean-labs/positronic-apps/releases/tag/v0.2.1) is immutable and points at commit `10b9e69809b35c43b52f15456a41b098ef58014072c936dd24f3c67ff0e82b88` in `p-bean-labs/positronic-apps`. The image is `docker.io/pbeanlabs/percival:0.2.1-51c3375`, manifest `sha256:b189697084adc39aa55fc92fd0b9608f1fb128e21e4635c7b2b4cbcc982f423f`.
+Release **0.2.2** is the published install. The tag [v0.2.2](https://github.com/p-bean-labs/positronic-apps/releases/tag/v0.2.2) points at commit `58de9f901eb6528d5c00e51c9aea0b5ced7a7be8e9bc1cc519eda9c9f5b88bcd` in `p-bean-labs/positronic-apps`. The image is `docker.io/pbeanlabs/percival:0.2.2-4fd3fbf`, manifest `sha256:0cf3c326969e4981d5daffcf8faf6eddf7fe44f87927620212030d5f4e21f6d3`.
 
-The installer asks for an instance password in the terminal, pulls the pinned image, and starts the gateway on `127.0.0.1:18790` and the workbench on `http://127.0.0.1:8765`. State stays in `~/.percival` on the host. The image already contains the agent. The installer does not install Docker, Python, the GitHub CLI, or a model provider. It stops when Python, Docker, Compose, or `gh` is missing, and it changes nothing until those checks pass.
+The installer asks for an instance password in the terminal, pulls the pinned image, and starts the gateway on `127.0.0.1:18790` and the workbench on `http://127.0.0.1:8765`. State stays in `~/.percival` on the host. New projects go in `~/Work`, which the gateway sees at `/home/nanobot/Work`. The image already contains the agent. The installer does not install Docker, Python, the GitHub CLI, or a model provider. It stops when Python, Docker, Compose, or `gh` is missing, and it changes nothing until those checks pass.
+
+An upgrade from `v0.2.1` is a compatible image swap. It prepares `~/Work` when that directory is absent and leaves an existing `Work` directory in place. A missing MCP Docker broker token is not an install failure. A token whose owner, group, or mode does not match the gateway is refused and is left unchanged.
 
 Do this in two steps. First install the dependencies below. Then download the installer, check its SHA-256, and run it.
 
@@ -164,7 +166,7 @@ Two lists. The first is what the installer checks before it downloads anything. 
 | GitHub CLI (`gh`) | Verifies the bundle attestation before the image is pulled. Install it from [cli.github.com](https://cli.github.com/). |
 | `curl` on Linux and macOS, or PowerShell on Windows | Downloads the installer. PowerShell is already on Windows. |
 | Docker Engine 28.0.0 or newer, with `docker compose` v2 | Pulls and runs the published `linux/amd64` image. On Linux this is Docker Engine. On macOS and Windows this is Docker Desktop with a Linux container backend. Follow [Engine](https://docs.docker.com/engine/install/), [macOS](https://docs.docker.com/desktop/setup/install/mac-install/), or [Windows](https://docs.docker.com/desktop/setup/install/windows-install/). |
-| Your own user | The account that will own `~/.percival`. The daemon must accept `docker` from that user. |
+| Your own user | The account that will own `~/.percival` and `~/Work`. The daemon must accept `docker` from that user. |
 
 | Needed to run the agent | What it is for |
 | --- | --- |
@@ -260,45 +262,60 @@ Download the installer from the tag, check its SHA-256, and then run it. The sam
 
 ```sh
 curl -fsSL --output install-percival.sh \
-  https://github.com/p-bean-labs/positronic-apps/releases/download/v0.2.1/install-percival.sh &&
-printf '%s  %s\n' 9ce9a51f83a79b831f0e4624dd8f24296906f69d4fc8591711ec4046d81c4518 install-percival.sh | sha256sum -c - &&
-sh ./install-percival.sh
+  https://github.com/p-bean-labs/positronic-apps/releases/download/v0.2.2/install-percival.sh &&
+printf '%s  %s\n' c85c6c8679a5d1dd9635ee745c1ac1c0abb9e445e714ae67ab9e6a558b4e208b install-percival.sh | sha256sum -c - &&
+bash ./install-percival.sh \
+  --installation-id percival \
+  --bundle-url "https://github.com/p-bean-labs/positronic-apps/releases/download/v0.2.2/percival-install-bundle.tar.gz" \
+  --repository p-bean-labs/positronic-apps \
+  --signer-workflow p-bean-labs/positronic-apps/.github/workflows/attest-bundle.yml \
+  --version 0.2.2
 ```
 
 #### macOS Apple Silicon
 
 ```sh
 curl -fsSL --output install-percival.sh \
-  https://github.com/p-bean-labs/positronic-apps/releases/download/v0.2.1/install-percival.sh &&
-printf '%s  %s\n' 9ce9a51f83a79b831f0e4624dd8f24296906f69d4fc8591711ec4046d81c4518 install-percival.sh | shasum -a 256 -c - &&
-sh ./install-percival.sh
+  https://github.com/p-bean-labs/positronic-apps/releases/download/v0.2.2/install-percival.sh &&
+printf '%s  %s\n' c85c6c8679a5d1dd9635ee745c1ac1c0abb9e445e714ae67ab9e6a558b4e208b install-percival.sh | shasum -a 256 -c - &&
+bash ./install-percival.sh \
+  --installation-id percival \
+  --bundle-url "https://github.com/p-bean-labs/positronic-apps/releases/download/v0.2.2/percival-install-bundle.tar.gz" \
+  --repository p-bean-labs/positronic-apps \
+  --signer-workflow p-bean-labs/positronic-apps/.github/workflows/attest-bundle.yml \
+  --version 0.2.2
 ```
 
 #### Windows x64
 
 ```powershell
-Invoke-WebRequest -Uri https://github.com/p-bean-labs/positronic-apps/releases/download/v0.2.1/install-percival.ps1 -OutFile install-percival.ps1
+Invoke-WebRequest -Uri https://github.com/p-bean-labs/positronic-apps/releases/download/v0.2.2/install-percival.ps1 -OutFile install-percival.ps1
 $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath .\install-percival.ps1).Hash
-if ($hash -ne '976A8BC2F7CDADC9C9ED3A7A121D74AC051FAA165BF69B407E823403C1A3CC54') {
+if ($hash -ne '91F687E03FC7950BA391CC816905F87513AF835000C12BF9DF1F73232AAF322B') {
   throw 'SHA-256 mismatch'
 } else {
-  powershell -NoProfile -File .\install-percival.ps1
+  powershell -NoProfile -File .\install-percival.ps1 `
+    --installation-id percival `
+    --bundle-url "https://github.com/p-bean-labs/positronic-apps/releases/download/v0.2.2/percival-install-bundle.tar.gz" `
+    --repository p-bean-labs/positronic-apps `
+    --signer-workflow p-bean-labs/positronic-apps/.github/workflows/attest-bundle.yml `
+    --version 0.2.2
 }
 ```
 
-The bundle in this release is `percival-install-bundle.tar.gz`, SHA-256 `1929cf2e48ff1b226eecfba3287d335cdd79c87e5365d9681c1dfc2dad6d0efd`. The installer checks that file, and its attestation, before it pulls the image.
+The bundle in this release is `percival-install-bundle.tar.gz`, SHA-256 `c543996b97267220a3a91568f40e4162a81d7030d7e2ab51aad95637d48cee04`. The installer checks that file, and its attestation sidecar `percival-install-bundle.tar.gz.attestation.jsonl` (SHA-256 `adcb888c2c6d24644813c8c1bc0f3b0e9cca3a235ae3f62f3a351f603b1e3103`), before it pulls the image.
 
-### What has been exercised on 0.2.1
+### What has been exercised on 0.2.2
 
 | System | Exercised | Still open |
 | --- | --- | --- |
-| Linux x86-64 | Anonymous pull of the pinned image, attestation, guided install, WebUI login, a file that survived restart, a second run of the installer, and recovery between `0.2.1-51c3375` and `0.2.1-921caf9`. | A native session outside the disposable Engine used for the rehearsal. |
+| Linux x86-64 | Anonymous pull of the pinned image, attestation, `--inspect`, guided install, WebUI login, `create_project` under `Work`, a file that survived restart, a second run of the installer, an upgrade from `v0.2.1`, interrupted-swap recovery back to `0.2.1-51c3375`, and the completed swap to `0.2.2-4fd3fbf`. | A native session outside the disposable Engine used for the rehearsal. |
 | macOS Apple Silicon | The shell script's arguments, exit codes, and refusal paths on this Linux host. | A Mac, Docker Desktop, `linux/amd64` emulation, bind mounts, login, restart, and recovery. |
 | Windows x64 | The script parsed by PowerShell 7.4.6 in a container, plus fixture tests. Ten execution tests stay skipped where `pwsh` is absent. | Windows 11, Windows PowerShell 5.1, execution policy, `Zone.Identifier`, drives, and Docker Desktop. |
 
 ### After the installer finishes
 
-Open [http://127.0.0.1:8765](http://127.0.0.1:8765). The workbench can open before a model is configured. Choose a provider, a credential, and a model in **Settings → Models**, then send a short message. Until that credential is set, the agent has nothing to call. The gateway keeps running after you close the browser. To see the recorded deployment:
+Open [http://127.0.0.1:8765](http://127.0.0.1:8765). The workbench can open before a model is configured. Choose a provider, a credential, and a model in **Settings → Models**, then send a short message. Until that credential is set, the agent has nothing to call. New projects are created under `~/Work` with `create_project`. The gateway keeps running after you close the browser. To see the recorded deployment:
 
 ```sh
 python3 -c 'from pathlib import Path; print(Path.home().joinpath(".config/pblabs/percival/deployment.lock").read_text())'
