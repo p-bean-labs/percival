@@ -150,9 +150,30 @@ The product is Percival. Several inherited names are still the names the softwar
 
 Release **0.2.1** is the published install. The tag [v0.2.1](https://github.com/p-bean-labs/positronic-apps/releases/tag/v0.2.1) is immutable and points at commit `10b9e69809b35c43b52f15456a41b098ef58014072c936dd24f3c67ff0e82b88` in `p-bean-labs/positronic-apps`. The image is `docker.io/pbeanlabs/percival:0.2.1-51c3375`, manifest `sha256:b189697084adc39aa55fc92fd0b9608f1fb128e21e4635c7b2b4cbcc982f423f`.
 
-The installer asks for an instance password in the terminal, pulls the pinned image, and starts the gateway on `127.0.0.1:18790` and the workbench on `http://127.0.0.1:8765`. State stays in `~/.percival` on the host. The installer does not install Docker, Python, or the GitHub CLI. It stops when one of them is missing, and it changes nothing until those checks pass.
+The installer asks for an instance password in the terminal, pulls the pinned image, and starts the gateway on `127.0.0.1:18790` and the workbench on `http://127.0.0.1:8765`. State stays in `~/.percival` on the host. The image already contains the agent. The installer does not install Docker, Python, the GitHub CLI, or a model provider. It stops when Python, Docker, Compose, or `gh` is missing, and it changes nothing until those checks pass.
 
-Do this in two steps. First install the host tools. Then download the installer, check its SHA-256, and run it.
+Do this in two steps. First install the dependencies below. Then download the installer, check its SHA-256, and run it.
+
+### Dependencies
+
+Two lists. The first is what the installer checks before it downloads anything. The second is what a running installation needs before the agent can answer.
+
+| Needed to install | What it is for |
+| --- | --- |
+| Python 3.11 or newer | Runs the installer. On Linux and macOS the command is `python3`. On Windows the installer looks for `py -3.12`, then `py -3`, then `python`. Set `PERCIVAL_PYTHON` to choose another interpreter. |
+| GitHub CLI (`gh`) | Verifies the bundle attestation before the image is pulled. Install it from [cli.github.com](https://cli.github.com/). |
+| `curl` on Linux and macOS, or PowerShell on Windows | Downloads the installer. PowerShell is already on Windows. |
+| Docker Engine 28.0.0 or newer, with `docker compose` v2 | Pulls and runs the published `linux/amd64` image. On Linux this is Docker Engine. On macOS and Windows this is Docker Desktop with a Linux container backend. Follow [Engine](https://docs.docker.com/engine/install/), [macOS](https://docs.docker.com/desktop/setup/install/mac-install/), or [Windows](https://docs.docker.com/desktop/setup/install/windows-install/). |
+| Your own user | The account that will own `~/.percival`. The daemon must accept `docker` from that user. |
+
+| Needed to run the agent | What it is for |
+| --- | --- |
+| The Docker daemon, still running | The gateway is the container `percival-nanobot-gateway-1`. Closing the terminal does not stop it. Stopping the daemon does. |
+| Loopback ports `18790` and `8765` | Health and the workbench. Both stay on `127.0.0.1`. |
+| The instance password from the installer | Opens the workbench. |
+| One supported provider, a company endpoint, or a local model, plus the credential that service requires | A reply calls that model. Local providers such as Ollama may not need a key. The choices are in [Providers and Models](docs/configure/providers.md). A provider can charge for use. Percival does not. |
+
+The published image is `linux/amd64`. On Apple Silicon, Docker Desktop runs it by emulation.
 
 ### 1. Install the host tools
 
@@ -162,29 +183,27 @@ Do this in two steps. First install the host tools. Then download the installer,
 | macOS Apple Silicon | `python3` 3.11 or newer and `gh` | Docker Desktop, able to run `linux/amd64` images. `curl` is already there. |
 | Windows x64 | `py -3` at Python 3.11 or newer, with 3.12 as the reference, and `gh` | Docker Desktop with Linux containers. PowerShell is already there. |
 
-`gh` verifies the bundle attestation before the installer downloads the image. Install it from [cli.github.com](https://cli.github.com/). Docker's own instructions are the ones to follow for the engine: [Engine](https://docs.docker.com/engine/install/), [macOS](https://docs.docker.com/desktop/setup/install/mac-install/), [Windows](https://docs.docker.com/desktop/setup/install/windows-install/).
-
 #### Linux
 
-These commands install Python and `curl`. They do not install Percival or Docker.
+These commands install Python, `curl`, and the GitHub CLI package when the distribution ships it. They do not install Percival or Docker. If `gh` is not in the distribution archive, use the instructions at [cli.github.com](https://cli.github.com/). Install Docker from the Engine documentation linked above, and leave the daemon running.
 
 Ubuntu and Debian:
 
 ```sh
 sudo apt-get update
-sudo apt-get install python3 curl
+sudo apt-get install python3 curl gh
 ```
 
 Fedora:
 
 ```sh
-sudo dnf install python3 curl
+sudo dnf install python3 curl gh
 ```
 
-Arch Linux:
+Arch Linux. The GitHub CLI package name is `github-cli`.
 
 ```sh
-sudo pacman -S --needed python curl
+sudo pacman -S --needed python curl github-cli
 ```
 
 Then check:
@@ -279,7 +298,7 @@ The bundle in this release is `percival-install-bundle.tar.gz`, SHA-256 `1929cf2
 
 ### After the installer finishes
 
-Open [http://127.0.0.1:8765](http://127.0.0.1:8765). Choose a provider and a model in **Settings → Models**, then send a short message. The gateway keeps running after you close the browser. To see the recorded deployment:
+Open [http://127.0.0.1:8765](http://127.0.0.1:8765). The workbench can open before a model is configured. Choose a provider, a credential, and a model in **Settings → Models**, then send a short message. Until that credential is set, the agent has nothing to call. The gateway keeps running after you close the browser. To see the recorded deployment:
 
 ```sh
 python3 -c 'from pathlib import Path; print(Path.home().joinpath(".config/pblabs/percival/deployment.lock").read_text())'
