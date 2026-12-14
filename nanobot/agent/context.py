@@ -94,6 +94,24 @@ _CURRENT_PROJECT_BLOCK = re.compile(
 )
 
 
+def project_root_instruction(project_root: Path) -> str:
+    """Tell the model the root this process can use for new projects."""
+    resolved = project_root.expanduser().resolve(strict=False)
+    return (
+        "# Project Root\n\n"
+        f"New projects are created under {resolved}, the directory this gateway "
+        "can read and write.\n"
+        "When the user asks for a new project and does not name an existing directory, "
+        "call create_project with the project name only. Wait for its result before "
+        "writing files or running commands in that project.\n"
+        "When the user asks to resume work, stay in the active project directory.\n"
+        "When the user selects an existing project, keep that selection and do not "
+        "create another directory.\n"
+        "After the active project changes, relative paths use the working directory "
+        "in Current Project."
+    )
+
+
 def reflect_active_project(prompt: str, project_path: Path) -> str:
     """Point the current-project block at a directory selected during the turn."""
     resolved = project_path.expanduser().resolve(strict=False)
@@ -126,6 +144,7 @@ class ContextBuilder:
         session_summary: SessionSummary | None = None,
         workspace: Path | None = None,
         include_memory: bool = True,
+        project_root: Path | None = None,
     ) -> str:
         """Build the system prompt from identity, bootstrap files, memory, and skills."""
         root = workspace or self.workspace
@@ -144,6 +163,9 @@ class ContextBuilder:
                 f"Working directory: {project_path}\n"
                 "Use it as the default root for project files and relative tool paths."
             )
+
+        if project_root is not None:
+            parts.append(project_root_instruction(project_root))
 
         if include_memory:
             memory = self.memory.read_memory()
@@ -261,6 +283,7 @@ class ContextBuilder:
         runtime_context_blocks: Sequence[RuntimeContextBlock] | None = None,
         workspace: Path | None = None,
         include_memory: bool = True,
+        project_root: Path | None = None,
     ) -> list[dict[str, Any]]:
         """Compatibility wrapper for callers that need merged adjacent roles."""
         messages = self.build_transcript(
@@ -275,6 +298,7 @@ class ContextBuilder:
             channel=channel,
             workspace=workspace,
             include_memory=include_memory,
+            project_root=project_root,
         )
         if current_message is None:
             return messages
@@ -301,6 +325,7 @@ class ContextBuilder:
         channel: str | None = None,
         workspace: Path | None = None,
         include_memory: bool = True,
+        project_root: Path | None = None,
     ) -> list[dict[str, Any]]:
         """Build a model transcript while preserving the fresh-turn boundary."""
         root = workspace or self.workspace
@@ -312,6 +337,7 @@ class ContextBuilder:
                     session_summary=transcript.session_summary,
                     workspace=root,
                     include_memory=include_memory,
+                    project_root=project_root,
                 ),
             },
             *transcript.history,

@@ -579,6 +579,15 @@ class AgentLoop:
         ))
         return overlay
 
+    def _announced_project_root(self, tools: ToolRegistry) -> Path | None:
+        """Return the gateway-visible root only when this turn offers create_project."""
+        if not tools.has("create_project") or self._project_config is None:
+            return None
+        resolved = resolve_project_root(self._project_config)
+        if not resolved.available:
+            return None
+        return resolved.path
+
     def _sync_subagent_runtime_limits(self) -> None:
         """Keep subagent runtime limits aligned with mutable loop settings."""
         self.subagents.max_iterations = self.max_iterations
@@ -1297,6 +1306,12 @@ class AgentLoop:
             chat_id=request_ctx.chat_id,
             persist=request_ctx.persist_session and not ephemeral,
         )
+        announced_root = self._announced_project_root(effective_tools)
+        if announced_root is not None:
+            transcript_builder = partial(
+                transcript_builder,
+                project_root=announced_root,
+            )
         file_state_token = bind_file_states(self._file_state_store.for_session(active_session_key))
         request_token = bind_request_context(request_ctx)
         workspace_token = bind_workspace_scope(effective_scope)

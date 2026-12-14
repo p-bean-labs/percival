@@ -1,6 +1,6 @@
 # Percival 11 — Validar o token MCP Docker e preparar `~/Work` na instalação
 
-**Data** 2026-12-13 · **Estado** aberto — Fases 0, 1 e 2 fechadas em 2026-12-14 ([Registro de execução](#registro-de-execução))
+**Data** 2026-12-13 · **Estado** aberto — Fases 0 a 3 fechadas em 2026-12-14 ([Registro de execução](#registro-de-execução))
 
 Uma instalação por Docker deve detectar um token MCP Docker ilegível para o gateway antes de ativar
 a candidata. O mesmo instalador deve preparar `~/Work` como raiz padrão dos projetos. Na WebUI e no
@@ -175,7 +175,7 @@ a preservação de dados e o comportamento aprovados acima são os critérios da
 
 ## Fase 3 — Orientar o modelo e atualizar o template
 
-- [ ] **3.1 · Incluir a instrução no prompt de sistema.** Quando a ferramenta estiver disponível
+- [x] **3.1 · Incluir a instrução no prompt de sistema.** Quando a ferramenta estiver disponível
       naquele turno, informar a raiz efetiva que o modelo e as ferramentas veem. Orientar o modelo a
       chamar a ferramenta em pedidos de projeto novo sem pasta indicada, a aguardar o resultado
       antes de escrever e a continuar no diretório ativo em pedidos de retomada. Preservar a seleção
@@ -183,7 +183,7 @@ a preservação de dados e o comportamento aprovados acima são os critérios da
       bloco de projeto ativo e nos caminhos relativos. Conferir que instrução e ferramenta são
       habilitadas juntas e que o prompt não anuncia um caminho do host inacessível ao gateway.
       [Montagem do prompt](../../nanobot/agent/context.py#L101)
-- [ ] **3.2 · Atualizar a cópia distribuída de `AGENTS.md`.** Mencionar brevemente a ferramenta e
+- [x] **3.2 · Atualizar a cópia distribuída de `AGENTS.md`.** Mencionar brevemente a ferramenta e
       `~/Work` como padrão no host da instalação Docker. O texto usa a raiz efetiva informada pelo
       gateway quando disponível e preserva o padrão de outros runtimes. Exercitar instalação nova,
       reexecução com o template antigo e atualização com arquivo personalizado, sem substituir
@@ -412,3 +412,19 @@ com o escopo efetivo. Mensagem ou `set_workspace_scope` com revisão mais antiga
 não substitui essa seleção. O seletor continua valendo quando envia a revisão
 atual. Turno sem persistência não grava a sessão. O prompt de orientação e o
 `AGENTS.md` ficam na Fase 3.
+
+### Fase 3 — Orientar o modelo e atualizar o template (2026-12-14)
+
+O prompt de sistema ganha a raiz efetiva e a orientação de `create_project` só
+quando o turno registra a ferramenta. O texto pede a ferramenta para um projeto
+novo sem pasta, espera o resultado antes de escrever, continua no diretório
+ativo na retomada e preserva a seleção de um projeto existente. A troca de
+escopo atualiza o bloco `Current Project`, que é a base dos caminhos relativos.
+A raiz anunciada é a que `resolve_project_root` entrega ao gateway.
+
+`nanobot/templates/AGENTS.md` menciona `create_project` e `~/Work` no host da
+instalação Docker, e mantém o workspace ativo nos outros runtimes. `sync_workspace_templates`
+continua sem substituir arquivo existente. A cópia idêntica ao template atual é
+omitida pelo carregador. Uma cópia do template anterior deixa de coincidir e
+passa a entrar no prompt. A orientação obrigatória permanece no prompt de
+sistema, também para `AGENTS.md` antigo ou personalizado.

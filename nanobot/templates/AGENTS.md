@@ -4,6 +4,8 @@
 
 Use this file for project-specific preferences, recurring workflow conventions, and instructions you want the agent to remember for this workspace. Keep durable facts about the user in `USER.md`, personality/style guidance in `SOUL.md`, and long-term memory in `memory/MEMORY.md`.
 
+On a Docker installation, `~/Work` on the host is the default directory for new projects. The gateway sees that directory at the project root named in its system prompt. When that root is available, create a project with `create_project` and then use the existing file tools. On other runtimes, keep the active workspace until the user selects a project. Do not invent a host path the gateway cannot access.
+
 ## nano_timer Tool
 
 **Purpose:** Provides accurate time, timezone, and calendar information using IANA timezone with automatic DST handling. Source of user timezone is `agent_defaults.timezone` (defaults to `UTC`).
