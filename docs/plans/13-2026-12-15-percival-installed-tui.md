@@ -459,25 +459,28 @@ cada percurso, sem repetir ensaios cujo par, ambiente e risco permaneçam iguais
   desenvolvimento. Confirmar restauração do terminal, histórico compartilhado
   com WebUI, acesso a projeto em `~/Work` e ID e saúde do container antes e
   depois de abrir, sair, desconectar e reconectar.
-  Executado em 2026-12-15: o asset `install_bootstrap.py` da IaC `760a79b`,
-  com o bundle exato
-  `143307a50143d15e4767835f9e41fed6dc85d5da916dee75eb30ba67b919cf27`, recusou
-  em `result=refused` no estágio `download`. Falta o arquivo
-  `percival-install-bundle.tar.gz.attestation.jsonl` ao lado do arquivo. Nada
-  foi ativado por esse comando. No engine descartável, com o lançador já
-  gravado pela IaC, `command -v percival` só resolve quando `~/.local/bin`
-  está no `PATH`. O container
-  `8ae0e57a76cb4031cb7c02d5e6ea6f8a7f1328d928cd46f8d7c20707c80528b6` ficou
-  `running` e `healthy` antes e depois do turno, e o health interno continuou
-  `ready`. O mock passou a responder `PONG:` e a sessão gravada também aparece
-  no JSONL da WebUI. O turno não leu `Work/projeto-teste/sample.txt`: o mock
-  devolve o texto do usuário e não executa a leitura. `ssh localhost` continua
-  recusado na porta 22. Não houve Ubuntu Server por SSH.
-  Refazer antes de fechar: a instalação pelo asset, agora com a atestação do
-  bundle exato. Sem esse `result=activated`, o lançador atual não conta como
-  a tarefa 2.1. Depois disso, repetir a leitura de `~/Work`, o `/detach` com
-  saída 0 e o Ubuntu Server por SSH e TTY. A resposta `PONG:` e a saúde do
-  container acima permanecem evidência do engine descartável.
+  Executado em 2026-12-15: o asset `install_bootstrap.py` da IaC `760a79b`
+  recusou o bundle exato
+  `143307a50143d15e4767835f9e41fed6dc85d5da916dee75eb30ba67b919cf27` em
+  `result=refused`, estágio `download`, porque falta
+  `percival-install-bundle.tar.gz.attestation.jsonl`. Esse comando não ativou
+  o cliente. Com o lançador já gravado, o turno leu
+  `/home/nanobot/Work/projeto-teste/sample.txt` por `read_file`, respondeu
+  `LIDO: projeto-42` e gravou a mesma sessão no JSONL da WebUI. `/detach`
+  saiu com código 0, restaurou o terminal e deixou a tela alternativa. Um
+  Ubuntu 24.04.5 sem Bun, alcançado por SSH na porta local 2222 e com TTY,
+  resolveu `command -v percival`, abriu o mesmo cliente no engine descartável
+  e também saiu de `/detach` com código 0. Não há atestação real para repetir
+  a instalação.
+  Refazer antes de fechar: a ativação da tarefa 2.1 por um bundle de versão
+  nova, não pela tag `v0.2.3`. O instalador só aceita atestação de
+  `attest-bundle.yml` em `refs/tags/vX.Y.Z`. A tag `v0.2.3` já assinou outro
+  arquivo; a atestação publicada não serve e não se escreve uma no lugar.
+  Depois do aceite B13 da tarefa 5.6, a versão nova recebe o sidecar, e esta
+  tarefa repete `--bundle-file` com esse sidecar até `result=activated`. O
+  `command -v percival` tem de achar o lançador gravado por esse comando. A
+  leitura de `~/Work`, o `/detach` e o SSH com TTY acima permanecem evidência
+  deste engine e não precisam ser refeitos.
 - [ ] **5.3 · Qualificar atualização e recuperação.** Em instalação real
   descartável da v0.2.3, atualizar pelo instalador com os artefatos candidatos,
   autenticar com a credencial existente e recuperar conversa e projetos de
@@ -534,11 +537,14 @@ cada percurso, sem repetir ensaios cujo par, ambiente e risco permaneçam iguais
   Nenhuma ação de promoção foi executada. `releases/v0.2.3/` permanece a
   publicação anterior. B13 ainda não tem aceite do operador para esta candidata.
   Refazer antes de fechar: o empacotamento da tarefa 3.2 no que depende do
-  instalador. O `install.py` desse bundle não contém o lançador nem o texto
-  guiado da Fase 4. A promoção precisa de um bundle novo, com o mesmo par
-  cliente/imagem já conferido, e dos assets gerados pela IaC que grava um
-  lançador executável. `releases/v0.2.3/` não é reescrito. O aceite B13 e a
-  reinstalação por URL pública vêm depois dessa repetição de 5.1–5.5.
+  instalador, como versão nova. O `install.py` do bundle 0.2.3 candidato não
+  contém o lançador nem o texto guiado da Fase 4. O bundle novo conserva o
+  par cliente/imagem já conferido e os assets da IaC que grava um lançador
+  executável. `releases/v0.2.3/` não é reescrito e a tag `v0.2.3` não se move.
+  O aceite B13 vem antes de tag, Release ou upload. `attest-bundle.yml` roda
+  na tag nova e deixa o sidecar ao lado do bundle. A tarefa 5.2 então instala
+  com `--bundle-file` e esse sidecar. A reinstalação por URL pública vem
+  depois.
 
 ### Fechamento parcial da Fase 5 — 2026-12-15
 
@@ -555,11 +561,11 @@ pela IaC `760a79b` e o ELF `2c384fbe…`. `TMPDIR` executável abre a tela do
 cliente. `TMPDIR` em `/tmp` `noexec` termina em código 1, depois do login, com
 a frase de diretório temporário executável. Não há outra máquina física.
 
-5.2. Continua aberto. O instalador da IaC `760a79b` recusou o bundle exato
-por falta da atestação. Com o lançador já gravado, o provedor de teste
-respondeu `PONG:` e a mesma sessão ficou no JSONL da WebUI. O container
-permaneceu o mesmo, `healthy` e `ready`. O turno não leu `~/Work`. Não houve
-SSH nem Ubuntu Server.
+5.2. Continua aberto só pela instalação. O instalador recusou o bundle 0.2.3
+porque a tag `v0.2.3` já assinou outro arquivo. A saída é uma versão nova,
+atestada por `attest-bundle.yml` depois do aceite B13, e então
+`result=activated`. A leitura de `~/Work`, o `/detach` e o SSH com TTY já
+foram feitos neste engine.
 
 5.3. O log do engine descartável mostra uma atualização anterior, no mesmo
 digest, que instalou o cliente e terminou `result=activated`. Nesta sessão não
