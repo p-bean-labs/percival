@@ -48,8 +48,14 @@ passou por pull anônimo. A ativação, login, persistência, restart, reexecuç
 criação de projeto em `Work`, upgrade desde `v0.2.2` e recuperação após
 interrupção foram demonstrados com os arquivos públicos em Engines Linux
 descartáveis, sem portas no host. Docker Desktop em Mac Apple Silicon e
-Windows 11 x64 segue sem qualificação. A página e o Percival deste host
-ficaram de fora.
+Windows 11 x64 segue sem qualificação. Depois da homologação pública, o
+instalador atualizou o Percival deste host para o digest publicado; backup
+verificado, estado e `Work` preservados, gateway saudável e WebUI respondendo.
+O broker foi construído localmente do mesmo commit de produto porque não há
+imagem pública `0.2.3` do broker. Cinco MCPs conectaram e uma chamada segura
+do Weather passou. Notes permanece pendente: a imagem pinada está ausente e
+há uma transição de restart não resolvida; seu pin não foi alterado. O broker
+local em Engine 29 não qualifica esse Engine para suporte geral.
 [Ficha da `v0.2.3` na IaC](../../../../positronic-bean-IaC/docs/plans/02-percival-instalacao-maquina-usuario.md#ficha--tag-v023--2026-12-14) ·
 [Comandos no README](../../../README.md#install)
 

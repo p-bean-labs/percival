@@ -163,9 +163,9 @@ Two lists. The first is what the installer checks before it downloads anything. 
 | Needed to install | What it is for |
 | --- | --- |
 | Python 3.11 or newer | Runs the installer. On Linux and macOS the command is `python3`. On Windows the installer looks for `py -3.12`, then `py -3`, then `python`. Set `PERCIVAL_PYTHON` to choose another interpreter. |
-| GitHub CLI (`gh`) | Verifies the bundle attestation before the image is pulled. Install it from [cli.github.com](https://cli.github.com/). |
+| GitHub CLI (`gh`) | Must provide `gh attestation verify` with `--bundle` and `--signer-workflow`. The installer uses it to verify the bundle before pulling the image. Install it from [cli.github.com](https://cli.github.com/). |
 | `curl` on Linux and macOS, or PowerShell on Windows | Downloads the installer. PowerShell is already on Windows. |
-| Docker Engine 28.0.0 or newer, with `docker compose` v2 | Pulls and runs the published `linux/amd64` image. On Linux this is Docker Engine. On macOS and Windows this is Docker Desktop with a Linux container backend. Follow [Engine](https://docs.docker.com/engine/install/), [macOS](https://docs.docker.com/desktop/setup/install/mac-install/), or [Windows](https://docs.docker.com/desktop/setup/install/windows-install/). |
+| Docker Engine 28.0.0 or newer, with `docker compose` v2 or newer | Pulls and runs the published `linux/amd64` image. On Linux this is Docker Engine. On macOS and Windows this is Docker Desktop with a Linux container backend. See [Install Docker](#install-docker). |
 | Your own user | The account that will own `~/.percival` and `~/Work`. The daemon must accept `docker` from that user. |
 
 | Needed to run the agent | What it is for |
@@ -177,23 +177,90 @@ Two lists. The first is what the installer checks before it downloads anything. 
 
 The published image is `linux/amd64`. On Apple Silicon, Docker Desktop runs it by emulation.
 
+### Install Docker
+
+Docker is required for the published Percival installer. Set it up before running the installer.
+
+#### Ubuntu 24.04 LTS (x86-64)
+
+On a host where Docker is missing, install Docker Engine and Compose v2 from Ubuntu's repositories, then start Docker.
+
+```bash
+sudo apt update
+sudo apt install docker.io docker-compose-v2
+sudo systemctl enable --now docker
+```
+
+Both packages are in Ubuntu's `universe` repository. If APT cannot find them, enable it with `sudo add-apt-repository universe` and repeat the installation. Keep the Ubuntu updates and security repositories enabled so APT can select an Engine version that meets the minimum below. [Ubuntu 24.04 Docker packages](https://packages.ubuntu.com/search?keywords=docker&suite=noble)
+
+The Ubuntu package build `2.40.3+ds1-0ubuntu1~24.04.1` omits `bind.create_host_path: false` from the JSON produced by `docker compose config`. The Percival 0.2.2 installer refused this output; 0.2.3 accepts the omission when the Compose recipe explicitly declares the value. The 0.2.3 fix was exercised with the Ubuntu Compose package on Ubuntu 24.04.5 LTS x86-64. Docker Compose v5.8.1 also retained the field in a local rendering check. See [Docker's Compose plugin installation guide](https://docs.docker.com/compose/install/linux/#install-the-plugin-manually).
+
+#### Other Linux distributions (x86-64)
+
+Set up Docker's package repository using the guide for [Debian](https://docs.docker.com/engine/install/debian/), [Fedora](https://docs.docker.com/engine/install/fedora/), or [your distribution](https://docs.docker.com/engine/install/). Install Docker Engine 28 or newer and a v2 release of the `docker-compose-plugin` package, then start Docker with `sudo systemctl enable --now docker` on systemd hosts.
+
+On Linux, if Docker reports a socket permission error for the account that will run Percival, you can grant that account access on a host you administer.
+
+```bash
+sudo usermod -aG docker "$(id -un)"
+```
+
+Log out and back in before continuing. Membership in the `docker` group grants root-level privileges. [Docker Engine post-installation](https://docs.docker.com/engine/install/linux-postinstall/#manage-docker-as-a-non-root-user)
+
+#### macOS (Apple Silicon)
+
+1. Download the Apple Silicon `Docker.dmg` from [Docker Desktop for Mac](https://docs.docker.com/desktop/setup/install/mac-install/).
+2. Open the disk image and drag Docker into Applications.
+3. Launch Docker from Applications, finish the setup prompts, and wait for the engine to start.
+
+#### Windows x64
+
+1. If WSL is missing, open PowerShell as Administrator, run `wsl --install --no-distribution`, and restart when prompted. [Microsoft WSL commands](https://learn.microsoft.com/en-us/windows/wsl/basic-commands)
+2. Download the x86-64 installer from [Docker Desktop for Windows](https://docs.docker.com/desktop/setup/install/windows-install/) and select the WSL 2 backend during setup.
+3. Open Docker Desktop from the Start menu and wait for it to start. If it is in Windows container mode, select **Switch to Linux containers** from the Docker tray menu. Run the checks and the Percival installer from Windows PowerShell.
+
+#### Verify Docker
+
+Run these checks as the same user who will install Percival.
+
+```text
+docker version --format '{{.Server.Version}}'
+docker compose version
+docker info --format '{{.OSType}}'
+```
+
+The server must report Docker Engine 28.0.0 or newer. Check that Compose reports version 2 or newer and that the container OS is `linux`.
+
 ### 1. Install the host tools
 
 | System | Put these on the machine | The installer also requires |
 | --- | --- | --- |
-| Linux x86-64 | `python3` 3.11 or newer, `gh`, and `curl` | Docker Engine 28.0.0 or newer, with `docker compose` v2, and a Linux container backend. Run as your own user. |
+| Linux x86-64 | `python3` 3.11 or newer, `gh`, and `curl` | Docker Engine 28.0.0 or newer, with `docker compose` v2 or newer, and a Linux container backend. Run as your own user. |
 | macOS Apple Silicon | `python3` 3.11 or newer and `gh` | Docker Desktop, able to run `linux/amd64` images. `curl` is already there. |
 | Windows x64 | `py -3` at Python 3.11 or newer, with 3.12 as the reference, and `gh` | Docker Desktop with Linux containers. PowerShell is already there. |
 
 #### Linux
 
-These commands install Python, `curl`, and the GitHub CLI package when the distribution ships it. They do not install Percival or Docker. If `gh` is not in the distribution archive, use the instructions at [cli.github.com](https://cli.github.com/). Install Docker from the Engine documentation linked above, and leave the daemon running.
+Keep the Docker daemon running while you set up the remaining tools.
 
 Ubuntu and Debian:
 
 ```sh
 sudo apt-get update
-sudo apt-get install python3 curl gh
+sudo apt-get install python3 curl
+```
+
+Ubuntu 24.04's `gh` 2.45.0 lacks the `attestation` command. Add the official GitHub CLI APT repository to install or upgrade `gh`. If the repository is already configured, run only the last two commands. [Official GitHub CLI APT instructions](https://github.com/cli/cli/blob/trunk/docs/install_linux.md#debian)
+
+```sh
+sudo install -d -m 0755 /etc/apt/keyrings
+gh_keyring=$(mktemp) &&
+  curl -fsSLo "$gh_keyring" https://cli.github.com/packages/githubcli-archive-keyring.gpg &&
+  sudo install -m 0644 "$gh_keyring" /etc/apt/keyrings/githubcli-archive-keyring.gpg &&
+  printf 'deb [arch=%s signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main\n' "$(dpkg --print-architecture)" |
+  sudo tee /etc/apt/sources.list.d/github-cli.list >/dev/null
+sudo apt update
+sudo apt install gh
 ```
 
 Fedora:
@@ -213,11 +280,12 @@ Then check:
 ```sh
 python3 --version
 command -v gh docker curl
+gh attestation verify --help
 docker version --format '{{.Server.Version}}'
 docker compose version
 ```
 
-`python3 --version` must report 3.11 or newer. `docker version` must report Engine 28.0.0 or newer, and `docker compose version` must report major version 2. Set `PERCIVAL_PYTHON` when the `python3` on `PATH` is older than 3.11 and another interpreter is the one you want.
+`python3 --version` must report 3.11 or newer. `docker version` must report Engine 28.0.0 or newer, and `docker compose version` must report version 2 or newer. Set `PERCIVAL_PYTHON` when the `python3` on `PATH` is older than 3.11 and another interpreter is the one you want.
 
 #### macOS Apple Silicon
 
@@ -225,11 +293,12 @@ docker compose version
 brew install python gh
 ```
 
-When `brew` is missing, install Homebrew from [brew.sh](https://brew.sh) and run the command again. Open a new terminal when the checks below do not see the new tools. Install Docker Desktop from the Docker documentation linked above, and leave it running.
+When `brew` is missing, install Homebrew from [brew.sh](https://brew.sh) and run the command again. Open a new terminal when the checks below do not see the new tools.
 
 ```sh
 python3 --version
 command -v gh docker
+gh attestation verify --help
 docker version --format '{{.Server.Version}}'
 uname -m
 ```
@@ -243,16 +312,19 @@ winget install --id Python.Python.3.12 -e --accept-package-agreements --accept-s
 winget install --id GitHub.cli -e --accept-package-agreements --accept-source-agreements
 ```
 
-Close the terminal and open a new one so the new commands are on `PATH`. Keep the Python launcher enabled. Install Docker Desktop, switch it to Linux containers, and leave it running.
+Close the terminal and open a new one so the new commands are on `PATH`. Keep the Python launcher enabled.
 
 ```powershell
 py -3 --version
 gh --version
+gh attestation verify --help
 docker version
 docker compose version
 ```
 
 `py -3 --version` must report 3.11 or newer. The Windows installer looks for `py -3.12`, then `py -3`, then `python`, unless `PERCIVAL_PYTHON` names an interpreter. This release has not been exercised on Windows. Local execution policy can block the script, and a browser download can carry a `Zone.Identifier` mark.
+
+Before downloading the installer, confirm that `gh attestation verify --help` lists `--bundle` and `--signer-workflow`. If it reports `unknown command "attestation"`, update GitHub CLI from the source above for your platform. If the error persists, check `command -v gh` on Linux or macOS, or `Get-Command gh` in PowerShell, for an older executable earlier on `PATH`. Repeat the check and then rerun the installer with the same arguments. [GitHub CLI attestation reference](https://cli.github.com/manual/gh_attestation_verify)
 
 ### 2. Install Percival
 
@@ -309,7 +381,7 @@ The bundle in this release is `percival-install-bundle.tar.gz`, SHA-256 `c5f69a6
 
 | System | Exercised | Still open |
 | --- | --- | --- |
-| Linux x86-64 | Public image pull and bundle attestation, `--inspect`, guided install, WebUI login, project creation under `Work`, persistence after restart, installer reexecution, upgrade from `v0.2.2`, interrupted-swap recovery to `v0.2.2`, and completed upgrade to `v0.2.3`, on disposable Docker Engine 29.10.1 and Compose 5.8.1. The Ubuntu 24.04.5 package Compose 2.40.3 build was also exercised with the local candidate. | Native host upgrade for 0.2.3. |
+| Linux x86-64 | Public image pull and bundle attestation, `--inspect`, guided install, WebUI login, project creation under `Work`, persistence after restart, installer reexecution, upgrade from `v0.2.2`, interrupted-swap recovery to `v0.2.2`, and completed upgrade to `v0.2.3`, on disposable Docker Engine 29.10.1 and Compose 5.8.1. The Ubuntu 24.04.5 package Compose 2.40.3 build was also exercised with the local candidate. The public 0.2.3 installer upgraded this host; health, WebUI HTTP response, state backup, and `Work` bind were checked. A locally built broker connected five MCP servers and passed a safe Weather call. | Notes MCP: its configured image is absent and an earlier restart transition remains unresolved. The local broker build is not a published broker artifact; this host test does not qualify Engine 29 for general broker support. |
 | macOS Apple Silicon | The shell script's arguments, exit codes, and refusal paths on this Linux host. | A Mac, Docker Desktop, `linux/amd64` emulation, bind mounts, login, restart, and recovery. |
 | Windows x64 | The script parsed by PowerShell 7.4.6 in a container, plus fixture tests. Ten execution tests stay skipped where `pwsh` is absent. | Windows 11, Windows PowerShell 5.1, execution policy, `Zone.Identifier`, drives, and Docker Desktop. |
 
