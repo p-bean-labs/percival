@@ -132,6 +132,18 @@ Fases 2 e 5.
   10 a 12. Testar reexecução, interrupção e recuperação com artefatos de teste;
   a qualificação da v0.2.3 e do par candidato ocorre na Fase 5.
 
+### Progresso parcial da Fase 2 — 2026-12-15
+
+Na IaC, o commit `b576ca3` da branch local `percival-installed-tui-phase2`
+adiciona uma correlação preliminar entre os registros de instalação e de
+implantação, o daemon selecionado e o container e imagem registrados. Os
+testes cobrem ID personalizado e recusas de registros, imagem, container e
+URLs divergentes. O módulo ainda não é um lançador nem está integrado ao
+instalador: a publicação da porta pelo Docker não prova a identidade do
+listener que receberá a conexão. Falta resolver e testar esse limite antes
+de solicitar ou enviar credenciais, além de implementar as tarefas 2.2 e 2.3.
+As três tarefas permanecem abertas.
+
 ## Fase 3 — Artefatos e compatibilidade da candidata
 
 - [ ] **3.1 · Produzir o cliente.** Gerar binário Linux x86-64 com a versão de
