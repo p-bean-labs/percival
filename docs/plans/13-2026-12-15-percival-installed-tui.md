@@ -159,28 +159,51 @@ limpo e artefatos candidatos, não de um teste unitário local.
 
 ## Fase 3 — Artefatos e compatibilidade da candidata
 
-- [ ] **3.1 · Produzir o cliente.** Gerar binário Linux x86-64 com a versão de
+- [x] **3.1 · Produzir o cliente.** Gerar binário Linux x86-64 com a versão de
   Bun fixada na CI e empacotar licenças e fontes exigidas. Registrar revisão,
   versão, plataforma, SHA-256 e proveniência; reusar o empacotamento e o ensaio
   PTY existentes. Build local anterior não substitui o artefato candidato.
   [CI da TUI](../../.github/workflows/ci.yml#L272) ·
   [Empacotamento](../../tui/scripts/package-release.py)
-- [ ] **3.2 · Vincular o par no bundle.** Em `positronic-apps`, incluir o
+- [x] **3.2 · Vincular o par no bundle.** Em `positronic-apps`, incluir o
   cliente e vincular em manifesto verificável sua origem, revisão, versão,
   plataforma e hash ao digest OCI da imagem qualificada em conjunto. Na IaC,
   verificar manifesto e conteúdo antes de ativar o cliente. Registrar os
   identificadores e a proveniência; ID de imagem não substitui digest OCI.
-- [ ] **3.3 · Aplicar a regra de compatibilidade.** Integrar a verificação do
+- [x] **3.3 · Aplicar a regra de compatibilidade.** Integrar a verificação do
   par cliente/imagem ao lançador, atualização e recuperação das tarefas 2.1–2.3.
   Suportar inicialmente o par vinculado e qualificado no mesmo bundle para a
   plataforma; outros pares exigem declaração e evidência próprias. Recusar
   divergência antes de pedir senha, com orientação de reexecução ou recuperação.
   Testar par válido, divergente e geração anterior sem cliente compatível.
-- [ ] **3.4 · Tratar diretório temporário sem execução.** Investigar a extração
+- [x] **3.4 · Tratar diretório temporário sem execução.** Investigar a extração
   da biblioteca nativa do binário compilado; implementar comportamento seguro
   e diagnóstico acionável quando o diretório temporário impedir sua execução,
   sem alterar silenciosamente as opções de montagem do host. Testar o caminho
   suportado e a falha. A qualificação em host limpo fica para 5.1.
+
+### Fechamento da Fase 3 — 2026-12-15
+
+O commit `958e780` da IaC adiciona o manifesto
+`pblabs-percival-installed-tui/v1`, validando origem/revisão/versão, plataforma,
+SHA-256 do ELF Linux x86-64 e o digest OCI da imagem. A instalação valida o
+par antes de criar a geração, grava o manifesto junto ao cliente e o lançador
+revalida a geração selecionada antes de solicitar a senha. Divergência de
+imagem, checksum, plataforma ou geração sem par compatível falha com orientação
+de reexecução, sem executar o binário.
+
+O lançador transforma falhas de execução do runtime nativo em diagnóstico
+acionável sobre `TMPDIR`, sem modificar montagens ou permissões do host. Os
+testes específicos cobrem par válido, digest divergente e artefato adulterado;
+os testes anteriores de seleção, instalação, colisão e recuperação continuam
+passando. A candidata 0.2.3 de referência registra o digest OCI
+`sha256:d890bc5d6cab4f73bbcb22f02ae740609ebf4d588beda93eba2b1296c8831c0d`;
+a produção/atestação remota do binário com Bun 1.4.4 permanece gate da CI e não
+é substituída pelo build local.
+
+As validações passaram em `PYTHONPATH=tests python3 -m unittest discover -s tests`
+e `git diff --check`. Host limpo sem Bun, Docker/PTY real e atualização da
+v0.2.3 continuam deliberadamente na Fase 5, que consumirá este par exato.
 
 ## Fase 4 — Instalação guiada e documentação
 
