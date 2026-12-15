@@ -206,6 +206,18 @@ permanece aberta até `positronic-apps` receber esse artefato e o manifesto no
 bundle candidato. O digest 0.2.3 acima é apenas referência já publicada, não
 prova do novo par.
 
+Em 2026-12-15 o build local reproduzido com Bun 1.4.4 gerou o binário
+`linux-x64` SHA-256
+`5bf89ec7423492115758dd0a27b3a3b7e5310e8a16f9b01ee3fef5d78e7c0f00` e o
+arquivo empacotado SHA-256
+`81f3df10a6dd6a78d4390f5236825bad6c0a24cde652cb6f99860043aeb067ff`; o
+`tsc --noEmit` passou. O ensaio `bun test` teve 263 pass, 7 skips e 10 falhas
+de runtime sob o sandbox, portanto não é evidência de candidata homologada.
+O dispatch do workflow foi recusado pela API com HTTP 422 (`Actions has been
+disabled for this repository`). Sem CI habilitada e sem um digest OCI da
+imagem construída a partir deste revision, o cliente não foi copiado para
+`positronic-apps` nem associado artificialmente ao digest 0.2.3.
+
 As validações passaram em `PYTHONPATH=tests python3 -m unittest discover -s tests`
 e `git diff --check`. Host limpo sem Bun, Docker/PTY real e atualização da
 v0.2.3 continuam deliberadamente na Fase 5, que consumirá este par exato.
