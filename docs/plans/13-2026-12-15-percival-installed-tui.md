@@ -471,6 +471,52 @@ cada percurso, sem repetir ensaios cujo par, ambiente e risco permaneçam iguais
   limpa. Registrar uma única ficha de release e referenciá-la nos planos
   afetados. [Governança B13](../percival-governance.md#b13-release-authority)
 
+### Fechamento parcial da Fase 5 — 2026-12-15
+
+A fase não fecha. Os ensaios abaixo usam o bundle exato
+`143307a50143d15e4767835f9e41fed6dc85d5da916dee75eb30ba67b919cf27`, o ELF
+`2c384fbe7fa97b493305d8060c8012a6c18add53023ff23a25adee2746fb0172` e o digest
+`sha256:d890bc5d6cab4f73bbcb22f02ae740609ebf4d588beda93eba2b1296c8831c0d`.
+SHAs locais: produto `a12c2f69`, IaC `760a79b`, positronic-apps `f7e9f33`.
+Não houve tag, Release, push nem reinstalação pública. B13 continua sem
+aceite explícito do operador sobre essa candidata.
+
+5.1. Em `ubuntu:24.04` sem Bun, o ELF do bundle conferiu o hash e recusou a
+execução direta: pede o lançador do instalador e sai com código 2. Com
+`TMPDIR` em tmpfs `noexec`, o mesmo binário ainda extraiu o runtime Bun 1.4.4
+e saiu com código 1 por falta de URL de gateway. O diagnóstico de `noexec`
+previsto no lançador não apareceu nesse percurso. Não há host Linux limpo
+separado desta máquina.
+
+5.2. O engine descartável `percival-tui-e2e` (Docker 29.10.1) já tinha o
+gateway saudável desse digest e o ELF acima. O comando instalado em
+`~/.local/bin/percival` não subia: o zipapp não continha `installation_record`.
+O lançador foi reescrito com os módulos da IaC `760a79b`. Num shell novo do
+runner, sem Bun, `command -v percival` encontra esse arquivo. Senha errada sai
+com código 1, sem eco e com o terminal restaurado. A senha correta abre a TUI
+em acesso pleno. A resposta do provedor de teste não chegou: o gateway registrou
+`connection error` para `openai/test-model` em `http://mock-llm:8080/v1`,
+embora um GET de `/v1/models` a partir do mesmo container tenha respondido.
+Não houve túnel SSH nem Ubuntu Server separado. `ssh localhost` continua
+recusado. O arquivo `Work/projeto-teste/sample.txt` existe no home descartável;
+o turno não leu esse arquivo porque a resposta do modelo falhou.
+
+5.3. O log do engine descartável mostra uma atualização anterior, no mesmo
+digest, que instalou o cliente e terminou `result=activated`. Nesta sessão não
+houve nova atualização da v0.2.3, nem recuperação da geração anterior, nem
+par divergente nesse engine. Os testes de unidade da IaC continuam cobrindo a
+recusa do par divergente antes da senha.
+
+5.4. A senha errada foi exercitada no engine descartável, sem vazar a senha.
+`PATH` incompleto, cancelamento e falha de download seguem nos testes da Fase 4.
+Colisão de destino, listener alheio, gateway parado e artefato inválido não
+foram repetidos ao vivo nesta sessão.
+
+5.5. Não rodei a CI. A suíte guiada local da Fase 4 permanece a evidência de
+apresentação. A ativação da v0.2.3 no Plano 10 não substitui este ensaio.
+
+5.6. Sem publicação. `releases/v0.2.3/` não foi alterado.
+
 ### Contrato proposto para a Fase 1 — 2026-12-15
 
 Esta decisão orienta a implementação; seus critérios continuam abertos até
