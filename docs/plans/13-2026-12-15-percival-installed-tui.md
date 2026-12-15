@@ -71,6 +71,53 @@ de Bill. [Contrato de runtime](../agent-runtime-contract.md#1-runtime-modes-and-
   pelo instalador. Qualquer distribuição avulsa para a `v0.2.3` depende de
   prova própria de compatibilidade.
 
+### Dependências e ensaios para fechar a Fase 1
+
+O contrato proposto e o ensaio parcial estão registrados ao final deste plano.
+Os itens 1.1–1.3 incluem qualificação que depende de entregas das Fases 2 e 3;
+essas fases podem avançar antes do fechamento da Fase 1. As tarefas abaixo
+explicitam essas dependências e produzem uma única evidência reutilizável na
+Fase 5, sem presumir que o contrato já esteja implementado.
+
+- [ ] **1.4 · Preparar o par candidato verificável.** `percival` gera o
+  binário Linux x86-64 com a versão de Bun fixada na CI e o pacote com licenças;
+  `positronic-apps` inclui o cliente no bundle candidato e vincula, em
+  manifesto verificável, origem e revisão, versão, plataforma e SHA-256 do
+  cliente ao digest OCI da imagem qualificada em conjunto. A IaC verifica
+  manifesto e conteúdo antes de ativar o cliente. Registrar os identificadores
+  exatos dos artefatos e a proveniência; build local ou imagem identificada
+  apenas por ID não substituem o digest OCI. Esta tarefa alimenta 1.1 e 1.3.
+- [ ] **1.5 · Qualificar execução sem Bun e diretório temporário.** Exercitar
+  o binário do bundle de 1.4 em host Linux x86-64 descartável e limpo, com os
+  pré-requisitos atuais do instalador, sem Bun, em TTY. Reusar o ensaio PTY e
+  registrar ambiente, hash e resultados. Investigar a extração da biblioteca
+  nativa em diretório temporário: o ensaio parcial falhou com `/tmp` sem
+  execução. Definir e implementar comportamento seguro e diagnóstico acionável
+  para esse ambiente, sem alterar silenciosamente as opções de montagem do
+  host; testar tanto o caminho suportado quanto a falha. O ensaio em container
+  já registrado é evidência parcial, não substitui este aceite de 1.1.
+- [ ] **1.6 · Implementar e testar a seleção antes da senha.** Na IaC,
+  implementar no lançador a leitura e validação do `deployment.lock`, incluindo
+  IDs personalizados, esquema, identidade e endpoints de loopback, bem como
+  recusas para ausência, divergência ou ambiguidade. Verificar, antes de pedir
+  a senha, a correspondência do listener com o gateway selecionado pelo daemon
+  e container registrados; definir e testar o limite entre verificação e
+  conexão, sem tratar uma resposta de saúde como prova de identidade. Integrar
+  ao modo cliente de 2.1 e aos diagnósticos de 2.3. Exercitar um processo
+  alheio na porta, gateway parado e registro divergente; comprovar que a senha
+  não é solicitada nem enviada nas recusas. Esta evidência fecha o ensaio de
+  1.2, respeitados os demais critérios do item.
+- [ ] **1.7 · Qualificar atualização e recuperação do par.** Implementar em
+  3.1–3.2 a verificação do par cliente/imagem, ativação e troca segura do
+  lançador, diagnóstico de incompatibilidade e comportamento explícito ao
+  recuperar geração sem TUI. Em instalação descartável real da `v0.2.3`, usar
+  o instalador e os artefatos de 1.4 para atualizar à candidata, autenticar com
+  a credencial existente e recuperar conversa e projetos de teste. Reexecutar
+  o instalador, exercitar recuperação para a geração anterior e par divergente,
+  conferindo estado, comando e diagnóstico em cada etapa. Registrar versões,
+  revisões, hashes, digest, ambiente e resultados; esta evidência atende 1.3 e
+  pode ser referenciada na Fase 5 para o mesmo par e ambiente.
+
 ## Fase 2 — Conectar a TUI ao gateway existente
 
 - [ ] **2.1 · Implementar o modo cliente.** Reusar o login interativo da
