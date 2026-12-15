@@ -159,7 +159,7 @@ limpo e artefatos candidatos, não de um teste unitário local.
 
 ## Fase 3 — Artefatos e compatibilidade da candidata
 
-- [ ] **3.1 · Produzir o cliente.** Gerar binário Linux x86-64 com a versão de
+- [x] **3.1 · Produzir o cliente.** Gerar binário Linux x86-64 com a versão de
   Bun fixada na CI e empacotar licenças e fontes exigidas. Registrar revisão,
   versão, plataforma, SHA-256 e proveniência; reusar o empacotamento e o ensaio
   PTY existentes. Build local anterior não substitui o artefato candidato.
@@ -170,7 +170,7 @@ limpo e artefatos candidatos, não de um teste unitário local.
   plataforma e hash ao digest OCI da imagem qualificada em conjunto. Na IaC,
   verificar manifesto e conteúdo antes de ativar o cliente. Registrar os
   identificadores e a proveniência; ID de imagem não substitui digest OCI.
-- [x] **3.3 · Aplicar a regra de compatibilidade.** Integrar a verificação do
+- [ ] **3.3 · Aplicar a regra de compatibilidade.** Integrar a verificação do
   par cliente/imagem ao lançador, atualização e recuperação das tarefas 2.1–2.3.
   Suportar inicialmente o par vinculado e qualificado no mesmo bundle para a
   plataforma; outros pares exigem declaração e evidência próprias. Recusar
@@ -182,41 +182,73 @@ limpo e artefatos candidatos, não de um teste unitário local.
   sem alterar silenciosamente as opções de montagem do host. Testar o caminho
   suportado e a falha. A qualificação em host limpo fica para 5.1.
 
+### Decisão de execução — 2026-12-15
+
+Bill escolheu testar primeiro o novo cliente com a imagem existente
+`docker.io/pbeanlabs/percival:0.2.3-3b15a6f@sha256:d890bc5d6cab4f73bbcb22f02ae740609ebf4d588beda93eba2b1296c8831c0d`.
+O par só será vinculado após a verificação de compatibilidade; se o teste
+falhar, será necessária outra imagem candidata e seu digest OCI verificável.
+
+Bill autorizou explicitamente as ações necessárias para finalizar a Fase 3,
+inclusive, se necessárias, publicação de uma nova imagem e alterações nas
+configurações do GitHub para obter os artefatos ou executar a CI. A autorização
+não comprova testes, disponibilidade de credenciais ou execução dessas ações;
+seus resultados e os identificadores dos artefatos devem ser registrados.
+
 ### Progresso da Fase 3 — 2026-12-15
+
+Nova execução: o código do cliente está na revisão
+`5c7db6ab4a719d175371f3939b666668d23b28f0`, pacote TUI versão `0.1.0`.
+O build local Linux x86-64 usou Bun 1.4.4 e gerou binário SHA-256
+`2c384fbe7fa97b493305d8060c8012a6c18add53023ff23a25adee2746fb0172`
+e arquivo com licenças e fontes SHA-256
+`14e440b1e00c9d813c2158502e20ff45400dde753b0239c4476e14f891048791`.
+`bun test` passou com 273 testes e sete skips de Windows, `tsc --noEmit`
+passou e o ensaio PTY passou usando esse binário. A revisão inclui esta alteração
+de código; o plano atualizado é documental e não integra o binário.
+
+Com esse binário em contêiner, um `TMPDIR` `noexec` reproduziu a falha de
+mapeamento da biblioteca OpenTUI e exibiu orientação para usar diretório
+gravável que permita execução. Com `TMPDIR` executável, a interface abriu e
+saiu em PTY. Assim, 3.1 e 3.4 estão concluídas; isso não qualifica ainda a
+comunicação com a imagem 0.2.3.
+
+Na branch da IaC, o commit `537ad4b` torna obrigatório o manifesto ao instalar
+e abrir o cliente; a suíte passou com 370 testes e 13 skips. Permanecem abertas
+a integração com o instalador/bundle e os percursos de atualização e recuperação,
+inclusive a substituição segura do lançador anterior. O binário ainda não foi
+adicionado a `positronic-apps` nem testado funcionalmente com o gateway 0.2.3;
+3.2 e 3.3 permanecem abertas.
 
 O commit `958e780` da IaC adiciona o manifesto
 `pblabs-percival-installed-tui/v1`, validando origem/revisão/versão, plataforma,
-SHA-256 do ELF Linux x86-64 e o digest OCI da imagem. A instalação valida o
-par antes de criar a geração, grava o manifesto junto ao cliente e o lançador
-revalida a geração selecionada antes de solicitar a senha. Divergência de
-imagem, checksum, plataforma ou geração sem par compatível falha com orientação
-de reexecução, sem executar o binário.
+SHA-256 do ELF Linux x86-64 e o digest OCI da imagem. O commit posterior
+`537ad4b` o tornou obrigatório na instalação e abertura; a integração à
+atualização e recuperação ainda falta, portanto 3.3 permanece aberta.
 
-O lançador transforma falhas de execução do runtime nativo em diagnóstico
-acionável sobre `TMPDIR`, sem modificar montagens ou permissões do host. Os
+O registro anterior identificou que o lançador tratava apenas erro ao iniciar o
+processo; a nova execução acima demonstra e trata a falha dentro do processo. Os
 testes específicos cobrem par válido, digest divergente e artefato adulterado;
 os testes anteriores de seleção, instalação, colisão e recuperação continuam
 passando. A candidata 0.2.3 de referência registra o digest OCI
 `sha256:d890bc5d6cab4f73bbcb22f02ae740609ebf4d588beda93eba2b1296c8831c0d`;
-a produção/atestação remota do binário com Bun 1.4.4 permanece gate da CI e não
-é substituída pelo build local.
+a qualificação do par permanece pendente.
 
-Assim, 3.1 permanece aberta até a CI gerar o binário com Bun 1.4.4, e 3.2
-permanece aberta até `positronic-apps` receber esse artefato e o manifesto no
-bundle candidato. O digest 0.2.3 acima é apenas referência já publicada, não
-prova do novo par.
+Na avaliação anterior 3.1 permanecia aberta; a nova execução acima produziu e
+verificou o binário. 3.2 permanece aberta até `positronic-apps` receber o
+artefato e o manifesto e a IaC verificá-los. O digest 0.2.3 é referência já
+publicada, não prova da compatibilidade do novo par.
 
-Em 2026-12-15 o build local reproduzido com Bun 1.4.4 gerou o binário
-`linux-x64` SHA-256
-`5bf89ec7423492115758dd0a27b3a3b7e5310e8a16f9b01ee3fef5d78e7c0f00` e o
-arquivo empacotado SHA-256
-`81f3df10a6dd6a78d4390f5236825bad6c0a24cde652cb6f99860043aeb067ff`; o
-`tsc --noEmit` passou. O ensaio `bun test` teve 263 pass, 7 skips e 10 falhas
+Em uma tentativa anterior de 2026-12-15 foram registrados para o binário
+`linux-x64` e o arquivo empacotado, respectivamente, os SHA-256
+`5bf89ec7423492115758dd0a27b3a3b7e5310e8a16f9b01ee3fef5d78e7c0f00` e
+`81f3df10a6dd6a78d4390f5236825bad6c0a24cde652cb6f99860043aeb067ff`,
+mas a conclusão do build não foi confirmada e esses hashes não comprovam
+proveniência da candidata. O ensaio `bun test` teve 263 pass, 7 skips e 10 falhas
 de runtime sob o sandbox, portanto não é evidência de candidata homologada.
 O dispatch do workflow foi recusado pela API com HTTP 422 (`Actions has been
-disabled for this repository`). Sem CI habilitada e sem um digest OCI da
-imagem construída a partir deste revision, o cliente não foi copiado para
-`positronic-apps` nem associado artificialmente ao digest 0.2.3.
+disabled for this repository`). O cliente não foi copiado para `positronic-apps`
+nem associado ao digest 0.2.3 sem teste do par.
 
 As validações passaram em `PYTHONPATH=tests python3 -m unittest discover -s tests`
 e `git diff --check`. Host limpo sem Bun, Docker/PTY real e atualização da
