@@ -55,7 +55,7 @@ foram redistribuídos nesta sequência; seus critérios continuam explicitados.
 
 ## Fase 1 — Cliente conectado ao gateway
 
-- [ ] **1.1 · Implementar o modo cliente.** Na `percival`, reutilizar login
+- [x] **1.1 · Implementar o modo cliente.** Na `percival`, reutilizar login
   interativo, bootstrap autenticado e WebSocket da TUI para um gateway
   explicitamente indicado pelo lançador. A senha entra pelo prompt, sem
   argumentos, variáveis de ambiente, registros ou logs. Escopar cookies e
@@ -64,12 +64,12 @@ foram redistribuídos nesta sequência; seus critérios continuam explicitados.
   autenticação recusada e transporte com gateway de teste.
   [Entrada da TUI](../../tui/src/index.ts) ·
   [Login da instância](../../tui/src/client/instance-login.ts)
-- [ ] **1.2 · Preservar o ciclo de vida e os dados.** Abrir, sair, interromper
+- [x] **1.2 · Preservar o ciclo de vida e os dados.** Abrir, sair, interromper
   e reconectar sem iniciar ou encerrar o gateway do Compose, inclusive durante
   uma resposta. Ajustar `/detach` e mensagens de retomada para `percival`.
   Resolver sessões e projetos pelos dados do gateway, incluindo `~/Work` no
   host e `/home/nanobot/Work` no container. Testar os modos afetados.
-- [ ] **1.3 · Tratar falhas próprias do cliente.** Diagnosticar autenticação
+- [x] **1.3 · Tratar falhas próprias do cliente.** Diagnosticar autenticação
   recusada, gateway indisponível e execução sem TTY, com orientação acionável
   e código de saída apropriado. Testar que o terminal é restaurado e que
   credenciais não aparecem na saída ou nos logs.
@@ -84,11 +84,25 @@ o ciclo de vida do Compose. Testes locais cobrem login e recusa, bootstrap,
 destino WebSocket divergente, reconexão ao mesmo chat contra servidor de teste e
 ausência de TTY. A suíte existente e o ensaio PTY do checkout também passaram.
 
-Os itens 1.1–1.3 permanecem abertos: falta ensaiar o modo instalado em TTY com
-gateway de teste de ponta a ponta, inclusive interrupção durante resposta,
-restauração do terminal na senha e nas falhas, ausência de credenciais em logs,
-e sessões e projetos reais no mapeamento `~/Work` → `/home/nanobot/Work`.
-O ensaio PTY existente cobre o modo do checkout, não esses percursos instalados.
+O ensaio adicional usa a TUI do checkout em PTY e o transporte, autenticação e
+armazenamento de sessões reais do gateway, com executor de teste. Exercitou
+senha incorreta, interrupção do prompt, gateway indisponível, `/detach` e SIGTERM
+durante uma resposta, conclusão da resposta após a saída, reabertura por
+`/sessions`, envio de mensagem no projeto recuperado e saída normal. Conferiu
+restauração dos atributos do terminal e ausência da senha e dos tokens emitidos
+na saída e nos registros capturados. O gateway continuou disponível após a saída
+ou interrupção do cliente.
+
+Um segundo ensaio em PTY usou o transporte do gateway da imagem local
+`pbeanlabs/percival:0.2.3-3b15a6f` (prefixo do ID `d890bc5d6cab`), em container
+descartável, com diretório de teste do host montado em `/home/nanobot/Work`.
+Após selecionar a sessão, a mensagem chegou ao gateway com o caminho do projeto
+no container, que leu o conteúdo montado. O executor foi simulado; esse ensaio
+não qualifica um par cliente/imagem ou instalação real da v0.2.3. Os testes
+estão em [test_installed_tui_pty.py](../../nanobot/channels/websocket/tests/test_installed_tui_pty.py);
+o segundo exige a variável `PERCIVAL_PTY_TEST_IMAGE` com imagem local. Seleção e
+identidade do container, Compose e qualificação da candidata continuam nas
+Fases 2 e 5.
 
 ## Fase 2 — Seleção e instalação local
 
