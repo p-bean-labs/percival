@@ -299,6 +299,7 @@ export class NanobotTui {
               options.bootstrapSessionCookie || "",
               options.apiUrl,
               `tui-${process.pid}`,
+              options.installedGateway ? options.apiUrl : undefined,
             ),
             ...(options.healthUrl
               ? { checkHealth: () => fetchGatewayHealth(options.healthUrl || "") }
@@ -313,7 +314,7 @@ export class NanobotTui {
           }
         : { url: options.wsUrl }),
       chatId: options.chatId,
-      initialWorkspaceScope: options.desktopGatewayId ? undefined : {
+      initialWorkspaceScope: options.desktopGatewayId || options.installedGateway ? undefined : {
         project_path: options.workspace,
         access_mode: options.access.toLocaleLowerCase().includes("full") ? "full" : "restricted",
       },
@@ -1067,6 +1068,7 @@ export class NanobotTui {
       this.options.bootstrapSessionCookie || "",
       this.options.apiUrl,
       `tui-${process.pid}`,
+      this.options.installedGateway ? this.options.apiUrl : undefined,
     )).then((connection) => {
       this.updateGatewayApiConnection(connection.apiUrl, connection.apiToken)
       return connection

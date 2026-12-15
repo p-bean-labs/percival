@@ -74,6 +74,22 @@ foram redistribuídos nesta sequência; seus critérios continuam explicitados.
   e código de saída apropriado. Testar que o terminal é restaurado e que
   credenciais não aparecem na saída ou nos logs.
 
+### Progresso da Fase 1 — 2026-12-15
+
+O cliente aceita `--installed-gateway` com uma origem HTTP de loopback,
+solicita a senha no terminal e deriva os endpoints dessa origem. O bootstrap
+restringe o destino do WebSocket; redirects em login, bootstrap e API são
+recusados. O modo instalado não informa caminho local como projeto nem assume
+o ciclo de vida do Compose. Testes locais cobrem login e recusa, bootstrap,
+destino WebSocket divergente, reconexão ao mesmo chat contra servidor de teste e
+ausência de TTY. A suíte existente e o ensaio PTY do checkout também passaram.
+
+Os itens 1.1–1.3 permanecem abertos: falta ensaiar o modo instalado em TTY com
+gateway de teste de ponta a ponta, inclusive interrupção durante resposta,
+restauração do terminal na senha e nas falhas, ausência de credenciais em logs,
+e sessões e projetos reais no mapeamento `~/Work` → `/home/nanobot/Work`.
+O ensaio PTY existente cobre o modo do checkout, não esses percursos instalados.
+
 ## Fase 2 — Seleção e instalação local
 
 - [ ] **2.1 · Selecionar e verificar a instalação.** Na IaC, implementar o

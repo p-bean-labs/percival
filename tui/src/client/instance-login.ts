@@ -3,7 +3,7 @@ export async function loginWithPassword(loginUrl: string, password: string): Pro
   let statusResponse: Response | null = null
   try {
     const statusUrl = new URL("/auth/status", loginUrl).toString()
-    statusResponse = await fetch(statusUrl, { cache: "no-store" })
+    statusResponse = await fetch(statusUrl, { cache: "no-store", redirect: "error" })
   } catch {
     // Login below reports the actionable connection failure.
   }
@@ -26,12 +26,14 @@ export async function loginWithPassword(loginUrl: string, password: string): Pro
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ password }),
       cache: "no-store",
+      redirect: "error",
     })
   } catch {
-    throw new Error("gateway login request failed")
+    throw new Error("Gateway unavailable. Check that the installed Percival gateway is running, then try again.")
   }
   if (!response.ok) {
-    throw new Error(`gateway login failed: HTTP ${response.status}`)
+    if (response.status === 401 || response.status === 403) throw new Error("Password refused. Check the instance password and try again.")
+    throw new Error(`Gateway login failed (HTTP ${response.status}). Check the installation and try again.`)
   }
   let payload: unknown
   try {
@@ -43,7 +45,7 @@ export async function loginWithPassword(loginUrl: string, password: string): Pro
     throw new Error("gateway login response is invalid")
   }
   const sessionId = (payload as { session_id?: unknown }).session_id
-  if (typeof sessionId !== "string" || !sessionId) {
+  if (typeof sessionId !== "string" || !/^[A-Za-z0-9_-]+$/u.test(sessionId)) {
     throw new Error("gateway login response is invalid")
   }
   return `percival_session=${sessionId}`
@@ -53,7 +55,7 @@ export async function loginWithPassword(loginUrl: string, password: string): Pro
 export async function promptInstancePassword(): Promise<string> {
   const input = process.stdin
   if (!input.isTTY || !process.stdout.isTTY) {
-    throw new Error("instance password requires an interactive terminal")
+    throw new Error("Instance password requires an interactive terminal. Open a terminal or connect with SSH using a TTY, then run percival again.")
   }
   const wasRaw = input.isRaw
   input.setRawMode(true)
@@ -68,11 +70,16 @@ export async function promptInstancePassword(): Promise<string> {
       if (settled) return
       settled = true
       input.off("data", onData)
+      for (const signal of signals) process.off(signal, onSignal)
       input.setRawMode(wasRaw)
+      input.pause()
       process.stdout.write("\n")
       if (error) reject(error)
       else resolve(value)
     }
+    const signals = ["SIGHUP", "SIGINT", "SIGTERM"] as const
+    const onSignal = () => finish(new Error("Login cancelled."))
+    for (const signal of signals) process.once(signal, onSignal)
     const onData = (chunk: string | Buffer) => {
       const text = typeof chunk === "string" ? chunk : chunk.toString("utf8")
       for (const character of text) {

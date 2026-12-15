@@ -41,6 +41,16 @@ and only the broker has Docker socket/CLI access. Initial support is **one Perci
 instance per Docker daemon**, because MCP names are `percival-mcp-<server_id>`.
 Compose project names do not namespace those MCP names. Test daemons are separate.
 
+The installed terminal client accepts `--installed-gateway http://127.0.0.1:PORT`
+(or IPv6 loopback) from the installation launcher. It prompts on a TTY for the
+instance password and connects to that gateway; it never owns the Compose
+lifecycle. Cookies, API credentials and WebSocket tokens are confined to the
+selected origin. The client uses gateway-owned session and workspace data; it
+does not translate the host's current directory into a container path. After
+exit, `percival` and `/sessions` reconnect to an existing conversation. The
+launcher is responsible for selecting and verifying the installation before
+starting the client; an HTTP response alone does not establish its identity.
+
 ### Memory bounds
 
 The gateway container runs with a 2 GiB memory limit and a 500 MiB reservation; the

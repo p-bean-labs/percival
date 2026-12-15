@@ -44,6 +44,7 @@ async function fetchApi(
     signal?.throwIfAborted()
     return fetch(`${connection.apiUrl}${path}`, {
       headers: { Authorization: `Bearer ${connection.apiToken}` },
+      redirect: "error",
       ...(signal ? { signal } : {}),
     })
   }

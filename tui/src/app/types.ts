@@ -10,6 +10,7 @@ import type {
 export interface AppOptions {
   resolveConnection?: () => Promise<GatewayConnection>
   desktopGatewayId?: string
+  installedGateway?: boolean
   wsUrl?: string
   bootstrapUrl?: string
   bootstrapSessionCookie?: string

@@ -14,10 +14,12 @@ export async function fetchGatewayConnection(
   sessionCookie: string,
   apiUrl: string,
   clientId: string,
+  pinnedOrigin?: string,
 ): Promise<GatewayConnection> {
   const response = await fetch(bootstrapUrl, {
     headers: sessionCookie ? { Cookie: sessionCookie } : {},
     cache: "no-store",
+    redirect: "error",
   })
   if (!response.ok) {
     const retryable = response.status === 408 || response.status === 429 || response.status >= 500
@@ -46,6 +48,13 @@ export async function fetchGatewayConnection(
   }
   if (wsUrl.protocol !== "ws:" && wsUrl.protocol !== "wss:") {
     throw new GatewayConnectionError("gateway bootstrap response has an invalid ws_url", false)
+  }
+  if (pinnedOrigin) {
+    const expected = new URL(pinnedOrigin)
+    if (wsUrl.host !== expected.host || wsUrl.protocol !== (expected.protocol === "https:" ? "wss:" : "ws:")
+      || wsUrl.username || wsUrl.password) {
+      throw new GatewayConnectionError("gateway bootstrap response has an invalid ws_url", false)
+    }
   }
   if (typeof payload.token === "string" && payload.token) {
     wsUrl.searchParams.append("token", payload.token)
