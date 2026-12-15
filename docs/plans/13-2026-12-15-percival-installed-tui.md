@@ -165,7 +165,7 @@ limpo e artefatos candidatos, não de um teste unitário local.
   PTY existentes. Build local anterior não substitui o artefato candidato.
   [CI da TUI](../../.github/workflows/ci.yml#L272) ·
   [Empacotamento](../../tui/scripts/package-release.py)
-- [ ] **3.2 · Vincular o par no bundle.** Em `positronic-apps`, incluir o
+- [x] **3.2 · Vincular o par no bundle.** Em `positronic-apps`, incluir o
   cliente e vincular em manifesto verificável sua origem, revisão, versão,
   plataforma e hash ao digest OCI da imagem qualificada em conjunto. Na IaC,
   verificar manifesto e conteúdo antes de ativar o cliente. Registrar os
@@ -282,6 +282,38 @@ nem associado ao digest 0.2.3 sem teste do par.
 As validações passaram em `PYTHONPATH=tests python3 -m unittest discover -s tests`
 e `git diff --check`. Host limpo sem Bun, Docker/PTY real e atualização da
 v0.2.3 continuam deliberadamente na Fase 5, que consumirá este par exato.
+
+### Fechamento da 3.2 — 2026-12-15
+
+O par foi empacotado em `positronic-apps` em
+`candidates/0.2.3-installed-tui/percival-install-bundle.tar.gz`, SHA-256
+`143307a50143d15e4767835f9e41fed6dc85d5da916dee75eb30ba67b919cf27`.
+Esse diretório não substitui `releases/v0.2.3/` nem tem tag, release ou
+atestação Sigstore.
+
+`client/bundle.json` (`pblabs-percival-installed-tui/v1`) liga o cliente
+`p-bean-labs/percival` revisão
+`5c7db6ab4a719d175371f3939b666668d23b28f0`, versão `0.1.0`, plataforma
+`linux/amd64`, binário SHA-256
+`2c384fbe7fa97b493305d8060c8012a6c18add53023ff23a25adee2746fb0172`
+e arquivo SHA-256
+`14e440b1e00c9d813c2158502e20ff45400dde753b0239c4476e14f891048791`
+ao digest OCI
+`sha256:d890bc5d6cab4f73bbcb22f02ae740609ebf4d588beda93eba2b1296c8831c0d`
+na referência
+`docker.io/pbeanlabs/percival:0.2.3-3b15a6f@sha256:d890bc5d6cab4f73bbcb22f02ae740609ebf4d588beda93eba2b1296c8831c0d`.
+A revisão de produto no bundle é
+`3b15a6fc8c7f6d6352a84c42b2b47c2c08c0d188` e a revisão da IaC que empacotou é
+`71b917c0d69a151bce883baa9428fbf4e13602f2`. O manifesto não registra ID de
+imagem.
+
+Antes do vínculo, o binário compilado autenticou-se em um contêiner
+descartável dessa imagem, abriu a TUI e saiu com código 0. A senha não
+apareceu na saída capturada. O gateway não tinha provedor de modelo; o ensaio
+não qualifica resposta, host limpo nem SSH. A extração local conferiu os doze
+hashes de `bundle.json`, `MANIFEST.sha256` e o ELF. A IaC já recusa a ativação
+quando o manifesto ou o conteúdo divergem (`installed_client_bundle.validate`
+no estágio do schema 2). 3.3 e a Fase 5 permanecem abertas.
 
 ## Fase 4 — Instalação guiada e documentação
 
