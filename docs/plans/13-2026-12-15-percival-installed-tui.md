@@ -144,6 +144,15 @@ listener que receberá a conexão. Falta resolver e testar esse limite antes
 de solicitar ou enviar credenciais, além de implementar as tarefas 2.2 e 2.3.
 As três tarefas permanecem abertas.
 
+Na sequência, o commit IaC `2683d45` adicionou instalação local explícita
+por SHA-256, ativação por geração e um lançador que usa Docker exec para
+encaminhar o tráfego ao container pelo ID completo. Quatro testes locais
+passaram, incluindo reexecução e preservação de comando alheio. Os testes
+usam artefato de teste e não exercitam o transporte em Docker real. Ainda
+faltam validar o transporte e a colisão na porta publicada em PTY, verificar
+PATH em login SSH e integrar a instalação e o resultado de recuperação ao
+fluxo protegido do instalador. Os itens 2.1–2.3 seguem abertos.
+
 ## Fase 3 — Artefatos e compatibilidade da candidata
 
 - [ ] **3.1 · Produzir o cliente.** Gerar binário Linux x86-64 com a versão de
