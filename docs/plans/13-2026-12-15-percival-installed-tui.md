@@ -214,17 +214,19 @@ saiu em PTY. Assim, 3.1 e 3.4 estão concluídas; isso não qualifica ainda a
 comunicação com a imagem 0.2.3.
 
 Na branch da IaC, o commit `537ad4b` torna obrigatório o manifesto ao instalar
-e abrir o cliente; a suíte passou com 370 testes e 13 skips. Permanecem abertas
-a integração com o instalador/bundle e os percursos de atualização e recuperação,
-inclusive a substituição segura do lançador anterior. O binário ainda não foi
-adicionado a `positronic-apps` nem testado funcionalmente com o gateway 0.2.3;
-3.2 e 3.3 permanecem abertas.
+e abrir o cliente; a suíte passou com 370 testes e 13 skips. Nesse ponto
+permaneciam abertas a integração com o instalador/bundle e a substituição
+segura do lançador anterior; `1cd1da7` e `71b917c`, registrados abaixo, fecham
+essa lacuna no estágio e no zipapp. O binário ainda não foi adicionado a
+`positronic-apps` nem testado funcionalmente com o gateway 0.2.3; 3.2 e 3.3
+permanecem abertas.
 
 O commit `958e780` da IaC adiciona o manifesto
 `pblabs-percival-installed-tui/v1`, validando origem/revisão/versão, plataforma,
 SHA-256 do ELF Linux x86-64 e o digest OCI da imagem. O commit posterior
-`537ad4b` o tornou obrigatório na instalação e abertura; a integração à
-atualização e recuperação ainda falta, portanto 3.3 permanece aberta.
+`537ad4b` o tornou obrigatório na instalação e abertura. A integração ao
+estágio do bundle schema 2 veio em `1cd1da7`, registrado abaixo. 3.3 permanece
+aberta: o par ainda não está no bundle de `positronic-apps` nem foi qualificado.
 
 O registro anterior identificou que o lançador tratava apenas erro ao iniciar o
 processo; a nova execução acima demonstra e trata a falha dentro do processo. Os
@@ -238,6 +240,33 @@ Na avaliação anterior 3.1 permanecia aberta; a nova execução acima produziu 
 verificou o binário. 3.2 permanece aberta até `positronic-apps` receber o
 artefato e o manifesto e a IaC verificá-los. O digest 0.2.3 é referência já
 publicada, não prova da compatibilidade do novo par.
+
+O commit `1cd1da7` da IaC liga a ativação do cliente ao estágio do bundle
+schema 2. O par é verificado antes da credencial e de parar writers; a geração
+é gravada enquanto o gateway anterior ainda corre; o zipapp `percival` só é
+publicado depois do `deployment.lock` saudável. Uma reexecução retoma o gateway
+e o cliente. Se a ativação do cliente falhar depois do lock saudável, o gateway
+permanece e o diagnóstico fica em `stage=client`. Isso não coloca o binário em
+`positronic-apps` nem qualifica o par com a imagem 0.2.3.
+
+O zipapp publicado por esse estágio não carregava o modelo do registro de
+instalação nem o contrato de estado. Fora da árvore de fontes,
+`lifecycle.identity()` importava `installation_record`, que puxa a CLI de
+ativação, credencial e recovery, e a validação de um `deployment.lock` que
+nomeia contrato importava `state_contract`, ausente do arquivo. O comando
+instalado falharia ao provar a identidade.
+
+O commit `71b917c0d69a151bce883baa9428fbf4e13602f2` extrai o modelo puro para
+`scripts/installation_identity.py`. O estágio reexporta os mesmos nomes. O
+zipapp e o bootstrap embutem `installation_identity` e `state_contract`. Um
+teste constrói o zipapp, executa-o num diretório vazio sem `PYTHONPATH` e
+confirma que `lifecycle.identity()` lê o registro e que a validação do lock
+carrega `state_contract` de dentro do arquivo. Nesta correção passaram 84
+testes do cliente, do registro e dos assets gerados, mais 71 de lifecycle,
+core e deployment lock; `build_install_assets.py --check` e `git diff --check`
+não encontraram desvios. Não é a suíte completa da IaC nem qualificação de
+host, SSH ou par candidato. 3.2, 3.3 e as Fases 4 e 5 permanecem abertas. Os
+commits da IaC desta campanha, de `b576ca3` a `71b917c`, entram em `main`.
 
 Em uma tentativa anterior de 2026-12-15 foram registrados para o binário
 `linux-x64` e o arquivo empacotado, respectivamente, os SHA-256
