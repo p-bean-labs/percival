@@ -440,6 +440,24 @@ cada percurso, sem repetir ensaios cujo par, ambiente e risco permaneçam iguais
   exercitar em TTY o binário do bundle. Reusar o ensaio PTY e registrar ambiente,
   hash e resultados, inclusive caminho temporário suportado e diagnóstico para
   diretório sem execução. O container já ensaiado é evidência parcial.
+  Executado em 2026-12-15, de novo, em `ubuntu:24.04.5` Linux x86-64, Python
+  3.12.3, sem Bun, no engine descartável `9d436c2c-d7b4-4104-bd99-9805a1fd32e5`
+  (Docker 29.10.1). O ELF conferido continua
+  `2c384fbe7fa97b493305d8060c8012a6c18add53023ff23a25adee2746fb0172`.
+  `installed_client.install()` da IaC `760a79b` gravou o lançador em
+  `~/.local/bin/percival` (74445 bytes, esquema `pblabs-percival-launcher/v1`)
+  e o cliente da geração. Em TTY, com `TMPDIR=/tmp` executável, o lançador
+  chega ao prompt `Instance password:`; a senha não foi digitada. Com `/tmp`
+  em tmpfs `noexec` e `TMPDIR=/tmp`, o mesmo lançador extrai
+  `/tmp/.bun-1000-*.so`, o kernel recusa o mapeamento executável (`EPERM`) e,
+  ainda assim, o processo chega ao mesmo prompt. A frase pedida, sobre usar
+  um diretório temporário que permita execução, não aparece. A execução
+  direta do ELF continua fora deste percurso: sai com código 2 e pede o
+  lançador. Não há host Linux limpo separado desta máquina.
+  Refazer antes de fechar: o diagnóstico acionável da tarefa 3.4 nesse
+  percurso. O ensaio de `noexec` pelo lançador gravado pelo instalador já
+  foi repetido; falta a frase, porque o binário segue depois do `EPERM`.
+  O ensaio PTY da tarefa 3.1 permanece válido para o binário.
 - [ ] **5.2 · Qualificar instalação e operação.** Instalar pelos assets
   candidatos em conta Linux limpa e confirmar `command -v percival` em novo
   terminal. Autenticar e receber resposta de provedor de teste; repetir em
@@ -447,6 +465,22 @@ cada percurso, sem repetir ensaios cujo par, ambiente e risco permaneçam iguais
   desenvolvimento. Confirmar restauração do terminal, histórico compartilhado
   com WebUI, acesso a projeto em `~/Work` e ID e saúde do container antes e
   depois de abrir, sair, desconectar e reconectar.
+  Executado em 2026-12-15 no engine descartável `percival-tui-e2e`
+  (Docker 29.10.1): gateway saudável do digest da Fase 3, ELF igual ao bundle
+  e, depois de reescrever o lançador com a IaC `760a79b`, `command -v percival`
+  num shell novo sem Bun. Senha errada sai 1, sem eco, terminal restaurado.
+  Senha correta abre a TUI em acesso pleno. A chamada a `openai/test-model`
+  em `http://mock-llm:8080/v1` terminou em `connection error`. Falta a
+  resposta do provedor, o Ubuntu Server por SSH, o histórico compartilhado
+  com a WebUI e a leitura de `~/Work` nesse turno.
+  Refazer antes de fechar: a ativação do comando da tarefa 2.1. O zipapp que
+  o instalador deixou em `~/.local/bin/percival` não continha
+  `installation_record` e não chegava ao prompt. A substituição manual pelos
+  módulos da IaC `760a79b` não conta como instalação. Repetir a instalação
+  com o bundle exato da Fase 3 e com o asset de instalador dessa IaC, e só
+  então refazer login, resposta do provedor, reconexão, `~/Work` e a leitura
+  do ID e da saúde do container. O login descartável da tarefa 3.2, sem
+  provedor, continua evidência parcial do par.
 - [ ] **5.3 · Qualificar atualização e recuperação.** Em instalação real
   descartável da v0.2.3, atualizar pelo instalador com os artefatos candidatos,
   autenticar com a credencial existente e recuperar conversa e projetos de
@@ -454,22 +488,60 @@ cada percurso, sem repetir ensaios cujo par, ambiente e risco permaneçam iguais
   divergente; conferir estado, comando e diagnóstico em cada etapa. Registrar
   versões, revisões, hashes, digest, ambiente e resultados. Uma distribuição
   avulsa para v0.2.3 exige prova própria de compatibilidade.
+  Executado antes desta sessão, no mesmo engine: o log de instalação registra
+  uma atualização do digest da Fase 3 que instalou o cliente e terminou
+  `result=activated` às 18:14:59Z. Nesta sessão não houve nova atualização,
+  recuperação da geração anterior nem par divergente ao vivo. A recusa do par
+  divergente antes da senha permanece na suíte da IaC.
+  Refazer antes de fechar: essa atualização. O comando que ela publicou não
+  iniciava, então o `result=activated` das 18:14:59Z não qualifica a tarefa
+  2.2. Repetir a atualização com o mesmo bundle e o instalador da IaC
+  `760a79b`, autenticar com a credencial já existente e então executar a
+  recuperação da tarefa 2.3 no engine descartável. O teste de unidade da
+  tarefa 3.3 cobre o par divergente e não precisa ser reescrito.
 - [ ] **5.4 · Qualificar falhas e apresentação.** Exercitar colisão no destino,
   `PATH` incompleto, listener alheio, gateway parado, senha errada e artefato
   inválido ou incompatível. Confirmar diagnósticos e ausência de segundo
   gateway, sobrescrita de arquivo alheio e credenciais na saída ou logs.
   Reusar os ensaios de 2.1 e 4.4 quando aplicáveis; confirmar que o resumo
   guiado reflete o estado real e mantém saída e códigos de automação.
+  Executado: senha errada no engine descartável, sem a senha na saída. A Fase 4
+  cobre `PATH` incompleto, cancelamento, coluna estreita, `NO_COLOR` e falha
+  de download com `result=` preservado. Falta ao vivo a colisão no destino, o
+  listener alheio, o gateway parado e o artefato inválido.
+  Refazer antes de fechar: a jornada guiada da tarefa 4.4 sobre o bundle real,
+  não só sobre `PERCIVAL_FIXTURE_RESULT`. O resumo guiado precisa refletir o
+  estado do engine descartável. O caso de listener alheio ficou explícito no
+  contrato da Fase 1 para ser qualificado aqui; o ensaio de identidade da
+  tarefa 2.1 não o substitui.
 - [ ] **5.5 · Consolidar evidência e fechar o contrato.** Rodar CI e testes
   afetados no SHA candidato, registrar SHAs, hashes, digest, plataformas e
   resultados e referenciar a evidência anterior ainda aplicável. Confirmar os
   critérios originais de distribuição sem Bun, seleção e identidade do listener,
   compatibilidade e atualização da v0.2.3. A ativação da v0.2.3 no Plano 10 é
   apenas evidência inicial do gateway na VPS.
+  Registrado em 2026-12-15: produto `a12c2f69`, IaC `760a79b`,
+  positronic-apps `f7e9f33`, bundle
+  `143307a50143d15e4767835f9e41fed6dc85d5da916dee75eb30ba67b919cf27`.
+  A suíte guiada local da Fase 4 é a evidência de apresentação. A CI não
+  rodou. O contrato da Fase 1 continua aberto.
+  Refazer antes de fechar: a coleta de evidência depois que 5.1–5.4 tiverem
+  sido repetidas com um único par de SHAs. Os resultados atuais misturam o
+  bundle `143307a5…`, o instalador da IaC `760a79b` e um lançador gravado à
+  mão. A CI e os testes afetados entram nessa coleta. A suíte da Fase 4 não
+  precisa ser reescrita; precisa ser citada junto com o ensaio real.
 - [ ] **5.6 · Promover e homologar.** Aplicar B13 à candidata exata. Após a
   publicação autorizada, repetir instalação com artefatos públicos em conta
   limpa. Registrar uma única ficha de release e referenciá-la nos planos
   afetados. [Governança B13](../percival-governance.md#b13-release-authority)
+  Nenhuma ação de promoção foi executada. `releases/v0.2.3/` permanece a
+  publicação anterior. B13 ainda não tem aceite do operador para esta candidata.
+  Refazer antes de fechar: o empacotamento da tarefa 3.2 no que depende do
+  instalador. O `install.py` desse bundle não contém o lançador nem o texto
+  guiado da Fase 4. A promoção precisa de um bundle novo, com o mesmo par
+  cliente/imagem já conferido, e dos assets gerados pela IaC que grava um
+  lançador executável. `releases/v0.2.3/` não é reescrito. O aceite B13 e a
+  reinstalação por URL pública vêm depois dessa repetição de 5.1–5.5.
 
 ### Fechamento parcial da Fase 5 — 2026-12-15
 
@@ -481,12 +553,12 @@ SHAs locais: produto `a12c2f69`, IaC `760a79b`, positronic-apps `f7e9f33`.
 Não houve tag, Release, push nem reinstalação pública. B13 continua sem
 aceite explícito do operador sobre essa candidata.
 
-5.1. Em `ubuntu:24.04` sem Bun, o ELF do bundle conferiu o hash e recusou a
-execução direta: pede o lançador do instalador e sai com código 2. Com
-`TMPDIR` em tmpfs `noexec`, o mesmo binário ainda extraiu o runtime Bun 1.4.4
-e saiu com código 1 por falta de URL de gateway. O diagnóstico de `noexec`
-previsto no lançador não apareceu nesse percurso. Não há host Linux limpo
-separado desta máquina.
+5.1. Em `ubuntu:24.04.5` sem Bun, o instalador da IaC `760a79b` gravou o
+lançador e o ELF `2c384fbe…`. Com `TMPDIR` executável, um TTY chega ao prompt
+da senha e a senha não foi enviada. Com `/tmp` `noexec`, o kernel recusa o
+mapeamento de `/tmp/.bun-1000-*.so` (`EPERM`) e o mesmo prompt ainda aparece.
+A frase de diretório temporário executável não foi emitida. Não há host Linux
+limpo separado desta máquina. O item continua aberto.
 
 5.2. O engine descartável `percival-tui-e2e` (Docker 29.10.1) já tinha o
 gateway saudável desse digest e o ELF acima. O comando instalado em
@@ -516,6 +588,9 @@ foram repetidos ao vivo nesta sessão.
 apresentação. A ativação da v0.2.3 no Plano 10 não substitui este ensaio.
 
 5.6. Sem publicação. `releases/v0.2.3/` não foi alterado.
+
+Cada item acima lista, no próprio texto da tarefa, a etapa anterior que
+precisa ser repetida antes do fechamento.
 
 ### Contrato proposto para a Fase 1 — 2026-12-15
 
