@@ -127,6 +127,15 @@ process.once("unhandledRejection", (error) => {
   process.stderr.write(installedOrigin ? "Percival terminal failed. Check the gateway and run percival again.\n" : desktop ? "Desktop terminal connection failed. No backend was started.\n" : `${error instanceof Error ? error.stack || error.message : String(error)}\n`)
 })
 
-app = await NanobotTui.create(options)
+try {
+  app = await NanobotTui.create(options)
+} catch (error) {
+  const message = error instanceof Error ? error.message : String(error)
+  if (message.includes("Failed to initialize OpenTUI render library") && message.includes("failed to map segment")) {
+    process.stderr.write("The terminal library could not be loaded. Set TMPDIR to a writable directory that permits execution, then run percival again.\n")
+    process.exit(1)
+  }
+  throw error
+}
 if (shuttingDown) app.stop()
 else await app.start()
