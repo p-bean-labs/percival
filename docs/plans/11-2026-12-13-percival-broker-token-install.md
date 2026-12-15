@@ -489,6 +489,18 @@ escopo. O contrato de instalação registra a checagem do token, `Work`, o
 diagnóstico e o limite do backup. O README e a página de instalação não anunciam
 a capacidade: nenhuma versão publicada a entrega.
 
+### Instalação real em VPS Ubuntu Server (2026-12-15)
+
+O ensaio em VPS registrado no Plano 10 usou o asset Bash `v0.2.3`, cuja
+integridade SHA-256 foi conferida, e concluiu com `credential=usable` e
+`result=activated state=healthy`. O instalador reportou
+`token=token-missing`; isso é permitido e confirma apenas a instalação sem
+arquivo de token. Não houve validação de token presente, permissões do token,
+conectividade ou prontidão do broker. A preparação de `Work` foi reportada
+como `bind=ok`; este log não registra preservação de conteúdo preexistente ou
+após reinício. Os detalhes e limites da execução estão no
+[registro do Plano 10](10-2026-12-11-percival-user-machine-install.md#instalação-real-em-vps-ubuntu-server--2026-12-15).
+
 ### Pendências para fechar o plano
 
 | Plataforma | Pendência |

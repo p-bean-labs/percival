@@ -1361,6 +1361,30 @@ aqui fica o detalhe da execução na promoção.
 
 ## Registro de execução
 
+### Instalação real em VPS Ubuntu Server — 2026-12-15
+
+Bill executou o asset Bash publicado `install-percival.sh` da release
+`v0.2.3` no VPS Ubuntu Server `srv1855574`, com usuário `bill`. O SHA-256 do
+script baixado conferiu (`49e55c9b7dc9ea351f0abae271f77cdac372288810898f5ac187c20211314bfb`).
+O Engine reportou Docker `29.1.3`, backend `overlayfs`, Linux; a imagem
+ativada foi `sha256:d890bc5d6cab4f73bbcb22f02ae740609ebf4d588beda93eba2b1296c8831c0d`,
+correspondente ao digest da candidata `0.2.3` registrada no Plano 12.
+
+O instalador passou pelos estágios de download, estado, pull, probe, saúde e
+senha. A inicialização criou configuração em `/home/bill/.percival`; a
+credencial foi considerada utilizável. O gateway iniciou saudável no
+container `921023f0672a`, com WebUI em `http://127.0.0.1:8765`, e gravou o
+lock em `/home/bill/.config/pblabs/percival/deployment.lock`, terminando com
+`result=activated state=healthy`. O bind de `/home/bill/Work` foi reportado
+como `ok`; o estado foi criado com `bind=ok foreign-write=denied`.
+
+O diagnóstico de token foi `token-missing`, resultado permitido pelo
+contrato: este ensaio não configura nem valida o broker ou um token presente.
+O log comprova uma instalação nova pelo Bash publicado nesse host. Não
+registra reexecução, atualização/recuperação, login WebUI, marcadores após
+reinício, versão do plugin Compose ou ensaio negativo de origem ausente; esses
+resultados não são inferidos desta execução. Referências: Planos 11 e 12.
+
 A implementação começa pela Fase 0. O produto prepara o build e a
 interface de inspeção da credencial. A IaC pode preparar o bundle, o
 preflight e o Compose com fixtures em paralelo. O ensaio integrado reúne
