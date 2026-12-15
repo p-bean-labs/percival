@@ -339,12 +339,12 @@ com próximos passos claros, preservando os contratos de automação.
 [Modo guiado atual](../../../positronic-bean-IaC/scripts/install_bootstrap.py#L313) ·
 [Contrato de saída](10-2026-12-11-percival-user-machine-install.md#fase-2--modos-do-instalador--2026-12-12)
 
-- [ ] **4.1 · Explicar antes de pedir confirmação.** Mostrar produto, versão,
+- [x] **4.1 · Explicar antes de pedir confirmação.** Mostrar produto, versão,
   operação, Docker, caminhos efetivos de dados e projetos e necessidade de
   senha. Usar confirmação localizada, Enter para cancelar e instrução para
   resposta inválida, preservando os pontos de confirmação existentes. Explicar
   a senha e entrada oculta; informar reutilização somente após verificá-la.
-- [ ] **4.2 · Apresentar progresso e falhas.** Exibir etapas e conclusões
+- [x] **4.2 · Apresentar progresso e falhas.** Exibir etapas e conclusões
   somente a partir de eventos confirmados; em operações demoradas indicar
   atividade real ou tempo decorrido. Para Docker ou Compose indisponível,
   download ou verificação falhos, porta ocupada, senha pendente e problema no
@@ -354,14 +354,14 @@ com próximos passos claros, preservando os contratos de automação.
   reforços visuais discretos, com saída legível em terminal estreito, temas
   claro e escuro, `NO_COLOR`, `TERM=dumb`, codificação limitada e leitor de
   tela; manter histórico utilizável por SSH e usar a biblioteca padrão.
-- [ ] **4.3 · Encerrar com a próxima ação e documentar.** Se gateway e comando
+- [x] **4.3 · Encerrar com a próxima ação e documentar.** Se gateway e comando
   estiverem prontos, destacar `percival` e onde executá-lo; se fora do `PATH`,
   mostrar caminho absoluto e instrução para o shell. Se apenas o gateway estiver
   pronto, orientar retomada do comando ou WebUI. Explicar loopback e túnel SSH;
   mencionar configuração de modelo apenas quando pendente ou como opção.
   Atualizar o [README](../../README.md#install) com TUI, SSH, WebUI e solução
   de problemas de `PATH`, destino e autenticação.
-- [ ] **4.4 · Integrar as entradas e validar a jornada.** Gerar Bash e
+- [x] **4.4 · Integrar as entradas e validar a jornada.** Gerar Bash e
   PowerShell pela fonte compartilhada, com catálogo em português, espanhol e
   inglês e os mesmos estados. Preservar saída, códigos e comportamento de
   `--non-interactive`, `--inspect`, redirecionamento, `result=` e `diagnosis`.
@@ -398,6 +398,37 @@ Para abrir no terminal, digite:
 No navegador deste computador:
   http://127.0.0.1:8765
 ```
+
+### Fechamento da Fase 4 — 2026-12-15
+
+A instalação interativa explica produto, versão, operação, Docker, caminhos
+efetivos de dados e projetos e a senha antes da pergunta. Enter cancela.
+Resposta inválida recebe instrução e nova pergunta. `yes` continua aceito.
+Atualização e recuperação permanecem no modo de automação: não pedem essa
+confirmação. As linhas `result=` e `diagnosis` ficam iguais.
+
+O texto guiado marca `[OK]` só depois do evento: requisitos já conferidos,
+bundle verificado, imagem após o pull com o tempo decorrido, e Percival em
+execução só no resultado `activated` ou `recovered`. Durante o pull a linha
+é `[..]`. Cor só aparece em terminal real, sem `NO_COLOR` e sem `TERM=dumb`.
+Falhas de Docker, Compose, download, porta, senha e cliente ganham um próximo
+passo sem repetir a exceção. Senha pendente imprime o comando de retomada.
+
+Se `~/.local/bin/percival` existe e está no `PATH`, o encerramento pede para
+digitar `percival`. Se o arquivo existe fora do `PATH`, mostra o caminho
+absoluto. Se o gateway subiu sem o comando, aponta a WebUI e a reexecução.
+Loopback e túnel SSH entram nesse encerramento. O provedor de modelo aparece
+como opção, não como passo obrigatório. O README público distingue o comando
+da v0.2.3 publicada, que ainda não traz o cliente, do bundle candidato.
+
+Os testes do modo guiado cobrem sucesso, `PATH` pendente, falha de download,
+cancelamento por Enter, coluna 40 e ausência de cor. O asset Bash gerado
+executou a instalação de fixture fora do checkout (`ShellAssetTests`).
+`ssh localhost` recusou a conexão na porta 22, então não houve ensaio por SSH.
+`pwsh` não está neste host; o teste de parâmetros PowerShell ficou ignorado.
+Não houve leitura com uma pessoa sem familiaridade com Docker; os textos
+seguem o exemplo do plano e os testes de localidade. A qualificação em host
+limpo continua na Fase 5.
 
 ## Fase 5 — Qualificar a candidata
 

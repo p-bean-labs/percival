@@ -419,7 +419,15 @@ GitHub CLI 2.106.0 passed this verification on Ubuntu 24.04.5 LTS x86-64.
 
 ### After the installer finishes
 
-Open [http://127.0.0.1:8765](http://127.0.0.1:8765). The workbench can open before a model is configured. Choose a provider, a credential, and a model in **Settings → Models**, then send a short message. Until that credential is set, the agent has nothing to call. New projects are created under `~/Work` with `create_project`. The gateway keeps running after you close the browser. To see the recorded deployment:
+The workbench is [http://127.0.0.1:8765](http://127.0.0.1:8765). Health is `127.0.0.1:18790`. Both addresses are on this computer only. From another machine, open an SSH tunnel to those loopback ports. Do not publish them on the network.
+
+On a terminal where `percival` is installed and on `PATH`, type `percival`. That command is present when the bundle includes the terminal client. Published release v0.2.3 does not include that client. The candidate bundle under `positronic-apps` `candidates/0.2.3-installed-tui/` does. If the file exists at `~/.local/bin/percival` and the shell does not find `percival`, run that absolute path, or add `~/.local/bin` to `PATH` and open a new terminal. If only the gateway is up, use the workbench URL above or rerun the installer to install the command.
+
+The instance password is typed in the terminal with hidden characters. The installer asks for a new password only after it confirms that no usable verifier is stored. It does not print the password. If the run stops with `result=prepared state=awaiting-password`, rerun the same command in a terminal and type the password there.
+
+Data stays in `~/.percival`. Projects stay in `~/Work`. Those are the effective paths the installer prints before it asks you to continue. A directory that already has data and is not linked to this installation is left in place.
+
+The workbench can open before a model is configured. Choose a provider, a credential, and a model in **Settings → Models**, then send a short message. Until that credential is set, the agent has nothing to call. New projects are created under `~/Work` with `create_project`. The gateway keeps running after you close the browser or the terminal client. To see the recorded deployment:
 
 ```sh
 python3 -c 'from pathlib import Path; print(Path.home().joinpath(".config/pblabs/percival/deployment.lock").read_text())'
