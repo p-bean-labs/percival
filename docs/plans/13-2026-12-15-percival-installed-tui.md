@@ -232,3 +232,41 @@ No navegador deste computador:
   a publicação autorizada, repetir a instalação a partir dos artefatos
   públicos em conta limpa. Registrar uma única ficha de release e
   referenciá-la nos planos afetados. [Governança B13](../percival-governance.md#b13-release-authority)
+
+### Contrato proposto para a Fase 1 — 2026-12-15
+
+Esta decisão orienta a implementação; os itens 1.1–1.3 continuam abertos até
+os ensaios e a qualificação da candidata. O bundle atestado incluirá o cliente
+Linux x86-64 compilado, as licenças e fontes exigidas pelo empacotamento atual,
+e um manifesto que vincule o hash SHA-256 do cliente, revisão e versão do
+produto, plataforma e digest OCI da imagem. O instalador verificará o manifesto
+e os arquivos antes de ativar o lançador por usuário. O host não deve precisar
+de Bun; isso ainda precisa ser demonstrado em host limpo com um terminal.
+
+O comando sem argumentos usará o registro saudável
+`~/.config/pblabs/percival/deployment.lock`, inclusive quando o registro tiver
+um `installation_id` personalizado. Ele não deduzirá um ID pelo nome padrão,
+nem procurará outro gateway quando o registro faltar. A validação deve aceitar
+somente o esquema e campos suportados pelo instalador, conferir identidade,
+projeto, container, imagem e URLs HTTP de loopback esperadas, e recusar dados
+inválidos ou seleção ambígua. Um registro de tentativa não substitui o registro
+saudável. Atualização e recuperação só tornam outra geração selecionável após
+ativação verificada e troca atômica do registro; uma geração recuperada sem
+cliente compatível deve resultar em diagnóstico, não em conexão presumida.
+
+Antes de pedir a senha, o lançador deve verificar pelo daemon Docker identificado
+no registro que o container registrado está em execução, pertence ao projeto e
+instalação registrados, usa a imagem registrada e publica a porta de loopback
+registrada. A verificação deve recusar erro de acesso ao daemon, divergência ou
+porta ocupada por outro processo; uma resposta HTTP de saúde isolada não prova
+identidade. A implementação precisa tratar a mudança entre verificação e conexão
+como limite da garantia e qualificar o caso de listener alheio antes de fechar
+1.2. Não enviar credenciais em caso de falha da verificação.
+
+A regra inicial de compatibilidade é o par cliente e imagem explicitamente
+vinculado e qualificado no mesmo bundle, para a mesma plataforma. Outros pares
+exigem evidência e declaração explícita; versão igual ou resposta de saúde não
+bastam. Em divergência, informar a incompatibilidade e orientar a reexecução ou
+recuperação pelo instalador, sem pedir senha. A atualização de uma instalação
+v0.2.3 para a candidata e qualquer cliente avulso para v0.2.3 exigem ensaios
+próprios; nenhum resultado é presumido por este contrato.
