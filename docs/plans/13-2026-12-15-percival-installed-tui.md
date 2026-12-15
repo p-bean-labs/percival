@@ -270,3 +270,26 @@ bastam. Em divergência, informar a incompatibilidade e orientar a reexecução 
 recuperação pelo instalador, sem pedir senha. A atualização de uma instalação
 v0.2.3 para a candidata e qualquer cliente avulso para v0.2.3 exigem ensaios
 próprios; nenhum resultado é presumido por este contrato.
+
+### Ensaio parcial da Fase 1 — 2026-12-15
+
+No checkout `5166470b2d23c9a6392adf35fce905fe49f42a56`, o build local
+com Bun 1.4.2 gerou o binário Linux x86-64 SHA-256
+`5bf89ec7423492115758dd0a27b3a3b7e5310e8a16f9b01ee3fef5d78e7c0f00`.
+O empacotamento com avisos e licenças existente terminou com sucesso.
+O ensaio PTY existente, adaptado para iniciar esse binário em container
+`ubuntu:24.04` amd64, sem rede e sem Bun, passou em entrada Unicode,
+redimensionamento, restauração do terminal e mensagem de retomada. A imagem
+local tinha ID `sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391`.
+Foi necessário `/tmp` executável: com o tmpfs padrão sem execução, a biblioteca
+nativa extraída pelo Bun falhou ao carregar. Esse resultado é um ensaio em
+container, não a qualificação em host limpo nem do bundle candidato; também
+não exercita autenticação ou gateway instalado. A CI usa Bun 1.4.4, portanto
+este build local não constitui evidência do artefato de CI.
+
+O lançador instalado, a verificação de identidade do listener e o bundle da
+candidata ainda não estão implementados. Assim, o teste de listener alheio e a
+atualização de v0.2.3 para essa candidata não podem ser executados sobre o
+produto pretendido. Permanecem abertos 1.1–1.3 até existir esse artefato e
+serem executados os ensaios exigidos; não se infere compatibilidade a partir
+do binário atual ou da saúde do gateway.
