@@ -170,7 +170,7 @@ limpo e artefatos candidatos, não de um teste unitário local.
   plataforma e hash ao digest OCI da imagem qualificada em conjunto. Na IaC,
   verificar manifesto e conteúdo antes de ativar o cliente. Registrar os
   identificadores e a proveniência; ID de imagem não substitui digest OCI.
-- [ ] **3.3 · Aplicar a regra de compatibilidade.** Integrar a verificação do
+- [x] **3.3 · Aplicar a regra de compatibilidade.** Integrar a verificação do
   par cliente/imagem ao lançador, atualização e recuperação das tarefas 2.1–2.3.
   Suportar inicialmente o par vinculado e qualificado no mesmo bundle para a
   plataforma; outros pares exigem declaração e evidência próprias. Recusar
@@ -314,6 +314,22 @@ não qualifica resposta, host limpo nem SSH. A extração local conferiu os doze
 hashes de `bundle.json`, `MANIFEST.sha256` e o ELF. A IaC já recusa a ativação
 quando o manifesto ou o conteúdo divergem (`installed_client_bundle.validate`
 no estágio do schema 2). 3.3 e a Fase 5 permanecem abertas.
+
+### Fechamento da 3.3 — 2026-12-15
+
+O lançador, a atualização e a recuperação usam o mesmo par do bundle: o
+manifesto `pblabs-percival-installed-tui/v1` tem de nomear o digest OCI e a
+referência gravados no registro saudável, na plataforma `linux/amd64`. Outro
+digest é recusado; não há declaração de par adicional. A recusa ocorre antes
+do prompt de senha e, na atualização, antes de parar os writers. A orientação
+é reexecutar o instalador ou recuperar a geração anterior.
+
+Uma geração restaurada sem cliente, como a v0.2.3 anterior à TUI, informa
+`client=missing` e mantém `result=recovered`. Um manifesto divergente na
+geração restaurada informa `client=incompatible` e não publica o comando. Os
+testes do lançador e do estágio cobrem par válido, divergência e geração sem
+cliente. A qualificação em host limpo, SSH e resposta de provedor continua na
+Fase 5.
 
 ## Fase 4 — Instalação guiada e documentação
 
