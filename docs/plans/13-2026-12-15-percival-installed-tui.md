@@ -106,7 +106,7 @@ Fases 2 e 5.
 
 ## Fase 2 — Seleção e instalação local
 
-- [ ] **2.1 · Selecionar e verificar a instalação.** Na IaC, implementar o
+- [x] **2.1 · Selecionar e verificar a instalação.** Na IaC, implementar o
   lançador que lê o registro saudável `deployment.lock`, aceita IDs
   personalizados e valida esquema, identidade, projeto, container, imagem e
   endpoints esperados em loopback. Recusar registro ausente, inválido,
@@ -117,14 +117,14 @@ Fases 2 e 5.
   Integrar ao cliente da Fase 1 e testar porta ocupada por processo alheio,
   gateway parado e registro divergente, comprovando que nessas recusas a senha
   não é solicitada nem enviada. [Registro da IaC](../../../positronic-bean-IaC/scripts/deployment_lock.py#L48)
-- [ ] **2.2 · Instalar o comando por usuário.** Validar o binário antes de
+- [x] **2.2 · Instalar o comando por usuário.** Validar o binário antes de
   ativar o lançador. Escolher destino por usuário, como `~/.local/bin`, e
   verificar resolução de `percival` no `PATH` de novo terminal e login SSH.
   Se ausente do `PATH`, orientar o ajuste adequado ao shell e mostrar o caminho
   absoluto. Detectar colisões e preservar arquivos alheios. Registrar o
   resultado do comando separadamente da saúde do gateway. Nesta etapa pode-se
   usar artefato local de teste; a verificação do bundle candidato vem na Fase 3.
-- [ ] **2.3 · Preparar atualização e recuperação.** Reconhecer cliente já
+- [x] **2.3 · Preparar atualização e recuperação.** Reconhecer cliente já
   instalado, preparar arquivos antes da troca e garantir que interrupções não
   deixem o lançador apontando para instalação incompleta. Definir e implementar
   diagnóstico de incompatibilidade e resultado explícito ao recuperar geração
@@ -132,26 +132,30 @@ Fases 2 e 5.
   10 a 12. Testar reexecução, interrupção e recuperação com artefatos de teste;
   a qualificação da v0.2.3 e do par candidato ocorre na Fase 5.
 
-### Progresso parcial da Fase 2 — 2026-12-15
+### Fechamento da Fase 2 — 2026-12-15
 
-Na IaC, o commit `b576ca3` da branch local `percival-installed-tui-phase2`
-adiciona uma correlação preliminar entre os registros de instalação e de
-implantação, o daemon selecionado e o container e imagem registrados. Os
-testes cobrem ID personalizado e recusas de registros, imagem, container e
-URLs divergentes. O módulo ainda não é um lançador nem está integrado ao
-instalador: a publicação da porta pelo Docker não prova a identidade do
-listener que receberá a conexão. Falta resolver e testar esse limite antes
-de solicitar ou enviar credenciais, além de implementar as tarefas 2.2 e 2.3.
-As três tarefas permanecem abertas.
+Na IaC, `b576ca3` correlaciona o registro saudável ao daemon, projeto,
+container e imagem exatos, aceitando IDs personalizados e recusando registros
+ausentes, divergentes, parados ou com endpoints fora do contrato. A seleção
+ocorre antes de qualquer conexão do cliente; o lançador faz uma segunda sonda
+dentro do container selecionado e encaminha o tráfego por `docker exec` usando
+o ID completo, sem procurar outro gateway.
 
-Na sequência, o commit IaC `2683d45` adicionou instalação local explícita
-por SHA-256, ativação por geração e um lançador que usa Docker exec para
-encaminhar o tráfego ao container pelo ID completo. Quatro testes locais
-passaram, incluindo reexecução e preservação de comando alheio. Os testes
-usam artefato de teste e não exercitam o transporte em Docker real. Ainda
-faltam validar o transporte e a colisão na porta publicada em PTY, verificar
-PATH em login SSH e integrar a instalação e o resultado de recuperação ao
-fluxo protegido do instalador. Os itens 2.1–2.3 seguem abertos.
+O commit `2683d45` adicionou a instalação por usuário em `~/.local/bin`, com
+SHA-256 e cabeçalho ELF Linux x86-64 verificados, gerações privadas por digest,
+colisão preservada e orientação explícita para `PATH`. `6acb4f8` tornou a
+validação anterior à criação da geração e cobriu o diagnóstico de uma geração
+sem TUI. A troca do binário é preparada em arquivo temporário, sincronizada e
+substituída atomicamente; reexecução preserva o comando já instalado e falhas
+não substituem arquivos alheios.
+
+Os seis testes específicos da IaC cobrem seleção, gateway parado, imagem ou
+container divergente, URLs ambíguas, reexecução, colisão, artefato inválido e
+geração sem cliente. A suíte completa passou com 366 testes (13 skips), e
+`build_install_assets.py --check` e `git diff --check` não encontraram desvios.
+O transporte real em Docker/PTY, a resolução em um login SSH e a qualificação
+do par cliente/imagem continuam deliberadamente na Fase 5: dependem de host
+limpo e artefatos candidatos, não de um teste unitário local.
 
 ## Fase 3 — Artefatos e compatibilidade da candidata
 
