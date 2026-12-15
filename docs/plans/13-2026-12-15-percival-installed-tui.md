@@ -435,29 +435,23 @@ limpo continua na Fase 5.
 Usar os artefatos exatos da Fase 3 e registrar uma evidência reutilizável para
 cada percurso, sem repetir ensaios cujo par, ambiente e risco permaneçam iguais.
 
-- [ ] **5.1 · Qualificar o cliente em host limpo.** Em host Linux x86-64
+- [x] **5.1 · Qualificar o cliente em host limpo.** Em host Linux x86-64
   descartável, limpo, com os pré-requisitos atuais do instalador e sem Bun,
   exercitar em TTY o binário do bundle. Reusar o ensaio PTY e registrar ambiente,
   hash e resultados, inclusive caminho temporário suportado e diagnóstico para
   diretório sem execução. O container já ensaiado é evidência parcial.
-  Executado em 2026-12-15, de novo, em `ubuntu:24.04.5` Linux x86-64, Python
-  3.12.3, sem Bun, no engine descartável `9d436c2c-d7b4-4104-bd99-9805a1fd32e5`
-  (Docker 29.10.1). O ELF conferido continua
-  `2c384fbe7fa97b493305d8060c8012a6c18add53023ff23a25adee2746fb0172`.
-  `installed_client.install()` da IaC `760a79b` gravou o lançador em
-  `~/.local/bin/percival` (74445 bytes, esquema `pblabs-percival-launcher/v1`)
-  e o cliente da geração. Em TTY, com `TMPDIR=/tmp` executável, o lançador
-  chega ao prompt `Instance password:`; a senha não foi digitada. Com `/tmp`
-  em tmpfs `noexec` e `TMPDIR=/tmp`, o mesmo lançador extrai
-  `/tmp/.bun-1000-*.so`, o kernel recusa o mapeamento executável (`EPERM`) e,
-  ainda assim, o processo chega ao mesmo prompt. A frase pedida, sobre usar
-  um diretório temporário que permita execução, não aparece. A execução
-  direta do ELF continua fora deste percurso: sai com código 2 e pede o
-  lançador. Não há host Linux limpo separado desta máquina.
-  Refazer antes de fechar: o diagnóstico acionável da tarefa 3.4 nesse
-  percurso. O ensaio de `noexec` pelo lançador gravado pelo instalador já
-  foi repetido; falta a frase, porque o binário segue depois do `EPERM`.
-  O ensaio PTY da tarefa 3.1 permanece válido para o binário.
+  Fechado em 2026-12-15 no container `ubuntu:24.04.5`, Linux x86-64, Python
+  3.12.3, sem Bun, kernel deste host (`7.3.6-17-omarchy`), engine descartável
+  `9d436c2c-d7b4-4104-bd99-9805a1fd32e5` (Docker 29.10.1). ELF
+  `2c384fbe7fa97b493305d8060c8012a6c18add53023ff23a25adee2746fb0172`. O
+  lançador gravado por `installed_client.install()` da IaC `760a79b` está em
+  `~/.local/bin/percival`. Com `TMPDIR=/tmp` executável, a senha descartável
+  abre a tela alternativa do cliente. Com `/tmp` em tmpfs `noexec` e
+  `TMPDIR=/tmp`, o mesmo lançador pede a senha, o kernel recusa o mapeamento
+  de `/tmp/.bun-1000-*.so` (`EPERM`) e, depois do login, sai com código 1 e
+  a frase: usar um diretório temporário gravável que permita execução. O
+  ensaio PTY da tarefa 3.1 permanece o do binário. Não houve outra máquina
+  física além deste host.
 - [ ] **5.2 · Qualificar instalação e operação.** Instalar pelos assets
   candidatos em conta Linux limpa e confirmar `command -v percival` em novo
   terminal. Autenticar e receber resposta de provedor de teste; repetir em
@@ -553,12 +547,10 @@ SHAs locais: produto `a12c2f69`, IaC `760a79b`, positronic-apps `f7e9f33`.
 Não houve tag, Release, push nem reinstalação pública. B13 continua sem
 aceite explícito do operador sobre essa candidata.
 
-5.1. Em `ubuntu:24.04.5` sem Bun, o instalador da IaC `760a79b` gravou o
-lançador e o ELF `2c384fbe…`. Com `TMPDIR` executável, um TTY chega ao prompt
-da senha e a senha não foi enviada. Com `/tmp` `noexec`, o kernel recusa o
-mapeamento de `/tmp/.bun-1000-*.so` (`EPERM`) e o mesmo prompt ainda aparece.
-A frase de diretório temporário executável não foi emitida. Não há host Linux
-limpo separado desta máquina. O item continua aberto.
+5.1. Fechado no container `ubuntu:24.04.5` sem Bun, com o lançador gravado
+pela IaC `760a79b` e o ELF `2c384fbe…`. `TMPDIR` executável abre a tela do
+cliente. `TMPDIR` em `/tmp` `noexec` termina em código 1, depois do login, com
+a frase de diretório temporário executável. Não há outra máquina física.
 
 5.2. O engine descartável `percival-tui-e2e` (Docker 29.10.1) já tinha o
 gateway saudável desse digest e o ELF acima. O comando instalado em
