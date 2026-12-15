@@ -159,13 +159,13 @@ limpo e artefatos candidatos, não de um teste unitário local.
 
 ## Fase 3 — Artefatos e compatibilidade da candidata
 
-- [x] **3.1 · Produzir o cliente.** Gerar binário Linux x86-64 com a versão de
+- [ ] **3.1 · Produzir o cliente.** Gerar binário Linux x86-64 com a versão de
   Bun fixada na CI e empacotar licenças e fontes exigidas. Registrar revisão,
   versão, plataforma, SHA-256 e proveniência; reusar o empacotamento e o ensaio
   PTY existentes. Build local anterior não substitui o artefato candidato.
   [CI da TUI](../../.github/workflows/ci.yml#L272) ·
   [Empacotamento](../../tui/scripts/package-release.py)
-- [x] **3.2 · Vincular o par no bundle.** Em `positronic-apps`, incluir o
+- [ ] **3.2 · Vincular o par no bundle.** Em `positronic-apps`, incluir o
   cliente e vincular em manifesto verificável sua origem, revisão, versão,
   plataforma e hash ao digest OCI da imagem qualificada em conjunto. Na IaC,
   verificar manifesto e conteúdo antes de ativar o cliente. Registrar os
@@ -182,7 +182,7 @@ limpo e artefatos candidatos, não de um teste unitário local.
   sem alterar silenciosamente as opções de montagem do host. Testar o caminho
   suportado e a falha. A qualificação em host limpo fica para 5.1.
 
-### Fechamento da Fase 3 — 2026-12-15
+### Progresso da Fase 3 — 2026-12-15
 
 O commit `958e780` da IaC adiciona o manifesto
 `pblabs-percival-installed-tui/v1`, validando origem/revisão/versão, plataforma,
@@ -200,6 +200,11 @@ passando. A candidata 0.2.3 de referência registra o digest OCI
 `sha256:d890bc5d6cab4f73bbcb22f02ae740609ebf4d588beda93eba2b1296c8831c0d`;
 a produção/atestação remota do binário com Bun 1.4.4 permanece gate da CI e não
 é substituída pelo build local.
+
+Assim, 3.1 permanece aberta até a CI gerar o binário com Bun 1.4.4, e 3.2
+permanece aberta até `positronic-apps` receber esse artefato e o manifesto no
+bundle candidato. O digest 0.2.3 acima é apenas referência já publicada, não
+prova do novo par.
 
 As validações passaram em `PYTHONPATH=tests python3 -m unittest discover -s tests`
 e `git diff --check`. Host limpo sem Bun, Docker/PTY real e atualização da
