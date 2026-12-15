@@ -139,7 +139,7 @@ The product is Percival. Several inherited names are still the names the softwar
 | Owner | Positronic Bean Labs, Bill Kopp (`bill.kopp.dev@gmail.com`) |
 | Command you run | `nanobot` |
 | Python import | `nanobot` |
-| Package metadata | `percival-ai` 0.2.2 in `pyproject.toml` |
+| Package metadata in this checkout | `percival-ai` 0.2.3 in `pyproject.toml` |
 | Publication | installer and image for 0.2.2; `pip install percival-ai` is not that installer |
 | State directory | `~/.percival` |
 | Container state directory | `/home/nanobot/.percival` |
@@ -312,6 +312,38 @@ The bundle in this release is `percival-install-bundle.tar.gz`, SHA-256 `c543996
 | Linux x86-64 | Anonymous pull of the pinned image, attestation, `--inspect`, guided install, WebUI login, `create_project` under `Work`, a file that survived restart, a second run of the installer, an upgrade from `v0.2.1`, interrupted-swap recovery back to `0.2.1-51c3375`, the completed swap to `0.2.2-4fd3fbf`, and a native host upgrade from `v0.2.1` to `0.2.2-4fd3fbf` that reached the WebUI login screen and left the existing `~/Work` directory in place. | — |
 | macOS Apple Silicon | The shell script's arguments, exit codes, and refusal paths on this Linux host. | A Mac, Docker Desktop, `linux/amd64` emulation, bind mounts, login, restart, and recovery. |
 | Windows x64 | The script parsed by PowerShell 7.4.6 in a container, plus fixture tests. Ten execution tests stay skipped where `pwsh` is absent. | Windows 11, Windows PowerShell 5.1, execution policy, `Zone.Identifier`, drives, and Docker Desktop. |
+
+### Diagnose an installer refusal
+
+Check `docker version --format '{{.Server.Version}}'`, `docker compose version` and
+`docker info --format '{{.OSType}}'` as the account running the installer.
+It requires Docker Engine 28.0.0 or newer, a Linux container backend and
+Compose v2 or newer with `config --format json`. The Engine minimum
+protects the installer’s loopback port bindings. [Docker port publishing](https://docs.docker.com/engine/network/port-publishing/)
+
+Run `gh attestation verify --help` before installing. The installer uses
+`--repo`, `--signer-workflow`, `--source-ref`, `--bundle`,
+`--custom-trusted-root` and `--format json` to verify the bundle offline.
+GitHub CLI 2.106.0 passed this verification on Ubuntu 24.04.5 LTS x86-64.
+[GitHub CLI attestation verification](https://cli.github.com/manual/gh_attestation_verify)
+
+- **Compose validation.** Release 0.2.2 refuses the Compose JSON produced by
+  Ubuntu's `docker-compose-v2` package `2.40.3+ds1-0ubuntu1~24.04.1` because
+  it omits the explicit `create_host_path: false` value. Compose v5.8.1
+  preserved the value in a rendering check for 0.2.2. That check covered
+  rendering only. The installer fix was exercised on Ubuntu 24.04.5 LTS
+  x86-64 with Engine 29.1.3 and the Ubuntu Compose package above.
+  After correcting the preflight failure, rerun with the
+  same `--installation-id`, account and Docker target to resume the existing
+  record. If you used the default installation ID, leave the option omitted
+  again.
+- **Engine refusal.** A server older than 28.0.0 or a non-Linux backend is
+  refused before the image pull. Check the server version and container OS
+  on the Docker context selected by the installer.
+- **Bind failure during activation.** If Docker reports that a bind source
+  path does not exist, check the state and `Work` paths on the selected
+  daemon host and confirm that they are available to Docker. Use the
+  installer’s reported paths and preserve the installation ID.
 
 ### After the installer finishes
 
