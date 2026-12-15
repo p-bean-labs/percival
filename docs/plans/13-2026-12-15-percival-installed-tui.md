@@ -459,22 +459,25 @@ cada percurso, sem repetir ensaios cujo par, ambiente e risco permaneçam iguais
   desenvolvimento. Confirmar restauração do terminal, histórico compartilhado
   com WebUI, acesso a projeto em `~/Work` e ID e saúde do container antes e
   depois de abrir, sair, desconectar e reconectar.
-  Executado em 2026-12-15 no engine descartável `percival-tui-e2e`
-  (Docker 29.10.1): gateway saudável do digest da Fase 3, ELF igual ao bundle
-  e, depois de reescrever o lançador com a IaC `760a79b`, `command -v percival`
-  num shell novo sem Bun. Senha errada sai 1, sem eco, terminal restaurado.
-  Senha correta abre a TUI em acesso pleno. A chamada a `openai/test-model`
-  em `http://mock-llm:8080/v1` terminou em `connection error`. Falta a
-  resposta do provedor, o Ubuntu Server por SSH, o histórico compartilhado
-  com a WebUI e a leitura de `~/Work` nesse turno.
-  Refazer antes de fechar: a ativação do comando da tarefa 2.1. O zipapp que
-  o instalador deixou em `~/.local/bin/percival` não continha
-  `installation_record` e não chegava ao prompt. A substituição manual pelos
-  módulos da IaC `760a79b` não conta como instalação. Repetir a instalação
-  com o bundle exato da Fase 3 e com o asset de instalador dessa IaC, e só
-  então refazer login, resposta do provedor, reconexão, `~/Work` e a leitura
-  do ID e da saúde do container. O login descartável da tarefa 3.2, sem
-  provedor, continua evidência parcial do par.
+  Executado em 2026-12-15: o asset `install_bootstrap.py` da IaC `760a79b`,
+  com o bundle exato
+  `143307a50143d15e4767835f9e41fed6dc85d5da916dee75eb30ba67b919cf27`, recusou
+  em `result=refused` no estágio `download`. Falta o arquivo
+  `percival-install-bundle.tar.gz.attestation.jsonl` ao lado do arquivo. Nada
+  foi ativado por esse comando. No engine descartável, com o lançador já
+  gravado pela IaC, `command -v percival` só resolve quando `~/.local/bin`
+  está no `PATH`. O container
+  `8ae0e57a76cb4031cb7c02d5e6ea6f8a7f1328d928cd46f8d7c20707c80528b6` ficou
+  `running` e `healthy` antes e depois do turno, e o health interno continuou
+  `ready`. O mock passou a responder `PONG:` e a sessão gravada também aparece
+  no JSONL da WebUI. O turno não leu `Work/projeto-teste/sample.txt`: o mock
+  devolve o texto do usuário e não executa a leitura. `ssh localhost` continua
+  recusado na porta 22. Não houve Ubuntu Server por SSH.
+  Refazer antes de fechar: a instalação pelo asset, agora com a atestação do
+  bundle exato. Sem esse `result=activated`, o lançador atual não conta como
+  a tarefa 2.1. Depois disso, repetir a leitura de `~/Work`, o `/detach` com
+  saída 0 e o Ubuntu Server por SSH e TTY. A resposta `PONG:` e a saúde do
+  container acima permanecem evidência do engine descartável.
 - [ ] **5.3 · Qualificar atualização e recuperação.** Em instalação real
   descartável da v0.2.3, atualizar pelo instalador com os artefatos candidatos,
   autenticar com a credencial existente e recuperar conversa e projetos de
@@ -552,18 +555,11 @@ pela IaC `760a79b` e o ELF `2c384fbe…`. `TMPDIR` executável abre a tela do
 cliente. `TMPDIR` em `/tmp` `noexec` termina em código 1, depois do login, com
 a frase de diretório temporário executável. Não há outra máquina física.
 
-5.2. O engine descartável `percival-tui-e2e` (Docker 29.10.1) já tinha o
-gateway saudável desse digest e o ELF acima. O comando instalado em
-`~/.local/bin/percival` não subia: o zipapp não continha `installation_record`.
-O lançador foi reescrito com os módulos da IaC `760a79b`. Num shell novo do
-runner, sem Bun, `command -v percival` encontra esse arquivo. Senha errada sai
-com código 1, sem eco e com o terminal restaurado. A senha correta abre a TUI
-em acesso pleno. A resposta do provedor de teste não chegou: o gateway registrou
-`connection error` para `openai/test-model` em `http://mock-llm:8080/v1`,
-embora um GET de `/v1/models` a partir do mesmo container tenha respondido.
-Não houve túnel SSH nem Ubuntu Server separado. `ssh localhost` continua
-recusado. O arquivo `Work/projeto-teste/sample.txt` existe no home descartável;
-o turno não leu esse arquivo porque a resposta do modelo falhou.
+5.2. Continua aberto. O instalador da IaC `760a79b` recusou o bundle exato
+por falta da atestação. Com o lançador já gravado, o provedor de teste
+respondeu `PONG:` e a mesma sessão ficou no JSONL da WebUI. O container
+permaneceu o mesmo, `healthy` e `ready`. O turno não leu `~/Work`. Não houve
+SSH nem Ubuntu Server.
 
 5.3. O log do engine descartável mostra uma atualização anterior, no mesmo
 digest, que instalou o cliente e terminou `result=activated`. Nesta sessão não
