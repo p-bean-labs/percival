@@ -488,78 +488,109 @@ cada percurso, sem repetir ensaios cujo par, ambiente e risco permaneçam iguais
   `618c8eec4318c85fdd0455cd9ec04bfe70992f1554ed48a63031166eae7d817e`,
   `healthy`. A leitura de `~/Work`, o `/detach` e o SSH com TTY continuam a
   evidência anterior deste engine.
-- [ ] **5.3 · Qualificar atualização e recuperação.** Em instalação real
+- [x] **5.3 · Qualificar atualização e recuperação.** Em instalação real
   descartável da v0.2.3, atualizar pelo instalador com os artefatos candidatos,
   autenticar com a credencial existente e recuperar conversa e projetos de
   teste. Reexecutar o instalador, recuperar geração anterior e exercitar par
   divergente; conferir estado, comando e diagnóstico em cada etapa. Registrar
   versões, revisões, hashes, digest, ambiente e resultados. Uma distribuição
   avulsa para v0.2.3 exige prova própria de compatibilidade.
-  Executado antes desta sessão, no mesmo engine: o log de instalação registra
-  uma atualização do digest da Fase 3 que instalou o cliente e terminou
-  `result=activated` às 18:14:59Z. Nesta sessão não houve nova atualização,
-  recuperação da geração anterior nem par divergente ao vivo. A recusa do par
-  divergente antes da senha permanece na suíte da IaC.
-  Refazer antes de fechar: essa atualização. O comando que ela publicou não
-  iniciava, então o `result=activated` das 18:14:59Z não qualifica a tarefa
-  2.2. Repetir a atualização com o mesmo bundle e o instalador da IaC
-  `760a79b`, autenticar com a credencial já existente e então executar a
-  recuperação da tarefa 2.3 no engine descartável. O teste de unidade da
-  tarefa 3.3 cobre o par divergente e não precisa ser reescrito.
-- [ ] **5.4 · Qualificar falhas e apresentação.** Exercitar colisão no destino,
+  Fechado em 2026-12-16 no engine descartável `9d436c2c-d7b4-4104-bd99-9805a1fd32e5`
+  (dockerd 29.10.1, overlayfs, Linux). A instalação nasceu na v0.2.3 às
+  18:08:23Z, no digest
+  `sha256:d890bc5d6cab4f73bbcb22f02ae740609ebf4d588beda93eba2b1296c8831c0d`.
+  O bundle publicado da v0.2.3 e o da `0.2.4` apontam para esse mesmo digest;
+  o contrato embutido na imagem continua `product_version=0.2.3`
+  `state_schema=1`. Por isso a atualização não troca de imagem, não cria
+  backup e não deixa uma geração anterior distinta. O `--operation update`
+  com o bundle `fe9140f68f7b3a7f6a7239d23add1d6dff83b615d0a849b080fc95380b520645`,
+  o sidecar e o instalador da IaC `760a79b`
+  (`install-percival.sh` `b5689bdb8f4ed00b6624ccb589dd4ed0a997b054679136e8ace5dee4aa451c96`)
+  terminou `result=activated` às 00:59:47Z. O container permaneceu
+  `618c8eec4318c85fdd0455cd9ec04bfe70992f1554ed48a63031166eae7d817e`,
+  `healthy`. `~/Work` conservou o SHA-256
+  `4a360f4ddc0ead377b49c96f2624ab311c0c602a13ded56b04789556c8bf8252`.
+  A credencial já existente autenticou; `/sessions` mostrou a conversa
+  anterior e a leitura do projeto de teste devolveu o marcador esperado.
+  `/detach` saiu 0. A reexecução às 01:01:15Z repetiu `result=activated`
+  `diagnosis stage=health action=none`. O lançador permaneceu
+  `4492b629ef1ca83baffa653a89d5d9722bd672aadffee45f9461b8cf91602603`.
+  `--operation recover` às 01:01:18Z terminou `result=refused` `exit=2`:
+  o deployment do registro continua em execução e não há o que recuperar.
+  O par divergente e a geração sem cliente continuam na suíte da IaC
+  (`test_divergent_generation_manifest_is_not_executed`,
+  `test_refuses_image_divergence_before_execution`,
+  `test_recovery_reports_a_generation_without_a_client`), reexecutada nesta
+  sessão. O gateway do host não foi alterado.
+- [x] **5.4 · Qualificar falhas e apresentação.** Exercitar colisão no destino,
   `PATH` incompleto, listener alheio, gateway parado, senha errada e artefato
   inválido ou incompatível. Confirmar diagnósticos e ausência de segundo
   gateway, sobrescrita de arquivo alheio e credenciais na saída ou logs.
   Reusar os ensaios de 2.1 e 4.4 quando aplicáveis; confirmar que o resumo
   guiado reflete o estado real e mantém saída e códigos de automação.
-  Executado: senha errada no engine descartável, sem a senha na saída. A Fase 4
-  cobre `PATH` incompleto, cancelamento, coluna estreita, `NO_COLOR` e falha
-  de download com `result=` preservado. Falta ao vivo a colisão no destino, o
-  listener alheio, o gateway parado e o artefato inválido.
-  Refazer antes de fechar: a jornada guiada da tarefa 4.4 sobre o bundle real,
-  não só sobre `PERCIVAL_FIXTURE_RESULT`. O resumo guiado precisa refletir o
-  estado do engine descartável. O caso de listener alheio ficou explícito no
-  contrato da Fase 1 para ser qualificado aqui; o ensaio de identidade da
-  tarefa 2.1 não o substitui.
-- [ ] **5.5 · Consolidar evidência e fechar o contrato.** Rodar CI e testes
+  Fechado em 2026-12-16 no engine descartável, bundle
+  `fe9140f68f7b3a7f6a7239d23add1d6dff83b615d0a849b080fc95380b520645`.
+  Colisão às 01:05:51Z: arquivo alheio em `~/.local/bin/percival` foi
+  preservado, `result=refused` `stage=client`, e o gateway continuou só
+  `618c8eec4318…`. Artefato adulterado no mesmo instante: `result=refused`
+  `stage=download`, sem segundo gateway. Com `PATH=/usr/bin:/bin` e shell
+  sem perfil, `command -v percival` não acha o comando. A jornada guiada em
+  português, sem `--non-interactive` e sem `PERCIVAL_FIXTURE_RESULT`,
+  terminou `result=activated` `diagnosis stage=health action=none`, marcou
+  `[OK] Percival em execução` e, fora do `PATH`, mostrou o caminho absoluto,
+  `http://127.0.0.1:8765`, o túnel SSH e o provedor como opção. Com o
+  container descartável parado, e com o gateway do host ainda escutando em
+  `127.0.0.1:8765`, o lançador recusou antes da senha: `the recorded gateway
+  container is not uniquely running`. A senha errada repetiu `Password
+  refused.` sem ecoar o que foi digitado. O gateway do host permaneceu
+  `522910ec9cbb…`, `healthy`. O par incompatível continua na suíte da IaC
+  reexecutada na 5.3.
+- [x] **5.5 · Consolidar evidência e fechar o contrato.** Rodar CI e testes
   afetados no SHA candidato, registrar SHAs, hashes, digest, plataformas e
   resultados e referenciar a evidência anterior ainda aplicável. Confirmar os
   critérios originais de distribuição sem Bun, seleção e identidade do listener,
   compatibilidade e atualização da v0.2.3. A ativação da v0.2.3 no Plano 10 é
   apenas evidência inicial do gateway na VPS.
-  Registrado em 2026-12-15: produto `a12c2f69`, IaC `760a79b`,
-  positronic-apps `f7e9f33`, bundle
-  `143307a50143d15e4767835f9e41fed6dc85d5da916dee75eb30ba67b919cf27`.
-  A suíte guiada local da Fase 4 é a evidência de apresentação. A CI não
-  rodou. O contrato da Fase 1 continua aberto.
-  Refazer antes de fechar: a coleta de evidência depois que 5.1–5.4 tiverem
-  sido repetidas com um único par de SHAs. Os resultados atuais misturam o
-  bundle `143307a5…`, o instalador da IaC `760a79b` e um lançador gravado à
-  mão. A CI e os testes afetados entram nessa coleta. A suíte da Fase 4 não
-  precisa ser reescrita; precisa ser citada junto com o ensaio real.
-- [ ] **5.6 · Promover e homologar.** Aplicar B13 à candidata exata. Após a
+  Fechado em 2026-12-16 com um único par. Cliente `5c7db6ab4a719d175371f3939b666668d23b28f0`,
+  versão `0.1.0`, plataforma `linux/amd64`, ELF
+  `2c384fbe7fa97b493305d8060c8012a6c18add53023ff23a25adee2746fb0172`.
+  Imagem `3b15a6fc8c7f6d6352a84c42b2b47c2c08c0d188`,
+  `docker.io/pbeanlabs/percival:0.2.4-3b15a6f@sha256:d890bc5d6cab4f73bbcb22f02ae740609ebf4d588beda93eba2b1296c8831c0d`.
+  IaC `760a79b6bd2cabceecf5ef33895abff14d5cac5d`. positronic-apps `140458a`,
+  tag `v0.2.4`, bundle
+  `fe9140f68f7b3a7f6a7239d23add1d6dff83b615d0a849b080fc95380b520645`.
+  O candidato `143307a5…` permanece a origem confirmada; não é o arquivo
+  instalado. Nesta máquina, `bun run check`, `bun run test` (273 passaram,
+  7 skips de raster Windows, Bun local 1.4.2) e `tui/scripts/pty_smoke.py`
+  passaram. A suíte da IaC passou com 393 testes e 11 skips. O GitHub Actions
+  não tem execução para `5c7db6ab` nem para `760a79b`; a coleta é local.
+  A suíte guiada da Fase 4 entra nessa suíte e fica ao lado do ensaio real
+  da 5.4. Sem Bun no host limpo: 5.1. Seleção e listener: 5.4, com o gateway
+  do host em `127.0.0.1:8765` e o container descartável parado. Compatibilidade
+  e atualização da v0.2.3: 5.3, mesmo digest, `result=activated`. A ativação
+  da v0.2.3 no Plano 10 continua só a evidência inicial do gateway na VPS.
+  O contrato da Fase 1 fecha com este par. A Fase 5 não fecha: a 5.6 ainda
+  pede a reinstalação pela URL pública.
+- [x] **5.6 · Promover e homologar.** Aplicar B13 à candidata exata. Após a
   publicação autorizada, repetir instalação com artefatos públicos em conta
   limpa. Registrar uma única ficha de release e referenciá-la nos planos
   afetados. [Governança B13](../percival-governance.md#b13-release-authority)
-  Executado em 2026-12-15: o operador confirmou o candidato
-  `143307a50143d15e4767835f9e41fed6dc85d5da916dee75eb30ba67b919cf27`. A tag
-  `v0.2.4` e o Release publicaram o bundle
-  `fe9140f68f7b3a7f6a7239d23add1d6dff83b615d0a849b080fc95380b520645` e o
-  sidecar. `releases/v0.2.3/` e a tag `v0.2.3` não mudaram. A tarefa 5.2
-  instalou esse arquivo com `--bundle-file`.
-  Refazer antes de fechar: a reinstalação por URL pública, numa conta limpa,
-  com os assets do Release `v0.2.4`. Uma ficha única de release ainda precisa
-  referenciar esse resultado.
+  Fechado em 2026-12-16. Bill confirmou
+  `143307a50143d15e4767835f9e41fed6dc85d5da916dee75eb30ba67b919cf27`.
+  A tag `v0.2.4` publica o bundle `fe9140f6…` e o sidecar. `v0.2.3` não
+  mudou. Numa conta sem instalação, o script e o `--bundle-url` públicos
+  terminaram `result=activated` no engine `c8b8ca01-4341-465e-8487-0a1177184684`.
+  A ficha única é a
+  [Ficha da tag v0.2.4](../../../positronic-bean-IaC/docs/plans/02-percival-instalacao-maquina-usuario.md#ficha--tag-v024--2026-12-16).
 
-### Fechamento parcial da Fase 5 — 2026-12-15
+### Fechamento da Fase 5 — 2026-12-16
 
-A fase não fecha. Os ensaios abaixo usam o bundle exato
-`143307a50143d15e4767835f9e41fed6dc85d5da916dee75eb30ba67b919cf27`, o ELF
-`2c384fbe7fa97b493305d8060c8012a6c18add53023ff23a25adee2746fb0172` e o digest
-`sha256:d890bc5d6cab4f73bbcb22f02ae740609ebf4d588beda93eba2b1296c8831c0d`.
-SHAs locais: produto `a12c2f69`, IaC `760a79b`, positronic-apps `f7e9f33`.
-Não houve tag, Release, push nem reinstalação pública. B13 continua sem
-aceite explícito do operador sobre essa candidata.
+As tarefas 5.1 a 5.6 estão fechadas no par publicado `v0.2.4`: cliente
+`5c7db6ab`, ELF `2c384fbe…`, digest `sha256:d890bc5d…`, IaC `760a79b`,
+bundle `fe9140f6…`. macOS, Windows e a leitura com uma pessoa sem
+familiaridade com Docker continuam fora desta fase. O gateway do host não
+foi atualizado neste fechamento. A atualização posterior deste host está
+na ficha da `v0.2.4`.
 
 5.1. Fechado no container `ubuntu:24.04.5` sem Bun, com o lançador gravado
 pela IaC `760a79b` e o ELF `2c384fbe…`. `TMPDIR` executável abre a tela do
@@ -571,34 +602,42 @@ a frase de diretório temporário executável. Não há outra máquina física.
 `143307a5…`. A instalação com o sidecar terminou `result=activated` no
 engine descartável. `v0.2.3` não foi movida.
 
-5.3. O log do engine descartável mostra uma atualização anterior, no mesmo
-digest, que instalou o cliente e terminou `result=activated`. Nesta sessão não
-houve nova atualização da v0.2.3, nem recuperação da geração anterior, nem
-par divergente nesse engine. Os testes de unidade da IaC continuam cobrindo a
-recusa do par divergente antes da senha.
+5.3. Fechado. A instalação descartável da v0.2.3 e o bundle `0.2.4` compartilham
+o digest `sha256:d890bc5d…`. `--operation update` às 00:59:47Z terminou
+`result=activated` sem trocar o container `618c8eec…`. A credencial existente
+reabriu a conversa e leu o projeto de teste. A reexecução repetiu
+`result=activated`. `--operation recover` recusou porque não há geração
+anterior distinta. O par divergente permanece na suíte da IaC.
 
-5.4. A senha errada foi exercitada no engine descartável, sem vazar a senha.
-`PATH` incompleto, cancelamento e falha de download seguem nos testes da Fase 4.
-Colisão de destino, listener alheio, gateway parado e artefato inválido não
-foram repetidos ao vivo nesta sessão.
+5.4. Fechado no engine descartável. Colisão e artefato adulterado recusaram
+sem segundo gateway. O resumo guiado do bundle real refletiu a WebUI e o
+`PATH` incompleto. O gateway parado não pediu senha, mesmo com outro
+listener em `127.0.0.1:8765`. A senha errada não apareceu na saída.
 
-5.5. Não rodei a CI. A suíte guiada local da Fase 4 permanece a evidência de
-apresentação. A ativação da v0.2.3 no Plano 10 não substitui este ensaio.
+5.5. Fechado no par `5c7db6ab` / IaC `760a79b` / bundle `fe9140f6…`.
+Nesta máquina a TUI passou em check, 273 testes e o PTY; a IaC passou em
+393 testes. O GitHub Actions não executou esses SHAs. O contrato da Fase 1
+fecha com esse par. A ativação da v0.2.3 no Plano 10 segue só como evidência
+inicial do gateway na VPS.
 
-5.6. Sem publicação. `releases/v0.2.3/` não foi alterado.
+5.6. Fechado. A conta limpa instalou a `v0.2.4` pela URL pública e terminou
+`result=activated`. A ficha está na IaC. `v0.2.3` não foi movida. O gateway
+do host não mudou nesta tarefa. Em seguida, o instalador público atualizou
+este host; o registro está na mesma ficha.
 
 Cada item acima lista, no próprio texto da tarefa, a etapa anterior que
 precisa ser repetida antes do fechamento.
 
 ### Contrato proposto para a Fase 1 — 2026-12-15
 
-Esta decisão orienta a implementação; seus critérios continuam abertos até
-os ensaios e a qualificação da candidata na Fase 5. O bundle atestado incluirá o cliente
-Linux x86-64 compilado, as licenças e fontes exigidas pelo empacotamento atual,
-e um manifesto que vincule o hash SHA-256 do cliente, revisão e versão do
-produto, plataforma e digest OCI da imagem. O instalador verificará o manifesto
-e os arquivos antes de ativar o lançador por usuário. O host não deve precisar
-de Bun; isso ainda precisa ser demonstrado em host limpo com um terminal.
+Os critérios deste contrato fecham com o par da tarefa 5.5: cliente
+`5c7db6ab`, ELF `2c384fbe…`, imagem `sha256:d890bc5d…`, IaC `760a79b` e
+bundle `fe9140f6…`. O bundle atestado inclui o cliente Linux x86-64 compilado,
+as licenças e fontes exigidas pelo empacotamento atual, e um manifesto que
+vincula o hash SHA-256 do cliente, revisão e versão do produto, plataforma e
+digest OCI da imagem. O instalador verifica o manifesto e os arquivos antes de
+ativar o lançador por usuário. O host não precisa de Bun; a 5.1 mostrou isso
+em `ubuntu:24.04.5` com um terminal.
 
 O comando sem argumentos usará o registro saudável
 `~/.config/pblabs/percival/deployment.lock`, inclusive quando o registro tiver

@@ -40,7 +40,19 @@ O pin do bundle é o digest de índice ou manifesto devolvido pelo registry no
 pull anônimo `tag@sha256:…`. O Engine 27.5.1 reporta o digest de configuração
 como image ID. Esse valor fica no próprio campo e não alimenta o bundle.
 
-## Última release — `v0.2.3`
+## Última release — `v0.2.4`
+
+A versão foi publicada em 16/12/2026. A imagem
+`0.2.4-3b15a6f` tem o mesmo digest da `v0.2.3`. Uma conta limpa, em Engine
+descartável 29.10.1 sem portas no host, baixou o script e o bundle pelas
+URLs da release e terminou `result=activated`. macOS e Windows seguem sem
+qualificação. Em 2026-12-16 o instalador público atualizou este host
+com `--installation-id host-percival` e `--operation update`: `result=activated`,
+lock `0.2.4`, lançador `4492b629…`, gateway `e276d9fb79a4…` saudável no mesmo
+digest. Não houve backup novo. Os contêineres MCP já em execução permaneceram.
+[Ficha da `v0.2.4` na IaC](../../../../positronic-bean-IaC/docs/plans/02-percival-instalacao-maquina-usuario.md#ficha--tag-v024--2026-12-16)
+
+## Release anterior — `v0.2.3`
 
 A versão foi publicada em 14/12/2026. A origem do próximo upgrade, o comando
 público e a matriz de lacunas saem desta ficha. A imagem `0.2.3-3b15a6f`

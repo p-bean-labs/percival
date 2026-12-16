@@ -21,7 +21,7 @@
 
 Percival is built to do more than answer a question. It keeps context you can return to, uses tools you authorize, and leaves the result for you to review.
 
-Release **0.2.3** publishes the installer and the Linux image. [Install](#install) is the way to put that release on a machine. This repository remains the development tree. The product page can still show a pre-launch notice until that notice is changed on its own.
+Release **0.2.4** publishes the installer, the Linux image, and the Linux x86-64 terminal client. [Install](#install) is the way to put that release on a machine. This repository remains the development tree. The product page can still show a pre-launch notice until that notice is changed on its own.
 
 <p align="center">
   <a href="#what-percival-does">What it does</a>
@@ -101,7 +101,7 @@ These screens are from a working installation of this tree. A screen shows that 
 
 Percival runs in an environment you administer: your own computer, or a VPS you control. The browser workbench, the terminal, and connected chat apps share one gateway. That gateway can keep channels and scheduled work running after you close a local client.
 
-The published image is `linux/amd64`. Linux x86-64 with Docker Engine 28 or newer is the platform exercised end to end for release 0.2.3. The same release ships a shell installer for macOS and a PowerShell installer for Windows. Those two scripts have not had a Docker Desktop session, so a Mac or a Windows machine can run the checks below and still meet a limit the Linux rehearsal did not see.
+The published image is `linux/amd64`. Linux x86-64 with Docker Engine 28 or newer is the platform exercised end to end for release 0.2.4. The same release ships a shell installer for macOS and a PowerShell installer for Windows. Those two scripts have not had a Docker Desktop session, so a Mac or a Windows machine can run the checks below and still meet a limit the Linux rehearsal did not see.
 
 | Surface | How you open it |
 |---|---|
@@ -140,19 +140,19 @@ The product is Percival. Several inherited names are still the names the softwar
 | Command you run | `nanobot` |
 | Python import | `nanobot` |
 | Package metadata in this checkout | `percival-ai` 0.2.3 in `pyproject.toml` |
-| Publication | installer and image for 0.2.3; `pip install percival-ai` is not that installer |
+| Publication | installer, image, and Linux terminal client for 0.2.4; `pip install percival-ai` is not that installer |
 | State directory | `~/.percival` |
 | Container state directory | `/home/nanobot/.percival` |
 
-`percival-ai` 0.2.3 is the version of this release. On 2026-12-06 the operator set that name and the default directory `~/.percival`. An existing `~/.nanobot` tree is not copied. Previous data stays there until an explicit operator migration. The upstream project [HKUDS/nanobot](https://github.com/HKUDS/nanobot) has its own releases, its own PyPI package `nanobot-ai`, and its own site at `nanobot.wiki`. Do not install that package as Percival. `pip install percival-ai` does not install this release. Copyright in the inherited work remains with Xubin Ren and the nanobot contributors. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+`percival-ai` 0.2.3 is the package metadata in this checkout. The published install is release 0.2.4. On 2026-12-06 the operator set that package name and the default directory `~/.percival`. An existing `~/.nanobot` tree is not copied. Previous data stays there until an explicit operator migration. The upstream project [HKUDS/nanobot](https://github.com/HKUDS/nanobot) has its own releases, its own PyPI package `nanobot-ai`, and its own site at `nanobot.wiki`. Do not install that package as Percival. `pip install percival-ai` does not install this release. Copyright in the inherited work remains with Xubin Ren and the nanobot contributors. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Install
 
-Release **0.2.3** is the published install. The tag [v0.2.3](https://github.com/p-bean-labs/positronic-apps/releases/tag/v0.2.3) points at commit `ff3ef46f44ed40fbf6b62a84e70c81b59c91a6e6609297c531dcf5290e2527c6` in `p-bean-labs/positronic-apps`. The image is `docker.io/pbeanlabs/percival:0.2.3-3b15a6f`, manifest `sha256:d890bc5d6cab4f73bbcb22f02ae740609ebf4d588beda93eba2b1296c8831c0d`.
+Release **0.2.4** is the published install. The tag [v0.2.4](https://github.com/p-bean-labs/positronic-apps/releases/tag/v0.2.4) points at commit `140458afd32b733fc7812f857109dc2925cfe326a13c45557e7162a5c33de8a8` in `p-bean-labs/positronic-apps`. The image is `docker.io/pbeanlabs/percival:0.2.4-3b15a6f`, manifest `sha256:d890bc5d6cab4f73bbcb22f02ae740609ebf4d588beda93eba2b1296c8831c0d`. Tag `v0.2.3` remains in place and does not include the terminal client.
 
 The installer asks for an instance password in the terminal, pulls the pinned image, and starts the gateway on `127.0.0.1:18790` and the workbench on `http://127.0.0.1:8765`. State stays in `~/.percival` on the host. New projects go in `~/Work`, which the gateway sees at `/home/nanobot/Work`. The image already contains the agent. The installer does not install Docker, Python, the GitHub CLI, or a model provider. It stops when Python, Docker, Compose, or `gh` is missing, and it changes nothing until those checks pass.
 
-An upgrade from `v0.2.2` to `v0.2.3` is a compatible image swap. It prepares `~/Work` when that directory is absent and leaves an existing `Work` directory in place. On a machine that already has an installation, `--installation-id` must be the id already recorded. The commands below use `percival`, which is the id for a first install. A missing MCP Docker broker token is not an install failure. The published Compose starts the gateway and does not start MCP Docker servers. A token file mode `0600`, readable by its owner, is accepted. A token whose owner, group, or mode does not match the gateway is refused and is left unchanged.
+An upgrade from `v0.2.2` to `v0.2.3` is a compatible image swap. Release 0.2.4 uses the same image digest as 0.2.3 and adds the Linux x86-64 terminal client; that step is not an image swap. Either upgrade prepares `~/Work` when that directory is absent and leaves an existing `Work` directory in place. On a machine that already has an installation, `--installation-id` must be the id already recorded, and the run is `--operation update`. The commands below use `percival`, which is the id for a first install. A missing MCP Docker broker token is not an install failure. The published Compose starts the gateway and does not start MCP Docker servers. A token file mode `0600`, readable by its owner, is accepted. A token whose owner, group, or mode does not match the gateway is refused and is left unchanged.
 
 Do this in two steps. First install the dependencies below. Then download the installer, check its SHA-256, and run it.
 
@@ -334,48 +334,54 @@ Download the installer from the tag, check its SHA-256, and then run it. The sam
 
 ```sh
 curl -fsSL --output install-percival.sh \
-  https://github.com/p-bean-labs/positronic-apps/releases/download/v0.2.3/install-percival.sh &&
-printf '%s  %s\n' 49e55c9b7dc9ea351f0abae271f77cdac372288810898f5ac187c20211314bfb install-percival.sh | sha256sum -c - &&
+  https://github.com/p-bean-labs/positronic-apps/releases/download/v0.2.4/install-percival.sh &&
+printf '%s  %s\n' b5689bdb8f4ed00b6624ccb589dd4ed0a997b054679136e8ace5dee4aa451c96 install-percival.sh | sha256sum -c - &&
 bash ./install-percival.sh \
   --installation-id percival \
-  --bundle-url "https://github.com/p-bean-labs/positronic-apps/releases/download/v0.2.3/percival-install-bundle.tar.gz" \
+  --bundle-url "https://github.com/p-bean-labs/positronic-apps/releases/download/v0.2.4/percival-install-bundle.tar.gz" \
   --repository p-bean-labs/positronic-apps \
   --signer-workflow p-bean-labs/positronic-apps/.github/workflows/attest-bundle.yml \
-  --version 0.2.3
+  --version 0.2.4
 ```
 
 #### macOS Apple Silicon
 
 ```sh
 curl -fsSL --output install-percival.sh \
-  https://github.com/p-bean-labs/positronic-apps/releases/download/v0.2.3/install-percival.sh &&
-printf '%s  %s\n' 49e55c9b7dc9ea351f0abae271f77cdac372288810898f5ac187c20211314bfb install-percival.sh | shasum -a 256 -c - &&
+  https://github.com/p-bean-labs/positronic-apps/releases/download/v0.2.4/install-percival.sh &&
+printf '%s  %s\n' b5689bdb8f4ed00b6624ccb589dd4ed0a997b054679136e8ace5dee4aa451c96 install-percival.sh | shasum -a 256 -c - &&
 bash ./install-percival.sh \
   --installation-id percival \
-  --bundle-url "https://github.com/p-bean-labs/positronic-apps/releases/download/v0.2.3/percival-install-bundle.tar.gz" \
+  --bundle-url "https://github.com/p-bean-labs/positronic-apps/releases/download/v0.2.4/percival-install-bundle.tar.gz" \
   --repository p-bean-labs/positronic-apps \
   --signer-workflow p-bean-labs/positronic-apps/.github/workflows/attest-bundle.yml \
-  --version 0.2.3
+  --version 0.2.4
 ```
 
 #### Windows x64
 
 ```powershell
-Invoke-WebRequest -Uri https://github.com/p-bean-labs/positronic-apps/releases/download/v0.2.3/install-percival.ps1 -OutFile install-percival.ps1
+Invoke-WebRequest -Uri https://github.com/p-bean-labs/positronic-apps/releases/download/v0.2.4/install-percival.ps1 -OutFile install-percival.ps1
 $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath .\install-percival.ps1).Hash
-if ($hash -ne '4BF97973EB0DA96582785CC9816F142E2341DCCE0C002AABA2E0AC6520ED3EBE') {
+if ($hash -ne '9EBA15C0BA761CA0E3BB9A62B900609D482A2FE1F001247D471EAAEC1045E55A') {
   throw 'SHA-256 mismatch'
 } else {
   powershell -NoProfile -File .\install-percival.ps1 `
     --installation-id percival `
-    --bundle-url "https://github.com/p-bean-labs/positronic-apps/releases/download/v0.2.3/percival-install-bundle.tar.gz" `
+    --bundle-url "https://github.com/p-bean-labs/positronic-apps/releases/download/v0.2.4/percival-install-bundle.tar.gz" `
     --repository p-bean-labs/positronic-apps `
     --signer-workflow p-bean-labs/positronic-apps/.github/workflows/attest-bundle.yml `
-    --version 0.2.3
+    --version 0.2.4
 }
 ```
 
-The bundle in this release is `percival-install-bundle.tar.gz`, SHA-256 `c5f69a6758372659f9799257545c3a330bc8ce419582b575d84feedf95e890be`. The installer checks that file, and its attestation sidecar `percival-install-bundle.tar.gz.attestation.jsonl` (SHA-256 `10b5a595c42ec40aa917322751d069b25ca5df7c54227cf129de01f4db36b8e1`), before it pulls the image.
+The bundle in this release is `percival-install-bundle.tar.gz`, SHA-256 `fe9140f68f7b3a7f6a7239d23add1d6dff83b615d0a849b080fc95380b520645`. The installer checks that file, and its attestation sidecar `percival-install-bundle.tar.gz.attestation.jsonl` (SHA-256 `da984e385c88f67c942b6d204c67bed5d8eba3b631507756a50a7998724a0fd5`), before it pulls the image. The image is `docker.io/pbeanlabs/percival:0.2.4-3b15a6f@sha256:d890bc5d6cab4f73bbcb22f02ae740609ebf4d588beda93eba2b1296c8831c0d`. It includes the Linux x86-64 terminal client. macOS and Windows have not been exercised with this release.
+
+### What has been exercised on 0.2.4
+
+| System | Exercised | Still open |
+| --- | --- | --- |
+| Linux x86-64 | Public release assets and their SHA-256 values, anonymous image inspect of `0.2.4-3b15a6f`, a clean-account install from the public `--bundle-url` on disposable Docker Engine 29.10.1, guided install, update and recovery of an install that already used this digest, and the published Linux terminal client. The image digest is the same as `v0.2.3`, so this release does not replace that image. On 2026-12-16 the public installer updated this host with `--installation-id host-percival` and `--operation update`: `result=activated`, credential reused, `Work` reused, health and workbench HTTP 200, and `~/.local/bin/percival` written by that run. The gateway container was recreated on the same digest. The MCP containers already running were left in place. | macOS, Windows, and a second physical machine. |
 
 ### What has been exercised on 0.2.3
 
@@ -421,7 +427,7 @@ GitHub CLI 2.106.0 passed this verification on Ubuntu 24.04.5 LTS x86-64.
 
 The workbench is [http://127.0.0.1:8765](http://127.0.0.1:8765). Health is `127.0.0.1:18790`. Both addresses are on this computer only. From another machine, open an SSH tunnel to those loopback ports. Do not publish them on the network.
 
-On a terminal where `percival` is installed and on `PATH`, type `percival`. That command is present when the bundle includes the terminal client. Published release v0.2.3 does not include that client. The candidate bundle under `positronic-apps` `candidates/0.2.3-installed-tui/` does. If the file exists at `~/.local/bin/percival` and the shell does not find `percival`, run that absolute path, or add `~/.local/bin` to `PATH` and open a new terminal. If only the gateway is up, use the workbench URL above or rerun the installer to install the command.
+On a terminal where `percival` is installed and on `PATH`, type `percival`. Release v0.2.4 installs that command on Linux x86-64. If the file exists at `~/.local/bin/percival` and the shell does not find `percival`, run that absolute path, or add `~/.local/bin` to `PATH` and open a new terminal. If only the gateway is up, use the workbench URL above or rerun the installer to install the command.
 
 The instance password is typed in the terminal with hidden characters. The installer asks for a new password only after it confirms that no usable verifier is stored. It does not print the password. If the run stops with `result=prepared state=awaiting-password`, rerun the same command in a terminal and type the password there.
 
