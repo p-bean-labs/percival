@@ -452,7 +452,7 @@ cada percurso, sem repetir ensaios cujo par, ambiente e risco permaneçam iguais
   a frase: usar um diretório temporário gravável que permita execução. O
   ensaio PTY da tarefa 3.1 permanece o do binário. Não houve outra máquina
   física além deste host.
-- [ ] **5.2 · Qualificar instalação e operação.** Instalar pelos assets
+- [x] **5.2 · Qualificar instalação e operação.** Instalar pelos assets
   candidatos em conta Linux limpa e confirmar `command -v percival` em novo
   terminal. Autenticar e receber resposta de provedor de teste; repetir em
   Ubuntu Server descartável por SSH interativo e TTY, sem ambiente de
@@ -472,15 +472,22 @@ cada percurso, sem repetir ensaios cujo par, ambiente e risco permaneçam iguais
   resolveu `command -v percival`, abriu o mesmo cliente no engine descartável
   e também saiu de `/detach` com código 0. Não há atestação real para repetir
   a instalação.
-  Refazer antes de fechar: a ativação da tarefa 2.1 por um bundle de versão
-  nova, não pela tag `v0.2.3`. O instalador só aceita atestação de
-  `attest-bundle.yml` em `refs/tags/vX.Y.Z`. A tag `v0.2.3` já assinou outro
-  arquivo; a atestação publicada não serve e não se escreve uma no lugar.
-  Depois do aceite B13 da tarefa 5.6, a versão nova recebe o sidecar, e esta
-  tarefa repete `--bundle-file` com esse sidecar até `result=activated`. O
-  `command -v percival` tem de achar o lançador gravado por esse comando. A
-  leitura de `~/Work`, o `/detach` e o SSH com TTY acima permanecem evidência
-  deste engine e não precisam ser refeitos.
+  Fechado em 2026-12-15. O operador confirmou o bundle candidato
+  `143307a50143d15e4767835f9e41fed6dc85d5da916dee75eb30ba67b919cf27`. A versão
+  nova é `0.2.4`, tag `v0.2.4`, sem mover `v0.2.3` e sem reescrever
+  `releases/v0.2.3/`. A imagem
+  `docker.io/pbeanlabs/percival:0.2.4-3b15a6f` aponta para o mesmo digest
+  `sha256:d890bc5d6cab4f73bbcb22f02ae740609ebf4d588beda93eba2b1296c8831c0d`.
+  O ELF permanece
+  `2c384fbe7fa97b493305d8060c8012a6c18add53023ff23a25adee2746fb0172`. O bundle
+  publicado é `fe9140f68f7b3a7f6a7239d23add1d6dff83b615d0a849b080fc95380b520645`,
+  IaC `760a79b6bd2cabceecf5ef33895abff14d5cac5d`. `attest-bundle.yml` publicou
+  o sidecar. No engine descartável, `--bundle-file` com esse sidecar terminou
+  `result=activated`. Um shell novo resolve `command -v percival` para o
+  lançador gravado por esse comando. O container passou a
+  `618c8eec4318c85fdd0455cd9ec04bfe70992f1554ed48a63031166eae7d817e`,
+  `healthy`. A leitura de `~/Work`, o `/detach` e o SSH com TTY continuam a
+  evidência anterior deste engine.
 - [ ] **5.3 · Qualificar atualização e recuperação.** Em instalação real
   descartável da v0.2.3, atualizar pelo instalador com os artefatos candidatos,
   autenticar com a credencial existente e recuperar conversa e projetos de
@@ -534,17 +541,15 @@ cada percurso, sem repetir ensaios cujo par, ambiente e risco permaneçam iguais
   publicação autorizada, repetir instalação com artefatos públicos em conta
   limpa. Registrar uma única ficha de release e referenciá-la nos planos
   afetados. [Governança B13](../percival-governance.md#b13-release-authority)
-  Nenhuma ação de promoção foi executada. `releases/v0.2.3/` permanece a
-  publicação anterior. B13 ainda não tem aceite do operador para esta candidata.
-  Refazer antes de fechar: o empacotamento da tarefa 3.2 no que depende do
-  instalador, como versão nova. O `install.py` do bundle 0.2.3 candidato não
-  contém o lançador nem o texto guiado da Fase 4. O bundle novo conserva o
-  par cliente/imagem já conferido e os assets da IaC que grava um lançador
-  executável. `releases/v0.2.3/` não é reescrito e a tag `v0.2.3` não se move.
-  O aceite B13 vem antes de tag, Release ou upload. `attest-bundle.yml` roda
-  na tag nova e deixa o sidecar ao lado do bundle. A tarefa 5.2 então instala
-  com `--bundle-file` e esse sidecar. A reinstalação por URL pública vem
-  depois.
+  Executado em 2026-12-15: o operador confirmou o candidato
+  `143307a50143d15e4767835f9e41fed6dc85d5da916dee75eb30ba67b919cf27`. A tag
+  `v0.2.4` e o Release publicaram o bundle
+  `fe9140f68f7b3a7f6a7239d23add1d6dff83b615d0a849b080fc95380b520645` e o
+  sidecar. `releases/v0.2.3/` e a tag `v0.2.3` não mudaram. A tarefa 5.2
+  instalou esse arquivo com `--bundle-file`.
+  Refazer antes de fechar: a reinstalação por URL pública, numa conta limpa,
+  com os assets do Release `v0.2.4`. Uma ficha única de release ainda precisa
+  referenciar esse resultado.
 
 ### Fechamento parcial da Fase 5 — 2026-12-15
 
@@ -561,11 +566,10 @@ pela IaC `760a79b` e o ELF `2c384fbe…`. `TMPDIR` executável abre a tela do
 cliente. `TMPDIR` em `/tmp` `noexec` termina em código 1, depois do login, com
 a frase de diretório temporário executável. Não há outra máquina física.
 
-5.2. Continua aberto só pela instalação. O instalador recusou o bundle 0.2.3
-porque a tag `v0.2.3` já assinou outro arquivo. A saída é uma versão nova,
-atestada por `attest-bundle.yml` depois do aceite B13, e então
-`result=activated`. A leitura de `~/Work`, o `/detach` e o SSH com TTY já
-foram feitos neste engine.
+5.2. Fechado com a versão `0.2.4`. O bundle publicado
+`fe9140f6…` conserva o ELF e o digest confirmados no candidato
+`143307a5…`. A instalação com o sidecar terminou `result=activated` no
+engine descartável. `v0.2.3` não foi movida.
 
 5.3. O log do engine descartável mostra uma atualização anterior, no mesmo
 digest, que instalou o cliente e terminou `result=activated`. Nesta sessão não
