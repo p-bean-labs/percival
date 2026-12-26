@@ -21,7 +21,7 @@
 
 Percival is built to do more than answer a question. It keeps context you can return to, uses tools you authorize, and leaves the result for you to review.
 
-Release **0.2.5** publishes the installer, the Linux image, and the Linux x86-64 terminal client. [Install](#install) is the way to put that release on a machine. This repository remains the development tree. The product page can still show a pre-launch notice until that notice is changed on its own.
+Release **0.2.5** publishes a new installer for the same Linux image and the same Linux x86-64 terminal client as release 0.2.4. [Install](#install) is the way to put that release on a machine. This repository remains the development tree. The product page can still show a pre-launch notice until that notice is changed on its own.
 
 <p align="center">
   <a href="#what-percival-does">What it does</a>
@@ -148,11 +148,15 @@ The product is Percival. Several inherited names are still the names the softwar
 
 ## Install
 
-Release **0.2.5** is the published install. The tag [v0.2.5](https://github.com/p-bean-labs/positronic-apps/releases/tag/v0.2.5) points at commit `b17117c0c5285d95a67e44b3b2298b628fb5fd7748295d8789ed116db3f87958` in `p-bean-labs/positronic-apps`. The image is `docker.io/pbeanlabs/percival:0.2.5-3b15a6f`, manifest `sha256:d890bc5d6cab4f73bbcb22f02ae740609ebf4d588beda93eba2b1296c8831c0d`. That digest is the same as `v0.2.4` and `v0.2.3`. Tag `v0.2.4` remains in place.
+Release **0.2.5** is the published install. The tag [v0.2.5](https://github.com/p-bean-labs/positronic-apps/releases/tag/v0.2.5) points at commit `b17117c0c5285d95a67e44b3b2298b628fb5fd7748295d8789ed116db3f87958` in `p-bean-labs/positronic-apps`. The release reported `immutable: true`. Tag `v0.2.4` remains in place.
+
+The agent image is not a new build. It is `docker.io/pbeanlabs/percival:0.2.5-3b15a6f@sha256:d890bc5d6cab4f73bbcb22f02ae740609ebf4d588beda93eba2b1296c8831c0d`, the same manifest as `v0.2.4` and `v0.2.3`, built from product revision `3b15a6fc8c7f6d6352a84c42b2b47c2c08c0d188`. Inside that image, `product_version` remains `0.2.3` and `nanobot --version` reports `v0.2.3`. The Linux x86-64 terminal client is the ELF published with `v0.2.4`, SHA-256 `2c384fbe7fa97b493305d8060c8012a6c18add53023ff23a25adee2746fb0172`, from client revision `5c7db6ab4a719d175371f3939b666668d23b28f0`.
+
+The new bytes are the installer, packed from IaC revision `213c6c7da4609bedd1eb71d1a7d95b6866e0d72d`. It refuses to clear a recorded activation attempt when the running gateway does not bind, read-write, the projects directory named by the recipe. An update from `v0.2.4` keeps this image digest, so it is not an image swap. This publication did not change the Percival installation on this host.
 
 The installer asks for an instance password in the terminal, pulls the pinned image, and starts the gateway on `127.0.0.1:18790` and the workbench on `http://127.0.0.1:8765`. State stays in `~/.percival` on the host. New projects go in `~/Work`, which the gateway sees at `/home/nanobot/Work`. The image already contains the agent. The installer does not install Docker, Python, the GitHub CLI, or a model provider. It stops when Python, Docker, Compose, or `gh` is missing, and it changes nothing until those checks pass.
 
-An upgrade from `v0.2.2` to `v0.2.3` is a compatible image swap. Releases 0.2.4 and 0.2.5 use that same image digest, so neither step swaps the image. Release 0.2.5 refuses to clear a recorded activation attempt when the running gateway does not bind the projects directory named by the recipe. An upgrade prepares `~/Work` when that directory is absent and leaves an existing `Work` directory in place. On a machine that already has an installation, `--installation-id` must be the id already recorded, and the run is `--operation update`. The commands below use `percival`, which is the id for a first install. A missing MCP Docker broker token is not an install failure. The published Compose starts the gateway and does not start MCP Docker servers. A token file mode `0600`, readable by its owner, is accepted. A token whose owner, group, or mode does not match the gateway is refused and is left unchanged.
+An upgrade from `v0.2.2` to `v0.2.3` is a compatible image swap. Releases 0.2.4 and 0.2.5 use that same image digest, so neither step swaps the image. An upgrade prepares `~/Work` when that directory is absent and leaves an existing `Work` directory in place. On a machine that already has an installation, `--installation-id` must be the id already recorded, and the run is `--operation update`. The commands below use `percival`, which is the id for a first install. A missing MCP Docker broker token is not an install failure. The published Compose starts the gateway and does not start MCP Docker servers. A token file mode `0600`, readable by its owner, is accepted. A token whose owner, group, or mode does not match the gateway is refused and is left unchanged.
 
 Do this in two steps. First install the dependencies below. Then download the installer, check its SHA-256, and run it.
 
