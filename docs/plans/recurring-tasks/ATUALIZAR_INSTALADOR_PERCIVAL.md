@@ -40,7 +40,21 @@ O pin do bundle é o digest de índice ou manifesto devolvido pelo registry no
 pull anônimo `tag@sha256:…`. O Engine 27.5.1 reporta o digest de configuração
 como image ID. Esse valor fica no próprio campo e não alimenta o bundle.
 
-## Última release — `v0.2.4`
+## Última release — `v0.2.5`
+
+A versão foi publicada em 26/12/2026. A imagem `0.2.5-3b15a6f` tem o
+mesmo digest da `v0.2.4`. O instalador recusa limpar uma tentativa já
+concluída quando o gateway em execução não monta o diretório de projetos
+nomeado pela receita. A conta limpa, em Engine descartável 29.10.1 sem
+portas no host, baixou o script e o bundle pelas URLs da release e
+terminou `result=activated`. O comando Linux do README, copiado para fora
+dos checkouts, também terminou `result=activated`. macOS e Windows seguem
+sem qualificação. `CVE-2026-60002` permanece na imagem e não foi
+dispensado. Esta publicação não atualizou o Percival deste host nem a
+página do produto.
+[Ficha da `v0.2.5` na IaC](../../../../positronic-bean-IaC/docs/plans/02-percival-instalacao-maquina-usuario.md#ficha--tag-v025--2026-12-26)
+
+## Release anterior — `v0.2.4`
 
 A versão foi publicada em 16/12/2026. A imagem
 `0.2.4-3b15a6f` tem o mesmo digest da `v0.2.3`. Uma conta limpa, em Engine
@@ -52,7 +66,7 @@ lock `0.2.4`, lançador `4492b629…`, gateway `e276d9fb79a4…` saudável no me
 digest. Não houve backup novo. Os contêineres MCP já em execução permaneceram.
 [Ficha da `v0.2.4` na IaC](../../../../positronic-bean-IaC/docs/plans/02-percival-instalacao-maquina-usuario.md#ficha--tag-v024--2026-12-16)
 
-## Release anterior — `v0.2.3`
+## Release `v0.2.3`
 
 A versão foi publicada em 14/12/2026. A origem do próximo upgrade, o comando
 público e a matriz de lacunas saem desta ficha. A imagem `0.2.3-3b15a6f`
@@ -356,6 +370,7 @@ tarefa. Reuse evidência pelo link original, com a justificativa de aplicabilida
 
 ## Registro de execuções
 
+- `v0.2.5` · 2026-12-26. Bill pediu a execução desta tarefa e a atualização do instalador. Produto da imagem `3b15a6fc8c7f6d6352a84c42b2b47c2c08c0d188`, IaC `213c6c7da4609bedd1eb71d1a7d95b6866e0d72d`, imagem `docker.io/pbeanlabs/percival:0.2.5-3b15a6f@sha256:d890bc5d6cab4f73bbcb22f02ae740609ebf4d588beda93eba2b1296c8831c0d`. A tag aponta para `b17117c0c5285d95a67e44b3b2298b628fb5fd7748295d8789ed116db3f87958`; o [workflow](https://github.com/p-bean-labs/positronic-apps/actions/runs/51977271548) terminou com sucesso e a [release](https://github.com/p-bean-labs/positronic-apps/releases/tag/v0.2.5) informou `immutable: true`. Os cinco arquivos públicos e o digest da imagem foram conferidos; a atestação passou. Instalação, reexecução, atualização desde `v0.2.4` e recusa de recuperação com o deployment saudável foram homologadas em Linux descartável com os arquivos públicos. O comando Linux do README também foi executado por inteiro. Não houve troca de digest, então a interrupção no meio de um swap não era alcançável. Docker Desktop no macOS e Windows continua sem qualificação. `CVE-2026-60002` segue sem correção publicada e sem dispensa. A página do produto e o Percival deste host não foram alterados. [Ficha canônica da IaC](../../../../positronic-bean-IaC/docs/plans/02-percival-instalacao-maquina-usuario.md#ficha--tag-v025--2026-12-26).
 - `v0.2.3` · 2026-12-14. Bill autorizou a publicação da candidata exata e sua disposição dos achados de segurança, incluindo o crítico sem correção identificada. Produto `3b15a6fc8c7f6d6352a84c42b2b47c2c08c0d188`, IaC `1440e211e7f557fb6eb54fa67154debc2556bb4f`, imagem `docker.io/pbeanlabs/percival:0.2.3-3b15a6f@sha256:d890bc5d6cab4f73bbcb22f02ae740609ebf4d588beda93eba2b1296c8831c0d`. A tag aponta para `ff3ef46f44ed40fbf6b62a84e70c81b59c91a6e6609297c531dcf5290e2527c6`; o [workflow](https://github.com/p-bean-labs/positronic-apps/actions/runs/49438272301) terminou com sucesso e a [release](https://github.com/p-bean-labs/positronic-apps/releases/tag/v0.2.3) informou `immutable: false`. Os cinco arquivos públicos e o digest da imagem foram conferidos; a atestação passou. Instalação, reexecução, atualização e recuperação foram homologadas em Linux descartável com os arquivos públicos. O comando Linux do README também foi executado por inteiro. Docker Desktop no macOS e Windows continua sem qualificação. [Ficha canônica da IaC](../../../../positronic-bean-IaC/docs/plans/02-percival-instalacao-maquina-usuario.md#ficha--tag-v023--2026-12-14).
 - `v0.2.2` · 2026-12-14. Produto `4fd3fbf047f8b030f340f95dbe721b25f48c6a5d`, IaC `0a329ecbcefe7daabe08441a68c5b38fd816c89b`, imagem `docker.io/pbeanlabs/percival:0.2.2-4fd3fbf@sha256:0cf3c326969e4981d5daffcf8faf6eddf7fe44f87927620212030d5f4e21f6d3`. A decisão B13 cobriu a publicação desta versão; a tag `v0.2.1` não foi movida. Mac Apple Silicon e Windows 11 com Docker Desktop seguem sem sessão. A página do produto ficou de fora.
   [Ficha canônica da IaC](../../../../positronic-bean-IaC/docs/plans/02-percival-instalacao-maquina-usuario.md#ficha--tag-v022--2026-12-14)
