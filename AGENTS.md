@@ -23,8 +23,8 @@ changes. A decision or approval does not claim an unperformed test or operation.
 Percival is an independent project derived from HKUDS/nanobot. Development
 takes place in `p-bean-labs/percival`, the repository formerly
 `bill-kopp-ai-dev/nanobot`, which is public since the account migration; the
-B13 review of the now-public history and the public description remain
-operator pendencies. The I2 aligned local `nanobot-ai` metadata to 0.1.0
+B13 review of the now-public history and the public description update are
+recorded in plan 10 on 2026-12-26. The I2 aligned local `nanobot-ai` metadata to 0.1.0
 (committed at `0e7ff072`).
 On 2026-12-06 the local distribution became `percival-ai` 0.2.0, and on
 2026-12-11 the local metadata moved to `percival-ai` 0.2.1 for the corrected

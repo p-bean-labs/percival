@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Disposable HOME and Docker Engine for Percival installation rehearsals.
 #
-# Plan 10 (docs/plans/10-2026-12-11-percival-user-machine-install.md), Fase 0.
+# Plan 10 (docs/plans/closed/10-2026-12-11-percival-user-machine-install.md), Fase 0.
 #
 # `up` creates a throwaway HOME and a throwaway Docker Engine 27.5.1 daemon
 # whose control socket is a Unix socket on the host, so a rehearsal sees a

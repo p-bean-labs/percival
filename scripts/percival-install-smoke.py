@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Installation rehearsal for the Percival candidate image.
 
-Plan 10 (docs/plans/10-2026-12-11-percival-user-machine-install.md), Fase 1.
+Plan 10 (docs/plans/closed/10-2026-12-11-percival-user-machine-install.md), Fase 1.
 
 The rehearsal runs the preserved candidate under the installation Compose of
 Phase 2 inside a disposable Engine 27.5.1, pulls it by digest from a

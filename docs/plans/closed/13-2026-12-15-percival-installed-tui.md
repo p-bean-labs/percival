@@ -1,6 +1,8 @@
 # Percival 13 — Abrir a TUI com `percival` após a instalação
 
-**Data** 2026-12-15 · **Estado** aberto · **Base observada** `v0.2.3`
+**Data** 2026-12-15 · **Estado** fechado em 2026-12-16 e arquivado em 2026-12-26 · **Base observada** `v0.2.3`, par publicado `v0.2.4`
+
+**Auditoria de arquivo, 2026-12-26.** As tarefas 1.1 a 5.6 estão marcadas e o fechamento da Fase 5 registra o par publicado `v0.2.4`. O checkout ainda tem o modo `--installed-gateway`. macOS, Windows e ARM64 continuam fora desta fase e não foram anunciados como qualificados para o cliente de terminal. O ensaio parcial no fim do arquivo é o registro de 2026-12-15, anterior à implementação.
 
 Depois de uma instalação bem-sucedida, o usuário deve poder abrir um novo
 terminal, executar `percival`, autenticar-se com a senha da instância e
@@ -16,7 +18,7 @@ de uma resposta e como abrir o Percival ao terminar.
   terminou com `result=activated state=healthy` e anunciou a WebUI em
   `http://127.0.0.1:8765`. Depois, tanto `percival` quanto `nanobot`
   retornaram `command not found`. O log comprova a prontidão inicial do
-  gateway. [Registro da instalação](10-2026-12-11-percival-user-machine-install.md#instalação-real-em-vps-ubuntu-server--2026-12-15)
+  gateway. [Registro da instalação](../10-2026-12-11-percival-user-machine-install.md#instalação-real-em-vps-ubuntu-server--2026-12-15)
 - **Máquina local.** Bill relatou o mesmo resultado para `percival` e
   `nanobot`, inclusive ao tentar os subcomandos `webui`. O comando de aceite
   deste plano é `percival` sem argumentos.
@@ -25,9 +27,9 @@ de uma resposta e como abrir o Percival ao terminar.
   checkout declara `nanobot` e `nanobot-desktop-tui`. O lançador interativo
   do checkout pode iniciar um gateway sob demanda. O novo comando precisa
   de um modo de conexão com a instância já instalada, cujo ciclo de vida
-  pertence ao Compose. [Plano 10](10-2026-12-11-percival-user-machine-install.md) ·
-  [Entradas Python](../../pyproject.toml#L122) ·
-  [Lançador atual](../../nanobot/cli/tui_launcher.py#L52)
+  pertence ao Compose. [Plano 10](../10-2026-12-11-percival-user-machine-install.md) ·
+  [Entradas Python](../../../pyproject.toml#L122) ·
+  [Lançador atual](../../../nanobot/cli/tui_launcher.py#L52)
 
 ## Escopo e responsabilidades
 
@@ -36,8 +38,8 @@ cobre a máquina Linux local e Ubuntu Server em uma sessão SSH com TTY. Para
 macOS, Windows e ARM64, registrar o comportamento do instalador na candidata
 e qualificar cada combinação antes de anunciá-la. A correção usa a
 distribuição Docker existente. A VPS real permanece sob a decisão operacional
-de Bill. [Contrato de runtime](../agent-runtime-contract.md#1-runtime-modes-and-lifecycle-ownership) ·
-[Stage-2 §8.1](closed/01-2026-10-27-stage-2-remediation-plan.md#81-regras-de-execução-e-fronteiras)
+de Bill. [Contrato de runtime](../../agent-runtime-contract.md#1-runtime-modes-and-lifecycle-ownership) ·
+[Stage-2 §8.1](01-2026-10-27-stage-2-remediation-plan.md#81-regras-de-execução-e-fronteiras)
 
 | Repositório | Entrega |
 | --- | --- |
@@ -62,8 +64,8 @@ foram redistribuídos nesta sequência; seus critérios continuam explicitados.
   tokens ao gateway selecionado; autorização, sessões e execução permanecem
   no gateway. Preservar o fluxo do checkout e o modo Desktop. Testar login,
   autenticação recusada e transporte com gateway de teste.
-  [Entrada da TUI](../../tui/src/index.ts) ·
-  [Login da instância](../../tui/src/client/instance-login.ts)
+  [Entrada da TUI](../../../tui/src/index.ts) ·
+  [Login da instância](../../../tui/src/client/instance-login.ts)
 - [x] **1.2 · Preservar o ciclo de vida e os dados.** Abrir, sair, interromper
   e reconectar sem iniciar ou encerrar o gateway do Compose, inclusive durante
   uma resposta. Ajustar `/detach` e mensagens de retomada para `percival`.
@@ -99,7 +101,7 @@ descartável, com diretório de teste do host montado em `/home/nanobot/Work`.
 Após selecionar a sessão, a mensagem chegou ao gateway com o caminho do projeto
 no container, que leu o conteúdo montado. O executor foi simulado; esse ensaio
 não qualifica um par cliente/imagem ou instalação real da v0.2.3. Os testes
-estão em [test_installed_tui_pty.py](../../nanobot/channels/websocket/tests/test_installed_tui_pty.py);
+estão em [test_installed_tui_pty.py](../../../nanobot/channels/websocket/tests/test_installed_tui_pty.py);
 o segundo exige a variável `PERCIVAL_PTY_TEST_IMAGE` com imagem local. Seleção e
 identidade do container, Compose e qualificação da candidata continuam nas
 Fases 2 e 5.
@@ -116,7 +118,7 @@ Fases 2 e 5.
   identidade; definir e testar o limite entre verificação e conexão.
   Integrar ao cliente da Fase 1 e testar porta ocupada por processo alheio,
   gateway parado e registro divergente, comprovando que nessas recusas a senha
-  não é solicitada nem enviada. [Registro da IaC](../../../positronic-bean-IaC/scripts/deployment_lock.py#L48)
+  não é solicitada nem enviada. [Registro da IaC](../../../../positronic-bean-IaC/scripts/deployment_lock.py#L48)
 - [x] **2.2 · Instalar o comando por usuário.** Validar o binário antes de
   ativar o lançador. Escolher destino por usuário, como `~/.local/bin`, e
   verificar resolução de `percival` no `PATH` de novo terminal e login SSH.
@@ -163,8 +165,8 @@ limpo e artefatos candidatos, não de um teste unitário local.
   Bun fixada na CI e empacotar licenças e fontes exigidas. Registrar revisão,
   versão, plataforma, SHA-256 e proveniência; reusar o empacotamento e o ensaio
   PTY existentes. Build local anterior não substitui o artefato candidato.
-  [CI da TUI](../../.github/workflows/ci.yml#L272) ·
-  [Empacotamento](../../tui/scripts/package-release.py)
+  [CI da TUI](../../../.github/workflows/ci.yml#L272) ·
+  [Empacotamento](../../../tui/scripts/package-release.py)
 - [x] **3.2 · Vincular o par no bundle.** Em `positronic-apps`, incluir o
   cliente e vincular em manifesto verificável sua origem, revisão, versão,
   plataforma e hash ao digest OCI da imagem qualificada em conjunto. Na IaC,
@@ -336,8 +338,8 @@ Fase 5.
 Na instalação observada, a confirmação aparece antes da explicação e o
 andamento usa eventos técnicos. A apresentação deve refletir o estado real,
 com próximos passos claros, preservando os contratos de automação.
-[Modo guiado atual](../../../positronic-bean-IaC/scripts/install_bootstrap.py#L313) ·
-[Contrato de saída](10-2026-12-11-percival-user-machine-install.md#fase-2--modos-do-instalador--2026-12-12)
+[Modo guiado atual](../../../../positronic-bean-IaC/scripts/install_bootstrap.py#L313) ·
+[Contrato de saída](../10-2026-12-11-percival-user-machine-install.md#fase-2--modos-do-instalador--2026-12-12)
 
 - [x] **4.1 · Explicar antes de pedir confirmação.** Mostrar produto, versão,
   operação, Docker, caminhos efetivos de dados e projetos e necessidade de
@@ -359,7 +361,7 @@ com próximos passos claros, preservando os contratos de automação.
   mostrar caminho absoluto e instrução para o shell. Se apenas o gateway estiver
   pronto, orientar retomada do comando ou WebUI. Explicar loopback e túnel SSH;
   mencionar configuração de modelo apenas quando pendente ou como opção.
-  Atualizar o [README](../../README.md#install) com TUI, SSH, WebUI e solução
+  Atualizar o [README](../../../README.md#install) com TUI, SSH, WebUI e solução
   de problemas de `PATH`, destino e autenticação.
 - [x] **4.4 · Integrar as entradas e validar a jornada.** Gerar Bash e
   PowerShell pela fonte compartilhada, com catálogo em português, espanhol e
@@ -370,8 +372,8 @@ com próximos passos claros, preservando os contratos de automação.
   cancelamento. Conferir PowerShell e registrar plataformas ensaiadas. Fazer
   uma leitura com pessoa sem familiaridade com Docker sobre instalação, senha
   e próxima ação; registrar confusões e ajustar textos.
-  [Geração](../../../positronic-bean-IaC/scripts/build_install_assets.py) ·
-  [Mensagens localizadas](10-2026-12-11-percival-user-machine-install.md#fase-2--avisos-localizados-e-recusas-sem-efeitos--2026-12-12)
+  [Geração](../../../../positronic-bean-IaC/scripts/build_install_assets.py) ·
+  [Mensagens localizadas](../10-2026-12-11-percival-user-machine-install.md#fase-2--avisos-localizados-e-recusas-sem-efeitos--2026-12-12)
 
 Exemplo de transcrição para discutir o fluxo em português:
 
@@ -574,14 +576,14 @@ cada percurso, sem repetir ensaios cujo par, ambiente e risco permaneçam iguais
 - [x] **5.6 · Promover e homologar.** Aplicar B13 à candidata exata. Após a
   publicação autorizada, repetir instalação com artefatos públicos em conta
   limpa. Registrar uma única ficha de release e referenciá-la nos planos
-  afetados. [Governança B13](../percival-governance.md#b13-release-authority)
+  afetados. [Governança B13](../../percival-governance.md#b13-release-authority)
   Fechado em 2026-12-16. Bill confirmou
   `143307a50143d15e4767835f9e41fed6dc85d5da916dee75eb30ba67b919cf27`.
   A tag `v0.2.4` publica o bundle `fe9140f6…` e o sidecar. `v0.2.3` não
   mudou. Numa conta sem instalação, o script e o `--bundle-url` públicos
   terminaram `result=activated` no engine `c8b8ca01-4341-465e-8487-0a1177184684`.
   A ficha única é a
-  [Ficha da tag v0.2.4](../../../positronic-bean-IaC/docs/plans/02-percival-instalacao-maquina-usuario.md#ficha--tag-v024--2026-12-16).
+  [Ficha da tag v0.2.4](../../../../positronic-bean-IaC/docs/plans/02-percival-instalacao-maquina-usuario.md#ficha--tag-v024--2026-12-16).
 
 ### Fechamento da Fase 5 — 2026-12-16
 

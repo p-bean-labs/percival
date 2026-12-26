@@ -1,6 +1,6 @@
 # Percival 10 — Implementação da instalação na máquina do usuário
 
-**Data** 2026-12-11 · **Estado** aberto, Fases 0 a 3 concluídas — primeira task da Fase 3 em 13/12 com a candidata `0.2.1-614298e` e as tasks seguintes no mesmo dia com `0.2.1-921caf9` —, Fase 3.1 concluída (T1 a T13), Fase 4 executada em 13/12 no Linux acessível (homologação Mac e Windows com Docker Desktop em aberto), Fase 5 executada em 13/12 para a promoção dos artefatos. As tarefas da página saíram deste plano em 13/12 e vivem em [percival-publicar-comando.md](../../../pblabs-landing-pages/docs/plans/percival-publicar-comando.md). A revisão da classificação e da ativação está no commit da IaC `a7024bd`. Uma revisão posterior do instalador, no mesmo dia, está em `ff67df1` e ainda não foi republicada na tag `v0.2.1`.
+**Data** 2026-12-11 · **Estado** aberto em 2026-12-26. Fases 0 a 3 e 3.1 concluídas. A Fase 4 foi executada no Linux; a homologação complementar de Mac Apple Silicon e Windows 11 foi fechada por decisão do operador em 2026-12-26, sem ensaio nesses hosts e sem declará-los homologados. A Fase 5 promoveu os artefatos. A correção do instalador `ff67df1` não moveu a tag `v0.2.1`; ela está contida nas revisões da IaC publicadas em `v0.2.2`, `v0.2.3` e `v0.2.4`. A descrição pública foi trocada no console em 2026-12-26 e a permissão de workflow de `positronic-apps` passou a leitura e escrita, confirmada pelo operador na mesma tela. O ambiente `release` de `positronic-apps` foi criado em 2026-12-26, sem segredo e sem revisor obrigatório. A imutabilidade de release foi marcada. As duas caixas que restavam foram fechadas por decisão do operador em 2026-12-26, sem gravar segredo e sem inventar o parecer prévio da `v0.2.1`. **Arquivado em 2026-12-26.** As tarefas da página saíram deste plano em 13/12 e vivem em [percival-publicar-comando.md](../../../../pblabs-landing-pages/docs/plans/percival-publicar-comando.md). A revisão da classificação e da ativação está no commit da IaC `a7024bd`.
 
 **Revisão técnica** 2026-12-11, a partir dos checkouts locais registrados abaixo
 
@@ -95,22 +95,22 @@ imagem do gateway e do CLI é a mesma nos três hosts. A primeira release inclui
 Linux x86-64, macOS Apple Silicon e Windows x64. Linux prova o fluxo completo.
 Publicar também as duas entradas de desktop com os testes que forem possíveis
 e com as lacunas de Docker Desktop documentadas, conforme a decisão de Bill
-registrada em 11/12 no [Plano 02 da IaC](../../../positronic-bean-IaC/docs/plans/02-percival-instalacao-maquina-usuario.md#ordem-de-entrega).
+registrada em 11/12 no [Plano 02 da IaC](../../../../positronic-bean-IaC/docs/plans/02-percival-instalacao-maquina-usuario.md#ordem-de-entrega).
 
-O [Plano 02](../../../positronic-bean-IaC/docs/plans/02-percival-instalacao-maquina-usuario.md)
+O [Plano 02](../../../../positronic-bean-IaC/docs/plans/02-percival-instalacao-maquina-usuario.md)
 rege o rollout entre repositórios e registra as fichas de publicação. Este
 plano detalha os lotes, interfaces e provas de execução. O
 [Plano 09](09-2026-12-06-percival-package-and-state.md#gate-de-imagem-da-020)
 define o pacote e o estado. O
-[contrato de runtime](../agent-runtime-contract.md) rege os serviços. A
-[governança do produto](../percival-governance.md#b13-release-authority)
+[contrato de runtime](../../agent-runtime-contract.md) rege os serviços. A
+[governança do produto](../../percival-governance.md#b13-release-authority)
 rege a aprovação da candidata exata.
 
 | Workspace | Entrega |
 |---|---|
 | `nanobot` | Imagem, contrato, smoke do gateway/CLI, evidência por SHA e rotina de promoção Docker Hub. |
 | `positronic-bean-IaC` | Entradas Bash/PowerShell, bootstrap compartilhado, bundle, Compose de distribuição, instalação e recuperação. |
-| `pblabs-landing-pages` | Comandos versionados e limites de validação no diálogo e na FAQ de `/ptbr`. A execução está em [percival-publicar-comando.md](../../../pblabs-landing-pages/docs/plans/percival-publicar-comando.md) e espera a autorização de Bill para trocar o aviso. |
+| `pblabs-landing-pages` | Comandos versionados e limites de validação no diálogo e na FAQ de `/ptbr`. A execução está em [percival-publicar-comando.md](../../../../pblabs-landing-pages/docs/plans/percival-publicar-comando.md) e espera a autorização de Bill para trocar o aviso. |
 
 Fases próprias cobrem broker/MCP, VPS, migração de `~/.nanobot` e
 distribuição PyPI ou TUI. O Docker Engine ou Docker Desktop é um pré-requisito
@@ -127,12 +127,12 @@ checkout da distribuição Docker.
 
 | Área | O que o código entrega hoje | Lacuna para este plano |
 |---|---|---|
-| Imagem e Compose | `percival-ai` 0.2.0, módulo e CLI `nanobot`. O `Dockerfile` constrói gateway, WebUI e CLI numa imagem, com `status` como comando padrão. Os labels OCI apontam para `p-bean-labs/percival`, e a Fase 0 construiu a candidata local `percival-gateway:0.2.0-209f306` (`sha256:6351ebd2…`, `linux/amd64`) em worktree limpa. O Compose do checkout constrói localmente, monta `~/.percival` com `create_host_path: false`, usa UID/GID configurável e inclui o perfil opcional `api`. O overlay IaC D-6 acrescenta limites de memória e depende de uma composição base. [Pacote](../../pyproject.toml) · [Caminhos](../../nanobot/product.py) · [Imagem](../../Dockerfile) · [Compose](../../docker-compose.yml) · [Overlay D-6](../../../positronic-bean-IaC/compose/percival.deploy.yml) | Produzir o Compose de distribuição com dois serviços e imagem por digest. Qualificar o novo bind nos bytes candidatos. |
-| Saúde e senha | O endpoint da porta `18790` pode devolver 200 com WebSocket desativado ou antes de existir senha. `auth status` termina com 0 nos dois resultados e verifica apenas se `auth/verifier.json` existe. A camada de credenciais já oferece `is_usable()` para verificar a estrutura do arquivo. [Saúde](../../nanobot/cli/gateway_runtime.py) · [CLI de auth](../../nanobot/cli/auth.py) · [Credencial](../../nanobot/access/credential.py) | Disponibilizar ao instalador um resultado estável sobre a credencial e exigir WebSocket ativo no aceite do core. Provar login em ensaio próprio. |
-| CI do produto | O job `docker` constrói gateway e broker `linux/amd64`, executa verificações da imagem e guarda manifestos locais, SBOM e resultados. O smoke I2 exige gateway e broker e usa um Engine descartável com overlays de fixture. [CI](../../.github/workflows/ci.yml) · [Smoke I2](../../scripts/percival-i2-runtime-smoke.py) | Guardar o artefato promovível e testar a composição de distribuição pelo instalador. O checkout não tem workflow de promoção Docker Hub para o core; por decisão de Bill em 11/12 a rotina vive em `p-bean-labs/positronic-apps`, que está vazio, e publica em `docker.io/pbeanlabs/percival`. |
-| Bundle e preflight | `bootstrap/install.sh` exige checkout, invoca `bundle.py` (schema 1, entrada Bash) e delega a `preflight.py`. O preflight lê o Engine do ambiente, valida ou cria o claim antes do writer e remove o writer pelo nome. Fixtures usam dublês de Docker e `gh`. [Bootstrap](../../../positronic-bean-IaC/bootstrap/install.sh) · [Verificador](../../../positronic-bean-IaC/scripts/bundle.py) · [Preflight](../../../positronic-bean-IaC/scripts/preflight.py) · [Fixtures](../../../positronic-bean-IaC/tests/test_preflight.py) | Criar os dois assets autônomos e o empacotador, estender o verificador e adaptar o preflight compartilhado a um Engine fixado e à exclusão comprovada. Definir o registro e a recuperação do core na IaC. O repositório do bundle está definido, é SHA-256 e o workflow atestador ainda não existe. |
-| Ambiente de ensaio | `scripts/percival-disposable-env.sh` cria HOME descartável e Engine `docker:27.5.1-dind` fixado por digest, com socket Unix no host e o HOME montado no mesmo caminho dentro do container; `up`, `status` e `down` falam sempre com o daemon externo. [Fixture](../../scripts/percival-disposable-env.sh) | Usar o fixture em todo ensaio com mutação, com verificação fail-fast antes da primeira escrita. Por decisão de Bill em 11/12, o Percival vivo desta máquina é removido antes dos ensaios que usam as portas do core, o bootstrap aceita a faixa do produto (`>= 3.11`), o ShellCheck roda em container fixado e o `.venv` do checkout é recriado. |
-| Página | `/ptbr` usa `Download.astro` com aviso e contagem regressiva para 15/01/2027. O schema de conteúdo modela a seção de pré-lançamento. [Seção](../../../pblabs-landing-pages/percival/src/components/sections/Download.astro) · [Schema](../../../pblabs-landing-pages/percival/src/lib/content-schema.ts) · [FAQ](../../../pblabs-landing-pages/percival/src/data/percival/faq.ts) | A troca do aviso está em [percival-publicar-comando.md](../../../pblabs-landing-pages/docs/plans/percival-publicar-comando.md). |
+| Imagem e Compose | `percival-ai` 0.2.0, módulo e CLI `nanobot`. O `Dockerfile` constrói gateway, WebUI e CLI numa imagem, com `status` como comando padrão. Os labels OCI apontam para `p-bean-labs/percival`, e a Fase 0 construiu a candidata local `percival-gateway:0.2.0-209f306` (`sha256:6351ebd2…`, `linux/amd64`) em worktree limpa. O Compose do checkout constrói localmente, monta `~/.percival` com `create_host_path: false`, usa UID/GID configurável e inclui o perfil opcional `api`. O overlay IaC D-6 acrescenta limites de memória e depende de uma composição base. [Pacote](../../../pyproject.toml) · [Caminhos](../../../nanobot/product.py) · [Imagem](../../../Dockerfile) · [Compose](../../../docker-compose.yml) · [Overlay D-6](../../../../positronic-bean-IaC/compose/percival.deploy.yml) | Produzir o Compose de distribuição com dois serviços e imagem por digest. Qualificar o novo bind nos bytes candidatos. |
+| Saúde e senha | O endpoint da porta `18790` pode devolver 200 com WebSocket desativado ou antes de existir senha. `auth status` termina com 0 nos dois resultados e verifica apenas se `auth/verifier.json` existe. A camada de credenciais já oferece `is_usable()` para verificar a estrutura do arquivo. [Saúde](../../../nanobot/cli/gateway_runtime.py) · [CLI de auth](../../../nanobot/cli/auth.py) · [Credencial](../../../nanobot/access/credential.py) | Disponibilizar ao instalador um resultado estável sobre a credencial e exigir WebSocket ativo no aceite do core. Provar login em ensaio próprio. |
+| CI do produto | O job `docker` constrói gateway e broker `linux/amd64`, executa verificações da imagem e guarda manifestos locais, SBOM e resultados. O smoke I2 exige gateway e broker e usa um Engine descartável com overlays de fixture. [CI](../../../.github/workflows/ci.yml) · [Smoke I2](../../../scripts/percival-i2-runtime-smoke.py) | Guardar o artefato promovível e testar a composição de distribuição pelo instalador. O checkout não tem workflow de promoção Docker Hub para o core; por decisão de Bill em 11/12 a rotina vive em `p-bean-labs/positronic-apps`, que está vazio, e publica em `docker.io/pbeanlabs/percival`. |
+| Bundle e preflight | `bootstrap/install.sh` exige checkout, invoca `bundle.py` (schema 1, entrada Bash) e delega a `preflight.py`. O preflight lê o Engine do ambiente, valida ou cria o claim antes do writer e remove o writer pelo nome. Fixtures usam dublês de Docker e `gh`. [Bootstrap](../../../../positronic-bean-IaC/bootstrap/install.sh) · [Verificador](../../../../positronic-bean-IaC/scripts/bundle.py) · [Preflight](../../../../positronic-bean-IaC/scripts/preflight.py) · [Fixtures](../../../../positronic-bean-IaC/tests/test_preflight.py) | Criar os dois assets autônomos e o empacotador, estender o verificador e adaptar o preflight compartilhado a um Engine fixado e à exclusão comprovada. Definir o registro e a recuperação do core na IaC. O repositório do bundle está definido, é SHA-256 e o workflow atestador ainda não existe. |
+| Ambiente de ensaio | `scripts/percival-disposable-env.sh` cria HOME descartável e Engine `docker:27.5.1-dind` fixado por digest, com socket Unix no host e o HOME montado no mesmo caminho dentro do container; `up`, `status` e `down` falam sempre com o daemon externo. [Fixture](../../../scripts/percival-disposable-env.sh) | Usar o fixture em todo ensaio com mutação, com verificação fail-fast antes da primeira escrita. Por decisão de Bill em 11/12, o Percival vivo desta máquina é removido antes dos ensaios que usam as portas do core, o bootstrap aceita a faixa do produto (`>= 3.11`), o ShellCheck roda em container fixado e o `.venv` do checkout é recriado. |
+| Página | `/ptbr` usa `Download.astro` com aviso e contagem regressiva para 15/01/2027. O schema de conteúdo modela a seção de pré-lançamento. [Seção](../../../../pblabs-landing-pages/percival/src/components/sections/Download.astro) · [Schema](../../../../pblabs-landing-pages/percival/src/lib/content-schema.ts) · [FAQ](../../../../pblabs-landing-pages/percival/src/data/percival/faq.ts) | A troca do aviso está em [percival-publicar-comando.md](../../../../pblabs-landing-pages/docs/plans/percival-publicar-comando.md). |
 
 ## Fase 0 — Fixar base e preparar os repositórios
 
@@ -140,11 +140,11 @@ checkout da distribuição Docker.
   limpa usada para gerar os artefatos. Registrar o SHA do site ao alterar
   `/ptbr`. O build recebe versão de `project.version` e revisão explícita.
   Os scripts do checkout instalam `nanobot-ai` do PyPI upstream por padrão.
-  [Bash](../../scripts/install.sh) · [PowerShell](../../scripts/install.ps1)
+  [Bash](../../../scripts/install.sh) · [PowerShell](../../../scripts/install.ps1)
 - [x] Confirmar namespace e nome canônico da imagem, repositório que publica o
   bundle, workflow atestador e referência pública de origem/documentação dos
   labels OCI. A governança já registra `pbeanlabs` como namespace pretendido
-  e o nome `percival-gateway` aparecia no [AGENTS.md do produto](../../AGENTS.md)
+  e o nome `percival-gateway` aparecia no [AGENTS.md do produto](../../../AGENTS.md)
   antes desta decisão.
   O Plano 02 usa `percival` no exemplo de pull. Unificar o nome no registro de
   release, Compose, bundle e guia após confirmar o alvo e suas permissões.
@@ -155,13 +155,13 @@ checkout da distribuição Docker.
   I3.4 resta a revisão B13 do histórico tornado público. Nome e ID do
   repositório do bundle, workflow, `refs/tags/v<versão>` e onde as
   credenciais protegidas publicam estão registrados em
-  [releasing.md](../releasing.md#docker-image-and-installation-bundle-registry).
+  [releasing.md](../../releasing.md#docker-image-and-installation-bundle-registry).
   A divulgação de histórico privado segue a governança. A escolha e a
   verificação dos destinos públicos pertencem a P0-A. Fixtures podem usar
   identidades próprias enquanto essa etapa estiver aberta.
   **Resolvido em 11/12.** Namespace, repositório do bundle e referência
   pública dos labels OCI estão confirmados e registrados em
-  [releasing.md](../releasing.md#docker-image-and-installation-bundle-registry);
+  [releasing.md](../../releasing.md#docker-image-and-installation-bundle-registry);
   o label `org.opencontainers.image.source` e o `documentation` apontam para
   `p-bean-labs/percival` e a candidata construída usa os valores novos. Por
   decisão de Bill em 11/12, o nome canônico do repositório da imagem do gateway
@@ -184,7 +184,7 @@ Estas restrições valem para as Fases 1 a 5 e foram medidas no host de ensaio e
 2026-12-11. As de identidade e credencial foram revistas no mesmo dia, depois
 da verificação das chaves SSH e das contas GitHub.
 
-- [ ] **Ensaio com mutação só no ambiente descartável.** Em 11/12 esta máquina
+- [x] **Ensaio com mutação só no ambiente descartável.** Em 11/12 esta máquina
   rodava um Percival vivo: `nanobot-nanobot-gateway-1` publicava
   `127.0.0.1:18790` e `127.0.0.1:8765`, com o broker e seis
   containers `positronic-mcp-*`, e o estado real está em
@@ -194,7 +194,7 @@ da verificação das chaves SSH e das contas GitHub.
   [Registro de execução](#registro-de-execução) quando ocorrer. Restaurar a
   instância depois da campanha é decisão separada do operador. Todo ensaio que
   escreve estado, claim, rede ou container usa
-  [percival-disposable-env.sh](../../scripts/percival-disposable-env.sh), e o
+  [percival-disposable-env.sh](../../../scripts/percival-disposable-env.sh), e o
   comando de ensaio confere `HOME`, `DOCKER_HOST` e a versão
   do Engine antes da primeira escrita, abortando se o ambiente descartável não
   estiver ativo. Um ensaio que caia no daemon ou no HOME reais é falha de
@@ -205,6 +205,14 @@ da verificação das chaves SSH e das contas GitHub.
   antes da primeira escrita e manteve toda a mutação no ambiente descartável.
   Bill decidiu em 11/12 restaurar a instância **no fim da execução do plano**,
   não durante as Fases 2 e 3, que ainda precisam das portas canônicas.
+  **Encerrado em 2026-12-26.** A regra foi seguida nos ensaios da campanha.
+  Os containers removidos em 11/12 não foram recriados: em 26/12 o host já
+  tinha uma instância posterior, `percival-nanobot-gateway-1`, saudável, na
+  imagem `docker.io/pbeanlabs/percival:0.2.4-3b15a6f@sha256:d890bc5d…`, com
+  as portas canônicas ocupadas e seis containers `positronic-mcp-*` em
+  execução. Recriar os containers de 11/12 colidiria com essa instância. A
+  regra de mutação só no ambiente descartável continua valendo para ensaio
+  futuro.
 - [x] **Portas do host ocupadas.** **Resolvido em 11/12.** O instalador não
   aceita portas de host alternativas: os ensaios usam as portas canônicas
   `127.0.0.1:18790` e `127.0.0.1:8765`, e Bill autorizou remover o Percival
@@ -221,7 +229,7 @@ da verificação das chaves SSH e das contas GitHub.
   [ensaio da WebUI](#fase-1--ativação-do-compose-e-webui-pelas-portas-canônicas--2026-12-11).
 - [x] **Python do bootstrap.** **Resolvido em 11/12.** O bootstrap aceita a
   faixa do produto (`requires-python >= 3.11`, em
-  [pyproject.toml](../../pyproject.toml)) e valida a versão selecionada; 3.12
+  [pyproject.toml](../../../pyproject.toml)) e valida a versão selecionada; 3.12
   continua a referência testada em todos os alvos e 3.11 é ensaiado antes de
   declarar o piso, porque a versão mínima oferecida reflete os testes
   executados. O host de ensaio tem Python 3.14 e 3.11 e não tem `python3.12`
@@ -239,11 +247,15 @@ da verificação das chaves SSH e das contas GitHub.
   O diretório é ignorado pelo git e não é estado do Percival. Até a recriação,
   o ruff isolado (`uv tool run --from ruff==0.16.10 ruff check .`) cobre só o
   lint.
-- [ ] **Engine do host e Engine descartável.** O host usa Engine 29.10.1 e o
-  fixture entrega 27.5.1, a versão do gate do broker. Registrar qual Engine
-  prova cada etapa: build e imagem preservada no host, ensaio com mutação no
-  descartável.
-- [ ] **Credenciais de registry.** Não há credencial do Docker Hub na máquina de
+- [x] **Engine do host e Engine descartável.** O host usa Engine 29.10.1 e o
+  fixture entrega 27.5.1, a versão do gate do broker.
+  **Registrado em 2026-12-26.** O Engine 29.10.1 do host prova o build local
+  e a identidade de índice do store `containerd`. O fixture
+  `percival-disposable-env.sh` prova a mutação no Engine 27.5.1. O instalador
+  recusa 27.5.1 no percurso completo; esse percurso foi provado em Engine
+  descartável 29.10.1. A instância viva conferida em 26/12 usa o Engine
+  29.10.1 do host.
+- [x] **Credenciais de registry.** Não há credencial do Docker Hub na máquina de
   ensaio, e o Docker Hub autentica por token, não por SSH. O nome canônico do
   repositório da imagem foi decidido em 11/12 (`docker.io/pbeanlabs/percival`,
   com `percival-mcp-broker` para o broker); a permissão de push continua em
@@ -252,6 +264,9 @@ da verificação das chaves SSH e das contas GitHub.
   [Preparação de credenciais do operador](#preparação-de-credenciais-do-operador-entre-as-fases-1-e-4),
   executada antes da Fase 5 e sem bloquear as Fases 2 a 4. Até lá, os ensaios
   de pull usam registry descartável com identidade de teste.
+  **Encerrado pelo registro posterior.** O login de `pbeanlabs` foi confirmado
+  em 12/12 e a tag de prova `probe-discard-20261213` foi publicada e removida
+  em 13/12, na Fase 5. Esta caixa não espera mais esse push.
 - [x] **Identidade GitHub de escrita.** A máquina tem duas identidades SSH.
   `~/.ssh/id_ed25519` (`SHA256:qA9jaUf…`) autentica como `bill-kopp-ai-dev`
   (id `266513903`), com push sem admin em `p-bean-labs/percival`,
@@ -265,7 +280,7 @@ da verificação das chaves SSH e das contas GitHub.
   em `bill-kopp-ai-dev/pblabs-landing-pages`, sem acesso pela chave da conta
   dona. A escrita git foi confirmada por `git push --dry-run` em `percival` e
   na IaC, sem envio e sem branch de prova no remoto.
-- [ ] **Credenciais de API da conta dona.** O `gh` conhece apenas
+- [x] **Credenciais de API da conta dona.** O `gh` conhece apenas
   `bill-kopp-ai-dev` (`~/.config/gh/hosts.yml`, sem variável de ambiente com
   token) e o token não tem o escopo `workflow`; a API de permissões de Actions
   de `p-bean-labs/percival` responde 403 para essa conta. Segredos, ambiente
@@ -275,30 +290,38 @@ da verificação das chaves SSH e das contas GitHub.
   [Preparação de credenciais do operador](#preparação-de-credenciais-do-operador-entre-as-fases-1-e-4),
   com PAT de escopo mínimo usado só no momento da ação; o detalhe de execução
   está na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
-- [ ] **Repositório do bundle em SHA-256.** `p-bean-labs/positronic-apps`
+  **Encerrado para o token.** Bill validou o PAT em 12/12 e a tarefa dedicada
+  está marcada. O ambiente protegido e a releitura da política de Actions
+  continuam na Fase 5: em 26/12 não havia token nesta sessão.
+- [x] **Repositório do bundle em SHA-256.** `p-bean-labs/positronic-apps`
   anuncia `object-format=sha256`, enquanto produto e IaC são SHA-1, e um push
   SHA-1 falha com `the receiving end does not support this repository's hash
   algorithm`. O conteúdo do bundle e do workflow atestador precisa ser
   iniciado com `git init --object-format=sha256`. Não é restrição de
-  permissão.
-- [ ] **Histórico tornado público.** `p-bean-labs/percival` está
-  público com o histórico inteiro do repositório privado, e a descrição pública
-  ainda é a do upstream. A revisão B13 do histórico e a atualização da descrição
-  são pendências do operador antes da primeira publicação.
+  permissão. **Encerrado na Fase 5.** O push de `main` e da tag `v0.2.1`
+  usou esse formato; as tags posteriores seguiram o mesmo repositório.
+- [x] **Histórico tornado público.** `p-bean-labs/percival` está
+  público com o histórico inteiro do repositório privado. A revisão do
+  histórico foi executada em 2026-12-26. A descrição pública deixou de ser a
+  do upstream no mesmo dia, pelo console da conta dona:
+  `A personal, private AI agent from Positronic Bean Labs`. A API pública
+  confirmou o texto em 2026-12-26T12:45:02Z. O site gravado foi
+  `https://percival.positronicbean.com`. Esta troca não assina publicação
+  nova nem dispensa `CVE-2026-60002`.
 - [x] **Workflow de promoção.** Por decisão de Bill em 11/12, a rotina
   protegida de promoção da imagem e o workflow atestador do bundle vivem em
   `p-bean-labs/positronic-apps`, que existe e está vazio, com o atestador em
   `.github/workflows/attest-bundle.yml`. A decisão está registrada em
-  [releasing.md](../releasing.md#docker-image-and-installation-bundle-registry).
+  [releasing.md](../../releasing.md#docker-image-and-installation-bundle-registry).
   Criar os dois workflows é trabalho das Fases 2 e 5.
 
 ## Fase 1 — Qualificar a imagem no produto
 
 - [x] Construir a candidata `linux/amd64` em checkout limpo e diretório de saída
-  exclusivo, usando [Dockerfile](../../Dockerfile), `uv.lock`, locks de canais
+  exclusivo, usando [Dockerfile](../../../Dockerfile), `uv.lock`, locks de canais
   e WebUI do mesmo SHA. Passar `VERSION` de `pyproject.toml` e
   `GIT_SHA` completo. Reusar
-  [percival-docker-build.py](../../scripts/percival-docker-build.py), que já
+  [percival-docker-build.py](../../../scripts/percival-docker-build.py), que já
   recusa árvore suja e tag existente, fixa as bases por digest, valida os labels
   e devolve o registro com image ID, plataforma e hashes dos locks.
   **Executado em 11/12.** Worktree exclusiva `.worktrees/97396de` no SHA
@@ -356,7 +379,7 @@ da verificação das chaves SSH e das contas GitHub.
   [Registro de execução](#fase-1--candidata-021-reconstruída-e-manifestos-de-build--2026-12-11)
   e no
   [SBOM e scan de release](#fase-1--sbom-e-scan-de-release-da-candidata-021--2026-12-11).
-  [CI](../../.github/workflows/ci.yml) · [Manifesto de build](../../scripts/write_docker_ci_manifest.py) · [Gate KG](../../.github/workflows/kg-platform.yml) · [Checklist de release](../releasing.md#prepare-a-candidate)
+  [CI](../../../.github/workflows/ci.yml) · [Manifesto de build](../../../scripts/write_docker_ci_manifest.py) · [Gate KG](../../../.github/workflows/kg-platform.yml) · [Checklist de release](../../releasing.md#prepare-a-candidate)
 - [x] Fazer o scan de release na imagem exata com versão do scanner, data
   da base e triagem conforme a política vigente. A decisão D-4 mantém a CI
   atual com SBOM.
@@ -374,8 +397,8 @@ da verificação das chaves SSH e das contas GitHub.
   Evidência no
   [Registro de execução](#fase-1--scan-de-release-e-triagem--2026-12-11) e no
   [SBOM e scan de release](#fase-1--sbom-e-scan-de-release-da-candidata-021--2026-12-11).
-  [Stage-2, decisões do owner](closed/01-2026-10-27-stage-2-remediation-plan.md#83-decisões-registradas-e-ações-do-owner)
-- [x] Extrair ou reusar no [smoke do produto](../../scripts/percival-i2-runtime-smoke.py)
+  [Stage-2, decisões do owner](01-2026-10-27-stage-2-remediation-plan.md#83-decisões-registradas-e-ações-do-owner)
+- [x] Extrair ou reusar no [smoke do produto](../../../scripts/percival-i2-runtime-smoke.py)
   as provas do core. Carregar a candidata em Engine descartável e usar
   o Compose de instalação da Fase 2 no percurso integrado. Ensaiar o pull
   por digest em registry descartável com identidade de teste, reaproveitando
@@ -386,7 +409,7 @@ da verificação das chaves SSH e das contas GitHub.
   SIGTERM e os testes existentes da resposta 503 com o WebSocket requerido
   indisponível.
   **Executado em 11/12.** Ensaio novo do produto
-  ([percival-install-smoke.py](../../scripts/percival-install-smoke.py)) que
+  ([percival-install-smoke.py](../../../scripts/percival-install-smoke.py)) que
   herda as provas de core do smoke I2 sem alterá-lo: a candidata preservada
   foi carregada num Engine 27.5.1 descartável, publicada num registry
   descartável com identidade de teste e puxada por digest
@@ -400,7 +423,7 @@ da verificação das chaves SSH e das contas GitHub.
   503 `degraded` com o WebSocket requerido indisponível e voltou a 200
   depois. Evidência no
   [Registro de execução](#fase-1--ensaio-de-instalação-no-engine-descartável--2026-12-11).
-  [Teste de saúde](../../tests/cli/test_commands.py)
+  [Teste de saúde](../../../tests/cli/test_commands.py)
 - [x] Rodar a ativação do Compose entregue pela entrada Linux e verificar
   a WebUI pelas portas canônicas do host, liberadas pela remoção autorizada do
   Percival vivo e alcançadas pelo fixture segundo a
@@ -412,9 +435,9 @@ da verificação das chaves SSH e das contas GitHub.
   testado precisar de resposta. Conferir se a página e seus assets são os
   empacotados na imagem e registrar prontidão do core independente da
   configuração de provedor.
-  [Smoke WebUI](../../tests/webui/test_gateway_webui_smoke.py)
+  [Smoke WebUI](../../../tests/webui/test_gateway_webui_smoke.py)
   **Executado em 11/12.** Ensaio novo do produto
-  ([percival-webui-smoke.py](../../scripts/percival-webui-smoke.py)), com
+  ([percival-webui-smoke.py](../../../scripts/percival-webui-smoke.py)), com
   fixture sintético de provedor ao lado: a recusa por porta ocupada foi
   exercitada contra o Percival vivo e sem mutação, e só depois a remoção
   autorizada da instância, com o estado em `~/.percival` e `~/.nanobot`
@@ -448,7 +471,7 @@ da verificação das chaves SSH e das contas GitHub.
 - [x] Registrar a prova do novo bind do gateway com a candidata escolhida
   e referenciá-la uma vez no gate do Plano 09. O subensaio do perfil
   com broker do Plano 09 segue junto ao
-  [Plano 04 da IaC](../../../positronic-bean-IaC/docs/plans/04-percival-mcp-agentico.md).
+  [Plano 04 da IaC](../../../../positronic-bean-IaC/docs/plans/04-percival-mcp-agentico.md).
   O bundle do core contém gateway e CLI.
   **Executado em 11/12.** A prova do novo bind do gateway foi feita com a
   candidata `percival-gateway:0.2.1-fc0fa46`, no SHA `fc0fa461`, sobre o tar
@@ -470,11 +493,12 @@ aqui, entre as fases de implementação, para não se perderem. Nenhum segredo
 entra em commit, log, plano ou conversa, e o detalhe de execução na promoção
 continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
 
-- [ ] **Credencial do Docker Hub (operador, antes da Fase 5).** Login de
-  `pbeanlabs` confirmado em 12/12 na máquina de ensaio. O push de prova em
-  `docker.io/pbeanlabs/percival`, sob tag descartável a remover depois, fica
-  pendente até a decisão de publicação após o B13. Esta pendência não bloqueia
-  as Fases 2 a 4. Ver o [registro do login](#credencial-do-docker-hub--2026-12-12).
+- [x] **Credencial do Docker Hub (operador, antes da Fase 5).** Login de
+  `pbeanlabs` confirmado em 12/12 na máquina de ensaio. A frase que deixava o
+  push de prova pendente do B13 foi superada em 13/12: a tag
+  `probe-discard-20261213` foi publicada e removida. Ver o
+  [registro do login](#credencial-do-docker-hub--2026-12-12) e a
+  [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
 - [x] **Token de API da conta dona `p-bean-labs` (operador).** Bill validou
   o PAT clássico com os escopos `repo` e `workflow` previstos no plano. Usar
   `GH_TOKEN` apenas na ação que exige a conta dona. A sessão salva do `gh`
@@ -490,8 +514,8 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
   do mesmo bootstrap em Python na faixa do produto (`>= 3.11`, com 3.12 como
   referência testada), gerada na preparação dos assets
   com as rotinas existentes de
-  [bundle.py](../../../positronic-bean-IaC/scripts/bundle.py) e
-  [preflight.py](../../../positronic-bean-IaC/scripts/preflight.py).
+  [bundle.py](../../../../positronic-bean-IaC/scripts/bundle.py) e
+  [preflight.py](../../../../positronic-bean-IaC/scripts/preflight.py).
   Materializar esse código em arquivo temporário privado antes do download
   do bundle e invocá-lo preservando stdin, stdout, stderr, argumentos e
   código de saída. Remover o temporário em sucesso e falha recuperável.
@@ -523,7 +547,7 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
   PowerShell 7 em Windows, e a entrada foi ajustada ao `powershell` que o
   exemplo chama. Evidência em
   [Fase 2 — Requisitos de host e resolução do interpretador](#fase-2--requisitos-de-host-e-resolução-do-interpretador--2026-12-12).
-- [x] O [bundle v1](../../../positronic-bean-IaC/docs/deployment-bundle-v1.md)
+- [x] O [bundle v1](../../../../positronic-bean-IaC/docs/deployment-bundle-v1.md)
   exige hoje entrypoint Shell validado com `bash -n`. Implementar suporte
   comum a payload Python por schema 2 com entrypoint fixado, por exemplo
   `install.py`, e preservar a leitura v1 e seus testes. Criar o empacotador
@@ -546,7 +570,7 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
   Compose e o texto da entrada da ficha da candidata. Evidência em
   [Fase 2 — Bundle schema 2 e empacotador](#fase-2--bundle-schema-2-e-empacotador--2026-12-12).
 - [x] Fazer download sem token e verificar a atestação conforme
-  [A-011](../../../positronic-bean-IaC/docs/decisions/2026-10-30-iac-a011-bundle-provenance.md)
+  [A-011](../../../../positronic-bean-IaC/docs/decisions/2026-10-30-iac-a011-bundle-provenance.md)
   antes de abrir o arquivo. O v1 chama `gh attestation verify` com
   `--repo`, `--signer-workflow` e `--source-ref`. Na preparação, verificar
   com `gh` em perfil limpo, sem token no ambiente ou credenciais salvas.
@@ -590,8 +614,8 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
 ### Compose, Engine e estado
 
 - [x] Entregar um Compose de distribuição derivado de
-  [docker-compose.yml](../../docker-compose.yml) e do
-  [overlay D-6](../../../positronic-bean-IaC/compose/percival.deploy.yml).
+  [docker-compose.yml](../../../docker-compose.yml) e do
+  [overlay D-6](../../../../positronic-bean-IaC/compose/percival.deploy.yml).
   Fixar gateway e CLI à mesma referência `tag@sha256:…` e
   `platform: linux/amd64`. Usar mount bind em formato longo com
   `create_host_path: false`, portas `127.0.0.1:18790` e
@@ -607,7 +631,7 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
   Usar projeto, arquivo e ambiente explícitos. Validar
   `docker compose config --quiet` e a saída JSON antes de pull/up,
   reaproveitando as regras de
-  [check_compose_contract.py](../../scripts/check_compose_contract.py) nos
+  [check_compose_contract.py](../../../scripts/check_compose_contract.py) nos
   testes de integração. Na validação do instalador, exigir os dois serviços
   previstos e conferir digest, plataforma, usuário, portas, mounts,
   privilégios e ausência de `build:` e socket Docker. Depois do pull
@@ -619,7 +643,7 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
   em versões anteriores à 28.0.0. Registrar a versão e o backend aceitos
   para o core e provar o limite de rede no ensaio Linux. O gate 27.x de
   compatibilidade do broker continua no Plano 04.
-  [Entrypoint](../../entrypoint.sh) · [Publicação de portas no Docker](https://docs.docker.com/engine/network/port-publishing/)
+  [Entrypoint](../../../entrypoint.sh) · [Publicação de portas no Docker](https://docs.docker.com/engine/network/port-publishing/)
   **Executado em 12/12.** A receita fica no bootstrap, validada com
   `docker compose config` antes do pull, e o ensaio Linux provou o limite
   de loopback no Engine 29.10.1. Evidência em
@@ -656,7 +680,7 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
 - [x] Corrigir o preflight compartilhado que usa a reserva
   `pblabs-installation-claim-v1` e o writer
   `pblabs-installation-writer-v1` do
-  [preflight](../../../positronic-bean-IaC/docs/preflight.md). Serializar
+  [preflight](../../../../positronic-bean-IaC/docs/preflight.md). Serializar
   criação e validação do claim e alterações de estado sob exclusão.
   Usar o ID retornado na criação e validar nome e labels, incluindo
   Engine e instalação, antes do payload. Tratar falha de consulta
@@ -696,7 +720,7 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
   da conta, e as proteções efetivas do sistema de arquivos. Manter
   `~/.nanobot` fora do fluxo de instalação.
   **Executado em 12/12.** O local e o formato estão fixados em
-  [installation-record.md](../../../positronic-bean-IaC/docs/installation-record.md),
+  [installation-record.md](../../../../positronic-bean-IaC/docs/installation-record.md),
   o registro é criado antes do claim e a preparação do estado roda sob a
   exclusão do preflight. Evidência em
   [Fase 2 — Registro privado e preparação do estado](#fase-2--registro-privado-e-preparação-do-estado--2026-12-12).
@@ -711,7 +735,7 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
   Ensaiar a interrupção nesse intervalo e definir uma retomada que conclua
   o workspace incompleto dentro do mesmo estado reconhecido e preserve a
   configuração já gravada.
-  [Onboard](../../nanobot/cli/commands.py) · [Configuração](../../nanobot/config/loader.py)
+  [Onboard](../../../nanobot/cli/commands.py) · [Configuração](../../../nanobot/config/loader.py)
   **Executado em 12/12.** O stage protegido roda `onboard` só quando falta
   `config.json` e, com configuração existente, a retomada do produto
   `nanobot workspace sync`, que valida com o loader e nunca reescreve
@@ -724,7 +748,7 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
   a saída padrão da CLI para seus consumidores atuais. Testar os três
   estados pelo CLI da imagem, incluindo arquivo corrompido e recusa de
   sobrescrita.
-  [CLI de auth](../../nanobot/cli/auth.py) · [Teste de verificador corrompido](../../tests/access/test_credential.py)
+  [CLI de auth](../../../nanobot/cli/auth.py) · [Teste de verificador corrompido](../../../tests/access/test_credential.py)
   **Executado em 12/12.** `nanobot auth status --json` imprime uma linha com
   `state` (`absent`, `usable`, `unusable`) e o caminho do verificador,
   classificado por `AccessCredential.is_usable()`, com saída 0 e sem mudar o
@@ -771,7 +795,7 @@ continua na [Fase 5](#fase-5--promover-os-artefatos-e-habilitar-a-página).
   configuração e sessões. `capabilities.lock` pertence ao MCP Manager.
   **Executado em 12/12.** O schema `pblabs-deployment-lock/v1` está fixado
   em
-  [deployment-lock.md](../../../positronic-bean-IaC/docs/deployment-lock.md);
+  [deployment-lock.md](../../../../positronic-bean-IaC/docs/deployment-lock.md);
   o lock é gravado pelo stage protegido depois da prontidão provada, a
   tentativa em andamento fica em arquivo privado e separado, o Compose
   validado sai da área temporária do bootstrap e o log operacional não leva
@@ -1153,7 +1177,7 @@ em Windows ou macOS reais.
 
 | Ambiente | O que executar | Evidência |
 |---|---|---|
-| Linux x86-64 com Engine descartável | `bash -n`, ShellCheck em container fixado por digest, verificação real do bundle, Compose renderizado, concorrência do preflight, instalação guiada e por flags, retomada para a senha, login, restart, reexecução e recuperação. Verificar usuário efetivo, limites e portas no Engine e acesso à WebUI pelo host, com [percival-disposable-env.sh](../../scripts/percival-disposable-env.sh) e as portas canônicas do host, liberadas pela remoção autorizada do Percival vivo em 11/12. | Instalação do core de ponta a ponta. Na promoção, repetir o percurso guiado em conta limpa adquirindo script, bundle e imagem públicos. |
+| Linux x86-64 com Engine descartável | `bash -n`, ShellCheck em container fixado por digest, verificação real do bundle, Compose renderizado, concorrência do preflight, instalação guiada e por flags, retomada para a senha, login, restart, reexecução e recuperação. Verificar usuário efetivo, limites e portas no Engine e acesso à WebUI pelo host, com [percival-disposable-env.sh](../../../scripts/percival-disposable-env.sh) e as portas canônicas do host, liberadas pela remoção autorizada do Percival vivo em 11/12. | Instalação do core de ponta a ponta. Na promoção, repetir o percurso guiado em conta limpa adquirindo script, bundle e imagem públicos. |
 | Runner macOS arm64 | Bash do runner, `shasum -a 256`, Python e `gh`, propagação de argumentos e código de saída, caminhos com espaços, locale e chamadas Docker por fixture. Exercitar falhas de compartilhamento e de execução da plataforma simuladas. Validar os bytes dos assets candidatos. | Script e comportamento do adaptador de host exercitados no runner. |
 | Runner Windows x64 | Parser e execução no PowerShell, `Get-FileHash`, Python e `gh` nativos, perfil com espaços, drives, `\` nos caminhos, código de saída e mensagens com Docker simulado. Validar os bytes dos assets candidatos e a detecção de restrições de política sem alterá-las. | Script e comportamento do adaptador de host exercitados no runner. |
 | Mac Apple Silicon / Windows 11 x64 com Docker Desktop local disponível | Usar os scripts e hashes publicados em conta de usuário. Registrar arquitetura, versão e backend. No Mac, observar execução `linux/amd64` em emulação. No Windows, observar containers Linux e o backend escolhido. Exercitar download com as políticas padrão, bind real, login na WebUI, restart, reexecução e recuperação. | Homologação complementar por host e backend observado. |
@@ -1186,12 +1210,16 @@ ou exclusão de escritores exige correção antes de publicar.
   cobertura na ficha da tag.
   **Concluída em 13/12** como parser e fixtures neste host. Não há runner
   `windows-2025` nem `pwsh` no PATH. A ficha nomeia o que ficou pendente.
-- [ ] Completar a homologação complementar em Mac Apple Silicon com
+- [x] Completar a homologação complementar em Mac Apple Silicon com
   Docker Desktop local.
-  **Pendente.** Esta máquina não é um Mac e não há sessão de Docker Desktop.
-- [ ] Completar a homologação complementar em Windows 11 x64 com Docker
+  **Fechada por decisão do operador em 2026-12-26.** Não houve ensaio. Esta
+  máquina não é um Mac e não há sessão de Docker Desktop. O host não fica
+  homologado e não ganha texto público de instalação.
+- [x] Completar a homologação complementar em Windows 11 x64 com Docker
   Desktop local.
-  **Pendente.** Esta máquina não é Windows 11 e não há sessão de Docker Desktop.
+  **Fechada por decisão do operador em 2026-12-26.** Não houve ensaio. Esta
+  máquina não é Windows 11 e não há sessão de Docker Desktop. O host não fica
+  homologado e não ganha texto público de instalação.
 
 ### Critérios da candidata
 
@@ -1217,11 +1245,13 @@ Antes da promoção, conferir as seguintes provas.
   registro está em
   [Fechamento no Linux](#fechamento-no-linux--recuperação-percurso-público-e-triagem--2026-12-13).
   Mac e Windows continuam sem texto de instalação pública.
-- [ ] Revisão B13 do histórico tornado público, descrição pública do
+- [x] Revisão B13 do histórico tornado público, descrição pública do
   repositório atualizada e `AGENTS.md` corrigido, com a decisão de
-  publicação registrada. `AGENTS.md` foi atualizado em 11/12 com o
-  repositório público, a conta dona e as lacunas de credencial; B13 e a
-  descrição continuam pendentes.
+  publicação registrada. `AGENTS.md` foi atualizado em 11/12. O histórico
+  foi conferido e a descrição foi trocada em 2026-12-26. As fichas
+  `v0.2.2`, `v0.2.3` e `v0.2.4` já registram a aprovação daquelas
+  candidatas. Esta caixa não transfere essa aprovação para a `v0.2.1` nem
+  dispensa `CVE-2026-60002`.
 
 No resumo da execução, relacionar cada falha testada ao ponto em que a
 operação para. Hash, atestação ou dependência divergentes param antes de
@@ -1246,16 +1276,16 @@ aqui fica o detalhe da execução na promoção.
   em 12/12. Após a decisão de publicação que sucede o B13, verificar a permissão
   de push em `docker.io/pbeanlabs/percival` com uma tag descartável e removê-la
   em seguida. Ver o [registro do login](#credencial-do-docker-hub--2026-12-12) e
-  o [destino canônico](../releasing.md#docker-image-and-installation-bundle-registry).
+  o [destino canônico](../../releasing.md#docker-image-and-installation-bundle-registry).
   **Concluída em 13/12.** A tag `probe-discard-20261213` foi publicada e
   removida (HTTP 204). A tag da candidata ficou no registro.
 - [x] **Token de API da conta dona.** Identidade e acessos de leitura
   validados com `GH_TOKEN` temporário. Ver o
   [registro da validação](#token-de-api-da-conta-dona--2026-12-12).
   Registrar a conta publicadora em
-  [releasing.md](../releasing.md#docker-image-and-installation-bundle-registry)
+  [releasing.md](../../releasing.md#docker-image-and-installation-bundle-registry)
   ao executar a promoção.
-- [ ] **Segredos e ambiente protegido.** A rotina de publicação vive em
+- [x] **Segredos e ambiente protegido.** A rotina de publicação vive em
   `p-bean-labs/positronic-apps`, por decisão de Bill em 11/12; criar ali o
   ambiente protegido de release, com
   aprovação exigida e escopo mínimo, contendo as credenciais de push do
@@ -1265,14 +1295,34 @@ aqui fica o detalhe da execução na promoção.
   (`Must have admin rights to Repository`) para `bill-kopp-ai-dev`. Nenhum
   segredo foi gravado. A imagem foi publicada pela sessão `pbeanlabs` já
   autenticada nesta máquina, e a atestação usou o `GITHUB_TOKEN` do
-  workflow.
-- [ ] **Permissões de Actions.** Confirmar, com a conta dona, as permissões de
+  workflow. **Ambiente criado em 2026-12-26, sem credencial.** Bill criou
+  `release` em `p-bean-labs/positronic-apps`, id `32208412359`. A tela
+  mostrou nenhum segredo, nenhum revisor obrigatório, nenhum timer,
+  **No restriction** em branches e tags, e o bypass de administrador
+  marcado. A imutabilidade de release foi marcada em **Settings →
+  General**. Nenhum segredo foi lido nem gravado. **Fechada por decisão do operador em 2026-12-26.** O ambiente vazio
+  permanece. Nenhum segredo foi gravado e nenhum token de atestação foi
+  criado. `.github/workflows/attest-bundle.yml` não declara
+  `environment: release` e a atestação segue com `secrets.GITHUB_TOKEN`.
+  A decisão adia a gravação da credencial até um workflow futuro nomear
+  esse ambiente e os segredos que for ler. Não dispensa
+  `CVE-2026-60002` e não autoriza publicação nova.
+- [x] **Permissões de Actions.** Confirmar, com a conta dona, as permissões de
   workflow do repositório da rotina, a criação de tags e releases e a
   política de atestação. Hoje a API de permissões responde 403 para
   `bill-kopp-ai-dev`.
   **Ainda sem a conta dona em 13/12.** A API de permissões de
   `p-bean-labs/positronic-apps` continuou em 403. O run
   `49181970414` mesmo assim concluiu a atestação e a release.
+  **Confirmada pelo operador em 2026-12-26**, na tela
+  **Settings → Actions → General** de `p-bean-labs/positronic-apps`,
+  autenticado como conta dona. **Allow all actions and reusable workflows**
+  estava marcado. **Require actions to be pinned to a full-length commit
+  SHA** estava desmarcado e assim permaneceu. **Workflow permissions**
+  estava em **Read repository contents and packages permissions**; Bill
+  mudou para **Read and write permissions** e salvou. A atestação continua
+  no workflow, com `id-token: write`, `attestations: write` e
+  `secrets.GITHUB_TOKEN`. Não houve leitura pela API nesta sessão.
 - [x] **Repositório do bundle em SHA-256.** Inicializar o conteúdo de
   `p-bean-labs/positronic-apps` com `git init --object-format=sha256`, já que
   o repositório anuncia esse formato, e confirmar um push de prova antes de
@@ -1285,7 +1335,7 @@ aqui fica o detalhe da execução na promoção.
   `git@github.com:bill-kopp-ai-dev/pblabs-landing-pages.git`. A identidade
   publicadora de cada artefato é registrada junto com o token da conta dona.
   **Registrada em 13/12** em
-  [releasing.md](../releasing.md#docker-image-and-installation-bundle-registry):
+  [releasing.md](../../releasing.md#docker-image-and-installation-bundle-registry):
   imagem por `pbeanlabs` nesta máquina, git e release por `p-bean-labs`.
 
 ### Promoção
@@ -1295,16 +1345,21 @@ aqui fica o detalhe da execução na promoção.
   aplicar a tag local da imagem sem reconstrução. A rotina vive em
   `p-bean-labs/positronic-apps`, por decisão de Bill em 11/12, e publica em
   `docker.io/pbeanlabs/percival`, conforme
-  [releasing.md](../releasing.md#docker-image-and-installation-bundle-registry).
+  [releasing.md](../../releasing.md#docker-image-and-installation-bundle-registry).
   **Concluída em 13/12** para a tag e a atestação. O ambiente protegido não
   existe. O tar `80d22b7a…` recarregado manteve o image ID
   `sha256:b189697084adc39aa55fc92fd0b9608f1fb128e21e4635c7b2b4cbcc982f423f`,
   e a tag local foi aplicada sem rebuild.
-- [ ] Submeter a candidata exata e as evidências aplicáveis ao B13 de Bill
+- [x] Submeter a candidata exata e as evidências aplicáveis ao B13 de Bill
   antes da publicação.
-  **Aberta.** Este pedido executou a promoção e deixou a página de fora. A
-  revisão do histórico público e a descrição do repositório continuam sem
-  parecer próprio.
+  **Aberta só para o parecer anterior à `v0.2.1`.** A promoção de 13/12
+  ocorreu sem esse parecer. A descrição foi trocada em 2026-12-26 e as
+  fichas `v0.2.2`, `v0.2.3` e `v0.2.4` já registram a aprovação daquelas
+  candidatas. **Fechada por decisão do operador em 2026-12-26.** O parecer prévio
+  da `v0.2.1` não ocorreu e fica como exceção histórica. A decisão não
+  transfere a aprovação de `v0.2.2`, `v0.2.3` ou `v0.2.4` para a
+  `v0.2.1`, não assina publicação nova e não dispensa
+  `CVE-2026-60002`.
 - [x] Publicar o build verificado no Docker Hub e obter o digest do manifesto.
   **Concluída em 13/12.** `docker.io/pbeanlabs/percival:0.2.1-51c3375`,
   manifesto `sha256:b189697084adc39aa55fc92fd0b9608f1fb128e21e4635c7b2b4cbcc982f423f`.
@@ -1350,16 +1405,105 @@ aqui fica o detalhe da execução na promoção.
   Registrar tamanho, prazo vencido e última etapa observada quando
   um ensaio expirar. Um cache validado pelo mesmo hash serve à prova
   com aqueles bytes. O download público precisa de evidência própria.
-  [Execução do Plano 01](../../../positronic-bean-IaC/docs/plans/01-positronic-instalacao-maquina-usuario.md#execução-registrada)
+  [Execução do Plano 01](../../../../positronic-bean-IaC/docs/plans/01-positronic-instalacao-maquina-usuario.md#execução-registrada)
   **Concluída em 13/12** no Plano 02 e em `docs/releasing.md`. A referência
   no site saiu deste plano no mesmo dia.
 - **Página.** `Download.astro`, o schema, `ptbr.md`, a FAQ, o percurso de
   teclado e o `pnpm` do app `percival` passaram em 13/12 para
-  [percival-publicar-comando.md](../../../pblabs-landing-pages/docs/plans/percival-publicar-comando.md).
+  [percival-publicar-comando.md](../../../../pblabs-landing-pages/docs/plans/percival-publicar-comando.md).
   A troca do aviso continua dependendo da autorização de Bill. A página em
   percival.positronicbean.com não foi alterada.
 
 ## Registro de execução
+
+
+### Execução das pendências — 2026-12-26
+
+Bill determinou fechar por decisão do operador as homologações que dependem
+de Mac ou Windows e executar as demais etapas abertas. Nada foi commitado,
+publicado ou enviado a um remoto. Nenhum valor do histórico foi copiado
+para este registro.
+
+**Homologação complementar.** Fechada por decisão do operador. Não houve
+ensaio em Mac Apple Silicon nem em Windows 11, e não há runner `macos-15`
+nem `windows-2025`. Os dois hosts não ficam homologados. A permissão já
+registrada na Fase 4, de publicar os scripts com essa lacuna, não muda.
+Não há texto público de instalação para esses hosts.
+
+**Engine que prova cada etapa.** O Engine 29.10.1 do host, conferido de
+novo em 26/12, prova o build local; no store `containerd`, o image ID
+reportado é o digest do índice. O fixture
+`percival-disposable-env.sh` prova a mutação no Engine 27.5.1, o gate do
+broker. O instalador recusa esse 27.5.1 no percurso completo de bundle,
+atestação e ativação; esse percurso foi provado em Engine descartável
+29.10.1. A instância viva do host usa o Engine 29.10.1.
+
+**Instância removida em 11/12.** Não foi recriada. Os containers tinham
+sido removidos, e em 26/12 já existia `percival-nanobot-gateway-1`,
+`healthy`, criado em 2026-12-16, imagem
+`docker.io/pbeanlabs/percival:0.2.4-3b15a6f@sha256:d890bc5d6cab4f73bbcb22f02ae740609ebf4d588beda93eba2b1296c8831c0d`,
+com `127.0.0.1:18790` e `127.0.0.1:8765` ocupadas. Seis containers
+`positronic-mcp-*` estavam em execução. Recriar a instância de 11/12
+colidiria com essa. A regra de ensaio com mutação só no ambiente
+descartável permanece para ensaio futuro.
+
+**Instalador `ff67df1`.** A tag `v0.2.1` não foi movida. O commit
+`ff67df1443c9a40511c202e69309f20c571c5c41` é ancestral das revisões da IaC
+usadas nas fichas `v0.2.2` (`0a329ecbcefe7daabe08441a68c5b38fd816c89b`),
+`v0.2.3` (`1440e211e7f557fb6eb54fa67154debc2556bb4f`) e `v0.2.4`
+(`760a79b6bd2cabceecf5ef33895abff14d5cac5d`). A correção saiu nessas
+releases, não por republicar a tag anterior.
+
+**Histórico público.** Conferido no clone local, sem scanner de segredos
+além da busca por cabeçalho de chave privada. `poc/sensitive/api_keys.txt`
+foi adicionado em `c58cea33c5c16d7d256800a50d77752eb9d518c1` e removido em
+`f8711f6a49b8fe19ae688a6615c0c30c1353c944` (2026-02-04, "Remove excessive
+POC infrastructure, keep elegant security fixes"). Não existe em `HEAD` nem
+em `3b15a6fc8c7f6d6352a84c42b2b47c2c08c0d188`. Os commits que continham esse
+arquivo e `poc/exploits/` são ancestrais de `HEAD`, `origin/main` e
+`3b15a6fc`. O arquivo tem 3 linhas e 101 bytes: o exemplo público da
+documentação da AWS, uma senha placeholder de 8 caracteres e um token
+sintético curto com prefixo `sk-`. A busca por cabeçalho de chave privada
+nos 5150 commits não achou arquivo. Esta conferência não dispensa
+`CVE-2026-60002` e não aprova VEX, release nova ou promoção.
+
+**Descrição pública.** Lida sem autenticação em 2026-12-26:
+`🐈 nanobot: The Ultra-Lightweight OpenClaw`. Não foi alterada. `gh` não
+está autenticado, `GH_TOKEN` não está definido e `~/.config/gh/hosts.yml`
+não contém token. A conta `bill-kopp-ai-dev` não tem admin neste
+repositório. A troca continua pendente da conta dona.
+
+**Ambiente protegido e permissões de Actions.** Não executados, pelo mesmo
+bloqueio de token. Nenhum segredo do Docker Hub foi lido do `pass` nem
+gravado em ambiente, log ou plano. O run `49181970414` continua sendo
+evidência de que a atestação e a release de `v0.2.1` ocorreram, não de que
+a política foi lida com a conta dona.
+
+**Caixas reconciliadas.** Login do Docker Hub, tag de prova, validação do
+PAT e formato SHA-256 do repositório do bundle já estavam executados nos
+registros de 12/12 e 13/12. As caixas da Fase 0 que ainda os tratavam como
+abertos foram fechadas por esse registro, não por uma ação nova.
+
+
+**Arquivamento por decisão do operador, 2026-12-26.** Bill determinou
+fechar as duas caixas restantes e mover este plano para `closed`. A
+decisão não grava segredo no ambiente `release`, não faz o workflow
+selecionar esse ambiente e não cria um parecer B13 anterior à publicação
+da `v0.2.1`. A exceção histórica fica registrada. `CVE-2026-60002`
+continua sem dispensa. Nada foi commitado nem publicado por este
+arquivamento.
+
+**Continuação no console, 2026-12-26.** Bill trocou a descrição no console
+da conta dona. A API pública confirmou
+`A personal, private AI agent from Positronic Bean Labs` em
+2026-12-26T12:45:02Z, com site `https://percival.positronicbean.com`. Na
+tela **Settings → Actions → General** de `positronic-apps`, **Allow all
+actions** estava marcado e o pin obrigatório por SHA estava desmarcado.
+**Workflow permissions** estava somente leitura; Bill selecionou **Read and
+write permissions** e salvou. Esta sessão não releu essa política pela API.
+Depois dessa leitura, Bill criou o ambiente `release`, id `32208412359`,
+sem segredo e sem revisor obrigatório, e marcou **Enable release
+immutability**. O workflow continua sem selecionar o ambiente.
 
 ### Instalação real em VPS Ubuntu Server — 2026-12-15
 
@@ -1422,7 +1566,7 @@ mudam nesta fase.
 | Repositório da IaC | `p-bean-labs/positronic-bean-IaC` (id `1470118955`, node `R_kgDOV6A8Kw`) | Privado. A revisão vai nos metadados do bundle. |
 
 O registro completo está em
-[releasing.md](../releasing.md#docker-image-and-installation-bundle-registry).
+[releasing.md](../../releasing.md#docker-image-and-installation-bundle-registry).
 O `org.opencontainers.image.source` e o `documentation` do gateway e do
 broker passaram a apontar para `p-bean-labs/percival`; o label de documentação
 do broker deixou de apontar para `docs/deployment.md`, que não existe, e
@@ -1510,7 +1654,7 @@ HOME do operador.
 5. O workflow atestador entra em
    `p-bean-labs/positronic-apps/.github/workflows/attest-bundle.yml` na
    Fase 2, junto com a rotina de promoção; os valores de confiança ficam em
-   [releasing.md](../releasing.md#docker-image-and-installation-bundle-registry).
+   [releasing.md](../../releasing.md#docker-image-and-installation-bundle-registry).
 6. **Resolvido em 11/12.** O tema `.obsidian/themes/Omarchy/theme.css` foi
    commitado na IaC (`513ab76…`) por pedido de Bill; reversível com
    `git revert`.
@@ -1577,7 +1721,7 @@ Docker Hub autentica por token.
 **Efeito da unificação**
 
 `AGENTS.md` e
-[releasing.md](../releasing.md#docker-image-and-installation-bundle-registry)
+[releasing.md](../../releasing.md#docker-image-and-installation-bundle-registry)
 passam a registrar `docker.io/pbeanlabs/percival` e o caminho fixo do
 atestador. As tags locais — `percival-gateway:ci` na CI e
 `percival-gateway:0.2.0-209f306`, a candidata desta fase — continuam nomes
@@ -2096,7 +2240,7 @@ e sobre os pinos Python continua pendente.
 
 **Ferramenta e escopo**
 
-O ensaio de instalação é o [script novo do produto](../../scripts/percival-install-smoke.py),
+O ensaio de instalação é o [script novo do produto](../../../scripts/percival-install-smoke.py),
 que carrega o módulo do smoke I2 e herda as provas de core: `process()` para
 processo, init, UID/GID, capabilities e `no-new-privileges`, e
 `permissions()` para propriedade do estado, recusa de root e setpriv. O
@@ -2204,10 +2348,10 @@ continua em `9fe3ceb6` e nada foi enviado a nenhum remoto.
 
 **Ferramenta e escopo**
 
-O ensaio é o [script novo do produto](../../scripts/percival-webui-smoke.py),
-com o [fixture sintético de provedor](../../scripts/percival-webui-provider-fixture.py)
+O ensaio é o [script novo do produto](../../../scripts/percival-webui-smoke.py),
+com o [fixture sintético de provedor](../../../scripts/percival-webui-provider-fixture.py)
 ao lado. O script reusa o gerador de Compose do
-[ensaio de instalação](../../scripts/percival-install-smoke.py), sem duplicar a
+[ensaio de instalação](../../../scripts/percival-install-smoke.py), sem duplicar a
 receita: a única alteração no gerador é o parâmetro `engine_bind`, que separa
 o bind de publicação dentro do Engine do bind de host. O smoke do produto
 (`tests/webui/test_gateway_webui_smoke.py`) não foi alterado e é o padrão
@@ -2255,7 +2399,7 @@ Restaurar a instância é decisão separada do operador e não foi feito.
 **Ativação e alcance pelas portas canônicas**
 
 O mecanismo de alcance é provisório e fica na fronteira do fixture: o
-`--publish` do [percival-disposable-env.sh](../../scripts/percival-disposable-env.sh)
+`--publish` do [percival-disposable-env.sh](../../../scripts/percival-disposable-env.sh)
 publica as portas do Engine no loopback do host, e o Compose de ensaio publica
 no Engine a partir de todas as interfaces, porque o Engine descartável não é
 o host. A garantia de loopback ficou no host: `ss` mostrou `127.0.0.1:18790`
@@ -2579,7 +2723,7 @@ digest de publicação só existe depois da promoção da Fase 5.
 
 **Ensaio de instalação no Engine descartável**
 
-O [ensaio de instalação](../../scripts/percival-install-smoke.py) rodou com o
+O [ensaio de instalação](../../../scripts/percival-install-smoke.py) rodou com o
 tar preservado e passou nos 15 checks: Engine `27.5.1` isolado e rootful;
 candidata carregada do tar e conferida por rótulo (`version 0.2.1`,
 `revision fc0fa461…`); registry descartável `registry:2.8.3` no loopback do
@@ -2600,7 +2744,7 @@ quando o listener exigido está indisponível e voltando a 200 quando ele pode
 
 **Ensaio da WebUI, sem o Percival vivo**
 
-O [ensaio da WebUI](../../scripts/percival-webui-smoke.py) precisou de uma
+O [ensaio da WebUI](../../../scripts/percival-webui-smoke.py) precisou de uma
 adaptação, porque a instância viva foi removida pelo operador em 11/12 e
 fica removida até o fim do plano. A recusa por porta ocupada passa a ser
 exercitada contra um listener descartável que o próprio ensaio possui e
@@ -2835,8 +2979,8 @@ cobriram: `08c27c23866a9a46…`.
 
 **A ferramenta**
 
-O [script novo do produto](../../scripts/percival-bind-proof.py) herda a
-maquinaria do [ensaio de instalação](../../scripts/percival-install-smoke.py) —
+O [script novo do produto](../../../scripts/percival-bind-proof.py) herda a
+maquinaria do [ensaio de instalação](../../../scripts/percival-install-smoke.py) —
 mesmo Engine descartável 27.5.1, mesmo registry descartável, mesmo recipe de
 instalação da Fase 2 — e acrescenta só a prova do bind. A imagem entra pelo
 tar preservado e sai da receita fixada por digest (`sha256:cd180795…`,
@@ -2907,7 +3051,7 @@ Os arquivos ficam fora do checkout, em `.worktrees/`, e não entram no commit.
 
 O subensaio do perfil com broker — a chamada MCP pelo gestor — não foi
 executado aqui e segue no
-[Plano 04 da IaC](../../../positronic-bean-IaC/docs/plans/04-percival-mcp-agentico.md).
+[Plano 04 da IaC](../../../../positronic-bean-IaC/docs/plans/04-percival-mcp-agentico.md).
 O bundle do core contém gateway e CLI: o perfil `cli` do ensaio de instalação
 já rodou como serviço pontual não root sobre o mesmo bind de estado. Nada foi
 enviado a nenhum remoto: não houve push de imagem, tag nem publicação.
@@ -2942,7 +3086,7 @@ interpretador.
 **Ensaios**
 
 Todos em Engine descartável 27.5.1
-([percival-disposable-env.sh](../../scripts/percival-disposable-env.sh)), com
+([percival-disposable-env.sh](../../../scripts/percival-disposable-env.sh)), com
 HOME de ensaio fora do HOME do operador. Nada tocou o daemon do host e o
 ambiente foi desmontado ao fim.
 
@@ -3840,10 +3984,10 @@ Fase 5.
 
 | Arquivo | Papel |
 |---|---|
-| [core_service.py](../../../positronic-bean-IaC/scripts/core_service.py) | A operação de parar ou retirar os recursos do core de uma instalação identificada, com as verificações de identidade antes da primeira mutação. |
-| [test_core_service.py](../../../positronic-bean-IaC/tests/test_core_service.py) | 15 testes da operação, das recusas e do que ela preserva. |
-| [core-service.md](../../../positronic-bean-IaC/docs/core-service.md) | O contrato da operação e o procedimento manual, com as mesmas verificações de identidade. |
-| [README.md](../../../positronic-bean-IaC/docs/README.md) | O índice dos documentos da IaC passa a citar o contrato novo. |
+| [core_service.py](../../../../positronic-bean-IaC/scripts/core_service.py) | A operação de parar ou retirar os recursos do core de uma instalação identificada, com as verificações de identidade antes da primeira mutação. |
+| [test_core_service.py](../../../../positronic-bean-IaC/tests/test_core_service.py) | 15 testes da operação, das recusas e do que ela preserva. |
+| [core-service.md](../../../../positronic-bean-IaC/docs/core-service.md) | O contrato da operação e o procedimento manual, com as mesmas verificações de identidade. |
+| [README.md](../../../../positronic-bean-IaC/docs/README.md) | O índice dos documentos da IaC passa a citar o contrato novo. |
 
 Commit `976e47f` na IaC, sobre `662616b`.
 
@@ -3876,7 +4020,7 @@ container que não para é reportado, não é morto.
 
 **O procedimento manual**
 
-[core-service.md](../../../positronic-bean-IaC/docs/core-service.md) traz o
+[core-service.md](../../../../positronic-bean-IaC/docs/core-service.md) traz o
 mesmo procedimento escrito à mão, com as mesmas
 verificações: leitura e comparação dos dois registros, conferência do Engine,
 checagem da tentativa em andamento, listagem e inspeção dos containers do
@@ -4257,9 +4401,9 @@ host e não foi tocado.
 
 | Repositório | Arquivo | Papel |
 |---|---|---|
-| Produto | [state_contract.py](../../nanobot/state_contract.py) | O contrato de estado da imagem: versão do schema do estado, schemas lidos e escritos, áreas duráveis e caminhos voláteis. |
-| Produto | [state.py](../../nanobot/cli/state.py) | `nanobot state contract --json`, uma linha JSON estável que não toca o estado, a configuração nem cria diretório. |
-| Produto | [test_state_contract.py](../../tests/test_state_contract.py) | As versões declaradas contra os módulos que as possuem, a linha estável e a prova de que ler o contrato não cria nada. |
+| Produto | [state_contract.py](../../../nanobot/state_contract.py) | O contrato de estado da imagem: versão do schema do estado, schemas lidos e escritos, áreas duráveis e caminhos voláteis. |
+| Produto | [state.py](../../../nanobot/cli/state.py) | `nanobot state contract --json`, uma linha JSON estável que não toca o estado, a configuração nem cria diretório. |
+| Produto | [test_state_contract.py](../../../tests/test_state_contract.py) | As versões declaradas contra os módulos que as possuem, a linha estável e a prova de que ler o contrato não cria nada. |
 | IaC | `scripts/state_contract.py` | Lê o contrato da imagem alvo num container sem bind e sem rede, valida o formato e classifica a troca. |
 | IaC | `scripts/state_backup.py` | Backup com os escritores parados, manifesto com SHA-256 e modo, verificação, nota de restauração, restauração e poda. |
 | IaC | `scripts/lifecycle.py` | Reconciliação da tentativa pendente e parada dos escritores, com a prova de identidade de `core_service.py`. |
@@ -5307,7 +5451,7 @@ nenhum remoto.
 Este pedido executou a promoção. A página em percival.positronicbean.com
 não foi alterada. Em 13/12 as tarefas de `Download.astro`, schema, `ptbr.md`,
 FAQ, teclado e `pnpm` saíram daqui e foram para
-[percival-publicar-comando.md](../../../pblabs-landing-pages/docs/plans/percival-publicar-comando.md).
+[percival-publicar-comando.md](../../../../pblabs-landing-pages/docs/plans/percival-publicar-comando.md).
 
 | Peça | Resultado |
 |---|---|

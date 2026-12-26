@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """WebUI activation rehearsal for the Percival candidate image.
 
-Plan 10 (docs/plans/10-2026-12-11-percival-user-machine-install.md), Fase 1.
+Plan 10 (docs/plans/closed/10-2026-12-11-percival-user-machine-install.md), Fase 1.
 
 The rehearsal activates the installation Compose on the disposable Engine and
 exercises the WebUI through the canonical host ports:

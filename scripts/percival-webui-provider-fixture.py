@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Synthetic OpenAI-compatible provider fixture for the Percival WebUI rehearsal.
 
-Plan 10 (docs/plans/10-2026-12-11-percival-user-machine-install.md), Fase 1.
+Plan 10 (docs/plans/closed/10-2026-12-11-percival-user-machine-install.md), Fase 1.
 
 The fixture answers the chat-completions call of the rehearsal with a fixed
 synthetic answer, in the streaming and non-streaming shapes of the OpenAI

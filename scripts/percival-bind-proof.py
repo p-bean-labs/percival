@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Proof of the new gateway state bind over the release candidate.
 
-Plan 10 (docs/plans/10-2026-12-11-percival-user-machine-install.md), Fase 1.
+Plan 10 (docs/plans/closed/10-2026-12-11-percival-user-machine-install.md), Fase 1.
 
 Plan 09 moved the instance state from /home/nanobot/.nanobot to
 /home/nanobot/.percival and left the image validation pending in its gate.

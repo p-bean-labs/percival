@@ -57,7 +57,7 @@ See [sync runbook](../RUNBOOK-sync-upstream.md) for the procedure.
 Percival upstream intake plans be implemented directly on the private `main`.
 Percival has yet to launch and Bill is the sole contributor. This replaces
 the integration-branch step for this campaign. The remaining B11–B13 checks
-and authorities continue to apply. [Campaign, plan 01](plans/01-2026-11-30-upstream-tls-network.md).
+and authorities continue to apply. [Campaign, plan 01](plans/closed/01-2026-11-30-upstream-tls-network.md).
 That campaign ran while `main` was still private; since the 2026-12-11 change
 the repository and its history are public, so later intake integrates into the
 public `main` under the B13 review of that already-public history.
@@ -106,8 +106,10 @@ private data, dependency licenses and provenance checked before publication;
 do not assume that all private commits will be published. The public repository
 already exists (`p-bean-labs/percival`) and carries the pre-migration history
 as a consequence of the 2026-12-11 visibility change; reviewing that now-public
-history and replacing the inherited upstream repository description are operator
-pendencies that this change does not resolve.
+history and the replacement of the inherited upstream description are recorded
+in plan 10 on 2026-12-26. The public description is now
+`A personal, private AI agent from Positronic Bean Labs`. That update does not
+approve a further publication.
 
 ## I1: open distribution contracts and release sequencing
 
@@ -159,8 +161,10 @@ superseded. The OCI source and documentation labels point to this repository.
 This confirmation records identity and visibility only: it does not approve a
 tag, a package, an image publication, a registry push or a deployment, and the
 B13 review of the exact candidate still applies. The repository's history is
-public as a consequence of that visibility; the B13 requirement to review that
-history before further publication is unchanged.
+public as a consequence of that visibility. The history review recorded in
+plan 10 on 2026-12-26 does not itself approve a further publication; an
+exact-candidate sign-off remains required before another tag, package or
+image publication.
 
 **Repository and identity state, verified 2026-12-11.** `p-bean-labs` is a
 GitHub *user* account (id `281259585`), not an organization, and it owns the
