@@ -453,9 +453,11 @@ nomeia. Receita antiga, só com o bind de estado, continua recuperável. Rollbac
 e `recover` leem a receita da geração. A retirada do core não apaga `Work` nem
 `~/.percival`. Os assets Bash e PowerShell foram regenerados.
 
-Pendência: este host não tem runner Windows. A resolução nativa foi exercitada
-no teste com `USERPROFILE`, e o caminho com espaço e drive foi conferido por
-`docker compose config`. O ensaio ponta a ponta da candidata fica na Fase 5.
+Pendência em 2026-12-14: este host não tem runner Windows. A resolução nativa
+foi exercitada no teste com `USERPROFILE`, e o caminho com espaço e drive foi
+conferido por `docker compose config`. O ensaio ponta a ponta ficou para a Fase
+5 e foi executado em 2026-12-26
+([Ensaio descartável](#ensaio-descartável--2026-12-26)).
 
 ### Fase 5 — Verificar e documentar a candidata (2026-12-14)
 
@@ -464,13 +466,15 @@ raiz passaram: 96 testes. Cobrem criação e escrita no mesmo lote, colisão,
 falha sem trocar o escopo, isolamento entre turnos, revisão antiga, seleção
 explícita, raiz ausente e `AGENTS.md` anterior, atual e personalizado.
 
-**5.2 e 5.3.** Não houve instalação da candidata num perfil descartável. A
-imagem publicada `0.2.1-51c3375` não contém `create_project` nem
+**5.2 e 5.3.** Em 2026-12-14 não houve instalação da candidata num perfil
+descartável. A imagem publicada `0.2.1-51c3375` não contém `create_project` nem
 `PERCIVAL_PROJECT_ROOT`. O daemon deste host é Engine `29.10.1`
 (`3ff6ad9a-7b61-4001-847a-8bffd1742cc7`) e não foi usado para ativar a
-candidata. Os cenários da tabela seguem cobertos pelas fixtures da etapa
-protegida, não por sentinelas num Engine descartável. WebUI e TUI não foram
-abertos.
+candidata. Naquela data, os cenários da tabela seguiam cobertos pelas fixtures
+da etapa protegida, não por sentinelas num Engine descartável. WebUI e TUI não
+foram abertos. O ensaio posterior está em
+[Ensaio descartável](#ensaio-descartável--2026-12-26): 5.2 passou e 5.3
+permanece aberta só pela divergência de bind.
 
 **5.4.** Revisões locais antes desta documentação: Percival `3c95b9cd`, IaC
 `97c64c4`. Assets regenerados na Fase 4, ainda não publicados:
@@ -560,9 +564,10 @@ instalação não foram exercitados. Nenhuma suíte foi reexecutada por este ens
 
 ### Auditoria contra o código — 2026-12-26
 
-Conferência de leitura do código atual do Percival e da IaC. Nenhuma suíte foi
-reexecutada. As caixas 5.2 e 5.3 permanecem abertas. Nada foi publicado por
-esta auditoria.
+Conferência de leitura do código atual do Percival e da IaC, anterior ao ensaio
+descartável do mesmo dia. Nenhuma suíte foi reexecutada. Naquele momento as
+caixas 5.2 e 5.3 estavam abertas. O ensaio posterior marcou 5.2 e manteve 5.3
+aberta. Nada foi publicado por esta auditoria.
 
 O diagnóstico do topo descreve a instalação `v0.2.1`, não a árvore atual. No
 código atual, `nanobot mcp-docker check-token` chama `BrokerClient.token()`,
@@ -604,6 +609,7 @@ worktree e não identificados como asset de uma tag publicada:
 | `bootstrap/install-percival.sh` | 428976 | `b5689bdb8f4ed00b6624ccb589dd4ed0a997b054679136e8ace5dee4aa451c96` |
 | `bootstrap/install-percival.ps1` | 433182 | `9eba15c0ba761ca0e3bb9a62b900609d482a2fe1f001247d471eaaec1045e55a` |
 
-A instalação real da `v0.2.3` no VPS continua sem fechar 5.2 ou 5.3. Ela
-reportou `token=token-missing` e `bind=ok`, sem token presente, preservação de
-conteúdo, criação, retomada ou rollback.
+A instalação real da `v0.2.3` no VPS não fecha 5.2 nem 5.3. Ela reportou
+`token=token-missing` e `bind=ok`, sem token presente, preservação de conteúdo,
+criação, retomada ou rollback. O ensaio descartável posterior fechou 5.2 e
+deixou 5.3 aberta apenas pela divergência de bind.
