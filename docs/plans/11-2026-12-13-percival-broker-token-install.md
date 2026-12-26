@@ -1,6 +1,6 @@
 # Percival 11 — Validar o token MCP Docker e preparar `~/Work` na instalação
 
-**Data** 2026-12-13 · **Estado** aberto em 2026-12-26. Fases 0 a 4 conferidas no código atual. A Fase 5 continua parcial: 5.2 e 5.3 não foram executadas. A auditoria não reexecutou as suítes ([Registro de execução](#registro-de-execução)).
+**Data** 2026-12-13 · **Estado** aberto em 2026-12-26. Fases 0 a 4 conferidas no código. A Fase 5.2 foi ensaiada num Engine descartável. A Fase 5.3 permanece aberta: os demais cenários da tabela passaram, mas a divergência de bind de uma candidata já registrada foi concluída como ativada ([Ensaio descartável](#ensaio-descartável--2026-12-26)).
 
 Uma instalação por Docker deve detectar um token MCP Docker ilegível para o gateway antes de ativar
 a candidata. O mesmo instalador deve preparar `~/Work` como raiz padrão dos projetos. Na WebUI e no
@@ -254,7 +254,7 @@ a preservação de dados e o comportamento aprovados acima são os critérios da
       executor, escopo, prompt e sessão.
       [Testes do executor](../../tests/agent/test_runner_tool_execution.py) ·
       [Escopo de mensagens enfileiradas](../../tests/agent/test_queued_workspace_authority.py)
-- [ ] **5.2 · Fazer o ensaio ponta a ponta.** Na candidata instalada em perfil descartável, pedir
+- [x] **5.2 · Fazer o ensaio ponta a ponta.** Na candidata instalada em perfil descartável, pedir
       “Crie um projeto chamado orcamento e escreva um README”, sem fornecer caminho. Conferir que o
       gateway chamou a ferramenta, registrou o escopo da conversa e gravou
       `~/Work/orcamento/README.md` no host no mesmo turno. Recriar o gateway e reexecutar o
@@ -504,15 +504,59 @@ como `bind=ok`; este log não registra preservação de conteúdo preexistente o
 após reinício. Os detalhes e limites da execução estão no
 [registro do Plano 10](closed/10-2026-12-11-percival-user-machine-install.md#instalação-real-em-vps-ubuntu-server--2026-12-15).
 
+### Ensaio descartável — 2026-12-26
+
+O ensaio usou o instalador público `v0.2.4`, SHA-256
+`b5689bdb8f4ed00b6624ccb589dd4ed0a997b054679136e8ace5dee4aa451c96`, e a imagem
+`docker.io/pbeanlabs/percival:0.2.4-3b15a6f@sha256:d890bc5d6cab4f73bbcb22f02ae740609ebf4d588beda93eba2b1296c8831c0d`,
+plataforma `linux/amd64`. O Engine foi
+`docker:29.10.1-dind`, id `f49757da-d812-40af-9097-f8bb874f7c13`, sem publicar
+`127.0.0.1:18790` nem `127.0.0.1:8765` no host. O gateway vivo
+`e276d9fb79a4` permaneceu saudável. Os perfis ficaram sob
+`/var/tmp/percival-plan11/homes`, não no HOME do operador. Nada foi publicado.
+
+**5.2.** Num perfil descartável, a WebUI pediu “Crie um projeto chamado
+orcamento e escreva um README”, sem caminho. O provedor foi sintético, não um
+modelo real. O gateway chamou `create_project`, publicou `session_updated` com
+`/home/nanobot/Work/orcamento` e gravou
+`Work/orcamento/README.md` no host no mesmo turno. O fixture reemitiu
+`write_file` nos pedidos seguintes até o fim do turno; isso é limite do
+fixture, não um segundo pedido do usuário. O gateway foi recriado e o
+instalador reexecutado: `work=reused`, `credential=usable`,
+`result=activated`. Na mesma conversa, “Atualize o README” alterou o mesmo
+arquivo. O TUI instalado no perfil descartável listou a sessão, retomou a
+conversa e também gravou nesse arquivo. A WebUI usou a porta publicada do
+ensaio, não a do gateway vivo.
+
+**5.3.** Resultados no mesmo Engine:
+
+| Cenário | Resultado |
+| --- | --- |
+| `Work` ausente | Criou `Work` em `0700`, UID/GID `1000`, sem filhos. Os dois binds ficaram graváveis. `result=activated`. O contêiner usou `1000:1000`. |
+| `Work` vazio | Reusou o diretório em `0750`, sem filhos e sem sobra de prova. `result=activated`. |
+| `Work` preenchido | Sentinela, subpasta e hashes permaneceram iguais, inclusive modos `0640`, `0750` e `0600`. `result=activated`. |
+| Adoção sem token | `token=token-missing` e `result=activated`. |
+| Adoção com token válido | `token=ok`. Modo `0600`, UID/GID `1000` e SHA-256 inalterados. `result=activated`. |
+| Adoção com token recusado | `token-permissions`, `result=refused`, candidata fora de execução. Modo `0640`, UID `1000`, GID `1999` e SHA-256 inalterados. |
+| `Work` ocupado por arquivo | `result=refused` antes da ativação. O arquivo e o SHA-256 permaneceram. Diagnóstico de caminho. |
+| `Work` inacessível | `result=refused`. Diretório `root:root` `0755` inalterado. Diagnóstico de permissão. |
+| Rollback de um bind | Instalação `0.2.1` interrompida depois de `writers=stopped` e `backup verified=yes`. `result=recovered` na imagem `0.2.1-51c3375`, só com o bind de estado, sentinela inalterado e gateway saudável. |
+| Rollback de dois binds | Instalação `0.2.2` com os dois binds, interrompida no mesmo ponto. `result=recovered` na imagem `0.2.2-4fd3fbf`, com os dois binds, sentinela inalterado e gateway saudável. |
+| Reexecução | A reexecução de 5.2 reportou `work=reused`, `bind=ok` e conservou o projeto. |
+| Divergência de bind | Não passou. Com o registro já nomeando o digest, um contêiner em execução da mesma imagem e com outra origem de `Work` recebeu `result=activated`. A prova de saúde não rodou. O contêiner continuou no diretório divergente. Uma tentativa anterior recusou por conflito de nome e não ativou, mas o diagnóstico não nomeou o bind. |
+
+A caixa 5.3 permanece aberta por essa divergência. Windows, macOS e a página de
+instalação não foram exercitados. Nenhuma suíte foi reexecutada por este ensaio.
+
 ### Pendências para fechar o plano
 
 | Plataforma | Pendência |
 | --- | --- |
-| Linux | Instalar uma candidata que já contenha as Fases 1 e 2 num perfil descartável. Provar criação, retomada, os cenários da tabela e o rollback com receita de um e de dois binds. A imagem `0.2.1-51c3375` não serve. O fonte publicado `3b15a6fc`, das tags `0.2.3` e `0.2.4`, já contém o código; o ensaio ainda não foi feito. |
-| Windows | Runner e Docker Desktop ausentes. A decisão do Plano 10 não homologou o host e não fecha 5.2 nem 5.3. |
-| macOS | Docker Desktop ausente. A mesma decisão não fecha estas caixas. |
+| Linux | A divergência de bind de uma candidata já registrada ainda conclui a ativação. 5.3 não fecha enquanto essa recusa não for demonstrada. |
+| Windows | Runner e Docker Desktop ausentes. A decisão do Plano 10 não homologou o host e não fecha 5.3. |
+| macOS | Docker Desktop ausente. A mesma decisão não fecha 5.3. |
 | Página | O README publicado anuncia `~/Work` e `create_project`. A página de instalação ainda não anuncia nenhum dos dois. |
-| Publicação | `v0.2.1` não muda. A promoção posterior não substitui o ensaio de 5.2 e 5.3. |
+| Publicação | `v0.2.1` não muda. A promoção posterior não substitui a divergência de bind. |
 
 ### Auditoria contra o código — 2026-12-26
 
