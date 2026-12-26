@@ -1,6 +1,6 @@
 # Percival 11 — Validar o token MCP Docker e preparar `~/Work` na instalação
 
-**Data** 2026-12-13 · **Estado** aberto — Fases 0 a 4 fechadas; Fase 5 parcial em 2026-12-14 ([Registro de execução](#registro-de-execução))
+**Data** 2026-12-13 · **Estado** aberto em 2026-12-26. Fases 0 a 4 conferidas no código atual. A Fase 5 continua parcial: 5.2 e 5.3 não foram executadas. A auditoria não reexecutou as suítes ([Registro de execução](#registro-de-execução)).
 
 Uma instalação por Docker deve detectar um token MCP Docker ilegível para o gateway antes de ativar
 a candidata. O mesmo instalador deve preparar `~/Work` como raiz padrão dos projetos. Na WebUI e no
@@ -58,7 +58,7 @@ também tenta consultar a saúde do broker, que fica fora do Compose de distribu
   o token deste host, sua rotação, a criação ou alteração do grupo do broker e a operação dos
   contêineres `percival-mcp-*` e `percival-fase3` ficam fora do plano. A tag `v0.2.1` permanece com
   os bytes publicados. A próxima candidata segue o fluxo versionado do
-  [Plano 10](10-2026-12-11-percival-user-machine-install.md#fase-5--promover-os-artefatos-e-habilitar-a-página).
+  [Plano 10](closed/10-2026-12-11-percival-user-machine-install.md#fase-5--promover-os-artefatos-e-habilitar-a-página).
 
 As escolhas de interface nas tarefas abaixo são propostas técnicas para implementação. Os caminhos,
 a preservação de dados e o comportamento aprovados acima são os critérios da entrega.
@@ -270,7 +270,7 @@ a preservação de dados e o comportamento aprovados acima são os critérios da
 - [x] **5.4 · Vincular evidência à candidata.** Registrar revisões de Percival e IaC, manifesto OCI
       e plataforma, identificação do bundle, hashes dos dois scripts e host/Engine de cada ensaio.
       Reusar a
-      [matriz do Plano 10](10-2026-12-11-percival-user-machine-install.md#fase-4--matriz-e-critérios-de-liberação)
+      [matriz do Plano 10](closed/10-2026-12-11-percival-user-machine-install.md#fase-4--matriz-e-critérios-de-liberação)
       . O Engine Linux descartável prova bind, atualização e rollback reais. Runners Bash e
       PowerShell provam os adaptadores e assets. Em hosts Docker Desktop disponíveis, provar o bind
       real com perfil nativo, registrar backend e indicar pendências quando não houver ambiente.
@@ -486,8 +486,11 @@ Bash foi conferido com `bash -n` e os testes de asset. PowerShell não rodou:
 
 **5.5.** O contrato de runtime registra a raiz, `create_project` e a revisão do
 escopo. O contrato de instalação registra a checagem do token, `Work`, o
-diagnóstico e o limite do backup. O README e a página de instalação não anunciam
-a capacidade: nenhuma versão publicada a entrega.
+diagnóstico e o limite do backup. Em 2026-12-14, o README e a página de
+instalação não anunciavam a capacidade. A conferência de 2026-12-26 corrige o
+estado posterior: o README do fonte publicado já anuncia `~/Work` e
+`create_project`; a página de instalação ainda não. Ver
+[Auditoria contra o código](#auditoria-contra-o-código--2026-12-26).
 
 ### Instalação real em VPS Ubuntu Server (2026-12-15)
 
@@ -499,13 +502,64 @@ arquivo de token. Não houve validação de token presente, permissões do token
 conectividade ou prontidão do broker. A preparação de `Work` foi reportada
 como `bind=ok`; este log não registra preservação de conteúdo preexistente ou
 após reinício. Os detalhes e limites da execução estão no
-[registro do Plano 10](10-2026-12-11-percival-user-machine-install.md#instalação-real-em-vps-ubuntu-server--2026-12-15).
+[registro do Plano 10](closed/10-2026-12-11-percival-user-machine-install.md#instalação-real-em-vps-ubuntu-server--2026-12-15).
 
 ### Pendências para fechar o plano
 
 | Plataforma | Pendência |
 | --- | --- |
-| Linux | Instalar a candidata, com imagem que contenha a Fase 1 e a Fase 2, num perfil descartável. Provar criação, retomada, os cenários da tabela e o rollback com receita de um e de dois binds. |
-| Windows | Runner e Docker Desktop ausentes. |
-| macOS | Docker Desktop ausente. |
-| Publicação | Promoção segue o Plano 10. `v0.2.1` não muda. |
+| Linux | Instalar uma candidata que já contenha as Fases 1 e 2 num perfil descartável. Provar criação, retomada, os cenários da tabela e o rollback com receita de um e de dois binds. A imagem `0.2.1-51c3375` não serve. O fonte publicado `3b15a6fc`, das tags `0.2.3` e `0.2.4`, já contém o código; o ensaio ainda não foi feito. |
+| Windows | Runner e Docker Desktop ausentes. A decisão do Plano 10 não homologou o host e não fecha 5.2 nem 5.3. |
+| macOS | Docker Desktop ausente. A mesma decisão não fecha estas caixas. |
+| Página | O README publicado anuncia `~/Work` e `create_project`. A página de instalação ainda não anuncia nenhum dos dois. |
+| Publicação | `v0.2.1` não muda. A promoção posterior não substitui o ensaio de 5.2 e 5.3. |
+
+### Auditoria contra o código — 2026-12-26
+
+Conferência de leitura do código atual do Percival e da IaC. Nenhuma suíte foi
+reexecutada. As caixas 5.2 e 5.3 permanecem abertas. Nada foi publicado por
+esta auditoria.
+
+O diagnóstico do topo descreve a instalação `v0.2.1`, não a árvore atual. No
+código atual, `nanobot mcp-docker check-token` chama `BrokerClient.token()`,
+descarta o valor lido e distingue `ok`, `token-missing`, `token-permissions`,
+`token-unreadable` e `token-invalid`. Na IaC, `check_broker_token` roda depois
+da prova do bind e antes de `onboard`, da credencial e da partida. O contêiner
+é efêmero, sem rede, com estado somente leitura, e não recebe
+`PERCIVAL_BROKER_TOKEN_GID`.
+
+`agents.defaults.projectRoot` é opcional. `PERCIVAL_PROJECT_ROOT` entra depois
+da validação, tem precedência e não volta para o `config.json`.
+`resolve_project_root` exige diretório existente, acessível e sem sobrepor o
+workspace operacional nem o estado. `create_project` recebe só o nome, cria um
+filho no descritor da raiz e trata colisão sem alterar o destino. A ferramenta
+entra num turno `websocket` com raiz utilizável e sessão que não a desabilitou.
+Ela roda isolada. Se falha, `write_file`, `edit_file`, `apply_patch` e `exec`
+posteriores da mesma resposta não rodam. A seleção grava `workspace_scope` com
+revisão crescente e sai em `session_updated`. O prompt anuncia a raiz só quando
+a ferramenta está disponível. O template distribuído cita `create_project` e
+`~/Work` sem substituir cópia instalada.
+
+No instalador, `Work` só é criado se estiver ausente. Arquivo, link ou junction
+permanecem intactos. A receita tem os dois binds, destino
+`/home/nanobot/Work`, `create_host_path: false` e a variável de ambiente. A
+prova de acesso ocorre antes de parar o gateway anterior. A saúde exige o bind
+gravável quando a receita o nomeia.
+
+O fonte `3b15a6fc` é ancestral do HEAD e contém `check-token` e
+`create_project`. O README desse commit, e o README atual, anunciam `~/Work` e
+`create_project`. A busca no fonte de `pblabs-landing-pages/percival/src` não
+encontrou esses anúncios na página de instalação.
+
+Os hashes de 5.4 são o snapshot local de 2026-12-14, ainda não publicado naquela
+data. Em 2026-12-26, a árvore local da IaC tinha outros bytes, medidos no
+worktree e não identificados como asset de uma tag publicada:
+
+| Asset local | Bytes | SHA-256 |
+| --- | --- | --- |
+| `bootstrap/install-percival.sh` | 428976 | `b5689bdb8f4ed00b6624ccb589dd4ed0a997b054679136e8ace5dee4aa451c96` |
+| `bootstrap/install-percival.ps1` | 433182 | `9eba15c0ba761ca0e3bb9a62b900609d482a2fe1f001247d471eaaec1045e55a` |
+
+A instalação real da `v0.2.3` no VPS continua sem fechar 5.2 ou 5.3. Ela
+reportou `token=token-missing` e `bind=ok`, sem token presente, preservação de
+conteúdo, criação, retomada ou rollback.
