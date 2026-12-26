@@ -1,6 +1,6 @@
 # Percival 12 — Corrigir a validação dos bind mounts no instalador
 
-**Data** 2026-12-14 · **Estado** Candidata 0.2.3 validada localmente · B13 e homologação pública pendentes
+**Data** 2026-12-14 · **Estado** fechado em 2026-12-26. A correção das Fases 1 a 3 está no código atual da IaC. A publicação da candidata 0.2.3 está na ficha da IaC, não como pendência deste plano. Este fechamento não qualifica o instalador da `v0.2.4` nem o commit local `e8cb46d`. macOS, Windows e a dispensa de `CVE-2026-60002` não foram declarados. **Arquivado em 2026-12-26.**
 
 O instalador deve aceitar o pacote `docker-compose-v2` do Ubuntu 24.04
 x86-64 na combinação qualificada com Docker Engine Linux 28.0.0 ou
@@ -18,24 +18,31 @@ funcionar com essa combinação. [Sintaxe longa de volumes no Compose](https://d
 | Tentativa de instalação | Após corrigir o `gh` e o acesso ao Docker, o instalador gravou `installation.json` e encerrou com `result=refused state=refused` e `diagnosis stage=compose`. O erro foi emitido para os dois binds de cada serviço, `nanobot-gateway` e `nanobot-cli`. |
 | Reprodução no Ubuntu 24.04 | Com `docker-compose-v2` `2.40.3+ds1-0ubuntu1~24.04.1`, uma receita mínima com `bind.create_host_path: false` produziu `"bind": {}` em `docker compose config --format json`. A reprodução só renderizou a receita. |
 | Comparação local | O Compose v5.8.1 manteve `"create_host_path": false` no JSON do mesmo exemplo. A comparação cobre somente a renderização. |
-| Evidência anterior | A ficha da `v0.2.2` registra instalação e retomada em Engine descartável 29.10.1. O ensaio ponta a ponta com o plugin do Ubuntu 24.04 está registrado na Fase 3. [Ficha da release](../../../positronic-bean-IaC/docs/plans/02-percival-instalacao-maquina-usuario.md#ficha--tag-v022--2026-12-14) |
+| Evidência anterior | A ficha da `v0.2.2` registra instalação e retomada em Engine descartável 29.10.1. O ensaio ponta a ponta com o plugin do Ubuntu 24.04 está registrado na Fase 3. [Ficha da release](../../../../positronic-bean-IaC/docs/plans/02-percival-instalacao-maquina-usuario.md#ficha--tag-v022--2026-12-14) |
 
-O renderer da IaC escreve o booleano explícito. Em seguida, `validate_rendered()`
-executa `config --quiet` e `config --format json`. `_assess_bind()` exige o
-booleano no JSON, que depende da serialização do plugin. A checagem precisa
-comprovar a declaração de cada bind na receita entregue ao Compose. O smoke
-do produto usa uma receita própria de um bind e demonstra como testar a
-ausência da origem de estado no gateway. [Renderer e validador](../../../positronic-bean-IaC/scripts/distribution_compose.py#L531) ·
-[Smoke de instalação](../../scripts/percival-install-smoke.py#L344)
+Antes da correção, o renderer da IaC já escrevia o booleano explícito.
+`validate_rendered()` executava `config --quiet` e `config --format json`.
+`_assess_bind()` exigia o booleano também no JSON normalizado, e essa
+exigência dependia da serialização do plugin. A checagem precisava comprovar
+a declaração de cada bind na receita entregue ao Compose. O smoke do produto
+usa uma receita própria de um bind e demonstra a ausência da origem de estado
+no gateway; não é a receita de distribuição de dois binds. Na conferência de
+2026-12-26 a função é `_assess_mounts()`: a fonte ainda exige `false`, e a
+saída normalizada aceita a omissão isolada.
+[Declaração](../../../../positronic-bean-IaC/scripts/distribution_compose.py#L217) ·
+[Validador](../../../../positronic-bean-IaC/scripts/distribution_compose.py#L533) ·
+[Smoke de instalação](../../../scripts/percival-install-smoke.py#L344)
 
-O outro ponto é a ordem das operações. `run_protected()` chama
+O outro ponto era a ordem das operações. `run_protected()` chamava
 `guard_installation()` antes de `distribution_compose.prepare()`.
-`installation_record.evaluate()` já decide a identidade em leitura.
+`installation_record.evaluate()` já decidia a identidade em leitura.
 `installation_record.persist()` cria o registro da instalação nova ou adotada.
-A correção pode reaproveitar essas operações para gravar depois da validação.
-`prepare()` hoje também roda antes de `--operation recover`, embora a
-recuperação ative a receita preservada. [Bootstrap](../../../positronic-bean-IaC/scripts/install_bootstrap.py#L571) ·
-[Registro](../../../positronic-bean-IaC/scripts/installation_record.py#L211)
+A correção reaproveitou essas operações para gravar depois da validação.
+`prepare()` também rodava antes de `--operation recover`, embora a
+recuperação ative a receita preservada. Na conferência de 2026-12-26 a
+leitura e a gravação estão em `check_installation()`, e `recover` não chama
+`prepare()`. [Bootstrap](../../../../positronic-bean-IaC/scripts/install_bootstrap.py#L729) ·
+[Registro](../../../../positronic-bean-IaC/scripts/installation_record.py#L178)
 
 ## Responsabilidades e escopo
 
@@ -48,10 +55,10 @@ recuperação ative a receita preservada. [Bootstrap](../../../positronic-bean-I
 O fluxo de distribuição segue o [Plano 10](10-2026-12-11-percival-user-machine-install.md).
 O contrato dos binds de estado e projetos vem do
 [Plano 11](11-2026-12-13-percival-broker-token-install.md#fase-4--preparar-montar-e-preservar-work-na-instalação)
-e do [contrato de runtime](../agent-runtime-contract.md#2-config-filesystem-and-credentials).
+e do [contrato de runtime](../../agent-runtime-contract.md#2-config-filesystem-and-credentials).
 A qualificação usa um Docker descartável e dados sintéticos. Operações na VPS
 real, cutover, publicação e alterações de produção exigem a decisão própria de
-Bill conforme o [Stage-2 §8.1](closed/01-2026-10-27-stage-2-remediation-plan.md#81-regras-de-execução-e-fronteiras).
+Bill conforme o [Stage-2 §8.1](01-2026-10-27-stage-2-remediation-plan.md#81-regras-de-execução-e-fronteiras).
 
 As bases consultadas em 2026-12-14 foram Percival `3e29cfb4`, IaC
 `c9bc995c` e `positronic-apps` `58de9f9`. A `v0.2.2` publicada foi gerada
@@ -182,20 +189,20 @@ em PowerShell e a qualificação ponta a ponta no Ubuntu.
 | Instalação integral com plugin da distribuição | Verifica atestado, puxa por digest, ativa, aceita login e preserva marcadores sintéticos no estado e em `Work` após reinício. A reexecução mantém a identidade e os dados. | Ubuntu 24.04 x86-64 descartável. Usar o bundle assinado disponível no ensaio pré-publicação e confirmar os assets da nova release na homologação. |
 
 - [x] **3.1 · Automatizar as regressões.** Ampliar
-  [`test_distribution_compose.py`](../../../positronic-bean-IaC/tests/test_distribution_compose.py),
-  [`test_install_assets.py`](../../../positronic-bean-IaC/tests/test_install_assets.py) e
-  [`test_installation_record.py`](../../../positronic-bean-IaC/tests/test_installation_record.py)
+  [`test_distribution_compose.py`](../../../../positronic-bean-IaC/tests/test_distribution_compose.py),
+  [`test_install_assets.py`](../../../../positronic-bean-IaC/tests/test_install_assets.py) e
+  [`test_installation_record.py`](../../../../positronic-bean-IaC/tests/test_installation_record.py)
   conforme a responsabilidade de cada teste. Usar também
-  [`test_recovery.py`](../../../positronic-bean-IaC/tests/test_recovery.py)
+  [`test_recovery.py`](../../../../positronic-bean-IaC/tests/test_recovery.py)
   se a leitura das gerações mudar. Exercitar a ordem real do preflight nos
   testes de recusa com dublês de Docker e `gh`, mantendo a validação do
   Compose em execução. Conferir os dois entrypoints gerados com
-  [`build_install_assets.py --check`](../../../positronic-bean-IaC/scripts/build_install_assets.py)
+  [`build_install_assets.py --check`](../../../../positronic-bean-IaC/scripts/build_install_assets.py)
   e rodar as fixtures com Bash e PowerShell onde o interpretador estiver
   disponível. Registrar separadamente a execução de cada entrada e as
   verificações de geração.
 - [x] **3.2 · Provar o comportamento com o plugin real.** Reaproveitar
-  [o smoke de origem ausente](../../scripts/percival-install-smoke.py#L344)
+  [o smoke de origem ausente](../../../scripts/percival-install-smoke.py#L344)
   como padrão para exercitar a receita da IaC. Em ambiente descartável, usar
   `compose up` para o gateway e `compose run` para o CLI, com a imagem já
   disponível e os argumentos do instalador. Invocar o Compose diretamente
@@ -306,9 +313,9 @@ Ruff `E4,E7,E9,F` nos testes tocados e `git diff --cached --check`.
   Registrar a decisão, o SHA limpo da IaC, o SHA do produto, a referência
   por digest e os hashes dos assets e do bundle. Preservar a tag e os
   assets publicados de `v0.2.2`.
-  [Validação OCI](../../../positronic-bean-IaC/scripts/bundle.py#L1058) ·
-  [Geração de Compose](../../../positronic-bean-IaC/scripts/deployment_lock.py#L455) ·
-  [Decisão de troca](../../../positronic-bean-IaC/scripts/installation_record.py#L1536)
+  [Validação OCI](../../../../positronic-bean-IaC/scripts/bundle.py#L1064) ·
+  [Geração de Compose](../../../../positronic-bean-IaC/scripts/deployment_lock.py#L461) ·
+  [Decisão de troca](../../../../positronic-bean-IaC/scripts/installation_record.py#L1643)
 - [x] **4.2 · Homologar a publicação autorizada.** Submeter a candidata
   exata à decisão B13 de Bill. O workflow vigente atesta o bundle e
   publica a release quando recebe a tag. Após a publicação, conferir
@@ -316,7 +323,7 @@ Ruff `E4,E7,E9,F` nos testes tocados e `git diff --cached --check`.
   comprovar o percurso do instalador com o bundle publicado no ambiente
   qualificado. Reusar evidências por hash, digest e ambiente quando o
   contrato exercitado for o mesmo. [Promoção no Plano 10](10-2026-12-11-percival-user-machine-install.md#promoção) ·
-  [Workflow](../../../positronic-apps/.github/workflows/attest-bundle.yml)
+  [Workflow](../../../../positronic-apps/.github/workflows/attest-bundle.yml)
 - [x] **4.3 · Corrigir os requisitos no README.** Documentar a combinação
   qualificada e os pré-requisitos observados de Docker e `gh attestation verify`,
   incluindo os argumentos usados pelo verificador. Fazer as instruções
@@ -376,7 +383,7 @@ local `ff3ef46f44ed40fbf6b62a84e70c81b59c91a6e6609297c531dcf5290e2527c6`
 de `positronic-apps`. A tag `v0.2.2` continua em
 `58de9f901eb6528d5c00e51c9aea0b5ced7a7be8e9bc1cc519eda9c9f5b88bcd`.
 O tar OCI, o SBOM, o scan e os hashes foram guardados em
-[`.worktrees/artifact-3b15a6fc`](../../.worktrees/artifact-3b15a6fc).
+[`.worktrees/artifact-3b15a6fc`](../../../.worktrees/artifact-3b15a6fc).
 O `basedpyright` passou com o interpretador do ambiente de desenvolvimento
 explicitamente selecionado. O Ruff passou nos três arquivos Python tocados.
 
@@ -399,7 +406,7 @@ classificada `compatible`. O ensaio interrompeu a operação após a prova
 do backup e dos binds e antes da ativação. O lock saudável e os bytes da
 receita anterior permaneceram intactos. A tentativa seguinte recusou o
 writer residual. Com o daemon descartável inativo para a instalação, o
-procedimento em [preflight.md](../../../positronic-bean-IaC/docs/preflight.md#runbook----intervening-on-a-residual-writer)
+procedimento em [preflight.md](../../../../positronic-bean-IaC/docs/preflight.md#runbook----intervening-on-a-residual-writer)
 removeu apenas o writer residual por ID e preservou o claim. A recuperação
 retomou o digest de `0.2.2` e devolveu `result=recovered state=recovered`
 com o registro de instalação e os dados sintéticos preservados.
@@ -412,9 +419,10 @@ permaneceram preservados. O README documenta os requisitos, a combinação
 ensaiada e a retomada. A troca dos links públicos depende da homologação.
 
 O README foi commitado em `85f96bc5` no Percival. As alterações locais
-do operador continuaram fora do commit. O plano é mantido no diretório
-local ignorado pelo Git. A documentação de instalação pública ainda
-aponta para `v0.2.2`.
+do operador continuaram fora do commit. Naquela data a documentação
+pública ainda apontava para `v0.2.2`. O diretório `docs/plans/` continua
+ignorado para arquivo novo, mas este plano já estava versionado. O estado
+posterior está na conferência de 2026-12-26.
 
 ### Instalação real em VPS Ubuntu Server — 2026-12-15
 
@@ -432,5 +440,51 @@ corrobora a ativação com a candidata 0.2.3. O log não identifica versão e
 origem do plugin Compose, não registra a configuração normalizada nem os
 ensaios negativos de cada origem ausente. Também não demonstra reexecução,
 marcadores após reinício, atualização/recuperação ou login WebUI. Esses
-critérios e a homologação pública continuam pendentes conforme aplicável;
-ver o [registro principal no Plano 10](10-2026-12-11-percival-user-machine-install.md#instalação-real-em-vps-ubuntu-server--2026-12-15).
+critérios não estão neste log. A homologação pública da candidata 0.2.3
+foi registrada depois na ficha da IaC; o percurso público usou Compose
+5.8.1, não o pacote do Ubuntu. Ver a conferência abaixo e o
+[registro principal no Plano 10](10-2026-12-11-percival-user-machine-install.md#instalação-real-em-vps-ubuntu-server--2026-12-15).
+
+### Conferência contra o código — 2026-12-26
+
+A correção pedida por este plano está no checkout da IaC `e8cb46d`.
+`distribution_compose.py` não mudou desde `1440e211`. A receita entregue
+ao Compose é JSON e declara `create_host_path: false`. A fonte recusa
+booleano ausente, textual ou `true` antes de chamar o Compose. A saída
+normalizada aceita `false` explícito e `"bind": {}`. `recover` não chama
+`prepare()`. O registro só é gravado depois da validação da receita e da
+reconfirmação do Engine. Os testes que protegem esses contratos continuam
+no checkout. Esta conferência não reexecutou a suíte, a VM Ubuntu, o
+Trivy nem os downloads públicos.
+
+A publicação da candidata exata 0.2.3 está na
+[ficha da IaC](../../../../positronic-bean-IaC/docs/plans/02-percival-instalacao-maquina-usuario.md#ficha--tag-v023--2026-12-14).
+Os SHAs de produto, IaC, manifesto, Bash, PowerShell e bundle coincidem
+com os desta Fase 4. O clone local de `positronic-apps` ainda contém
+`ff3ef46`. A ficha registra que Bill autorizou a publicação com os achados
+informados, inclusive `CVE-2026-60002` sem correção publicada naquele
+momento. Essa autorização não dispensa o CVE.
+
+O README atual aponta para a `v0.2.4`, não para a `v0.2.2`. A
+[ficha da `v0.2.4`](../../../../positronic-bean-IaC/docs/plans/02-percival-instalacao-maquina-usuario.md#ficha--tag-v024--2026-12-16)
+reutiliza o manifesto `sha256:d890bc5d…` e troca os bytes do instalador.
+O Bash publicado dessa release é `b5689bdb…`, não o `49e55c9b…` deste
+plano. A IaC dessa release é `760a79b`. O HEAD local de `positronic-apps`
+é `140458a`. `swap` continua dependendo de mudança de digest, e
+`preserve_compose()` substitui o diretório da geração nomeada por esse
+digest. A prova do mesmo digest sob outra tag está na ficha da `v0.2.4`,
+não aqui.
+
+Depois de `1440e211`, o instalador mudou sem que este plano registrasse
+a mudança: TUI no bundle schema 2, identidade pelo zipapp, recusa de par
+de cliente não verificado, explicação antes da confirmação e, em
+`e8cb46d`, a recusa de bind divergente de `Work`. O validador de Compose
+não entrou nesses commits. `e8cb46d` não está na `v0.2.4` publicada.
+
+| Limite | Registro |
+| --- | --- |
+| macOS e Windows | Docker Desktop não foi exercitado. A ficha da `v0.2.3` mantém o limite. |
+| Pacote Ubuntu | A prova com `2.40.3+ds1-0ubuntu1~24.04.1` continua o ensaio local da Fase 3. O percurso público registrado da `v0.2.3` usou Compose 5.8.1. |
+| Evidência local | `/tmp/percival-phase4-0.2.3` não existe mais. [`.worktrees/artifact-3b15a6fc`](../../../.worktrees/artifact-3b15a6fc) existe. |
+| CVE | `CVE-2026-60002` segue sem correção publicada e sem dispensa. |
+| Instalador posterior | Este fechamento não qualifica os bytes da `v0.2.4` nem `e8cb46d`. |
