@@ -184,3 +184,11 @@ segue sua própria resolução de raízes. [Guia de migração KG](../kg-migrati
   entre CM e AK não foram ensaiadas. Esses cenários da 3.2 e a ficha canônica
   da 3.3 seguem pendentes. Não há digest de registry porque a imagem não foi
   publicada. Host Docker 29.10.1 e Compose 5.8.1; Engine do ensaio 27.5.1.
+- Continuação local: o gateway candidato iniciou no DinD e `/health` retornou
+  HTTP 200 (`ready=true`, websocket `running`). A tentativa de login HTTP
+  sintético em `/auth/login` respondeu 401 `invalid password`, embora a
+  credencial verifique como válida pela CLI no mesmo volume. Após reiniciar
+  o gateway, o 401 persistiu. Assim, healthz CM/AK autenticados e operações
+  HTTP no gateway candidato seguem sem resultado; os testes de fixture
+  `test_gateway_f6.py` e `test_cli_kg.py` passaram (15). Ciclo de vida IaC e
+  digest de registry seguem pendentes.
