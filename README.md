@@ -146,6 +146,12 @@ The product is Percival. Several inherited names are still the names the softwar
 
 `percival-ai` 0.2.3 is the package metadata in this checkout. The published install is release 0.2.5. The image bytes are the same as release 0.2.4. On 2026-12-06 the operator set that package name and the default directory `~/.percival`. An existing `~/.nanobot` tree is not copied. Previous data stays there until an explicit operator migration. The upstream project [HKUDS/nanobot](https://github.com/HKUDS/nanobot) has its own releases, its own PyPI package `nanobot-ai`, and its own site at `nanobot.wiki`. Do not install that package as Percival. `pip install percival-ai` does not install this release. Copyright in the inherited work remains with Xubin Ren and the nanobot contributors. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
+Para diagnosticar a memória nativa e executar `kg bundle path`, `bundle init`
+ou `kg doctor` no ambiente do gateway Docker, consulte o
+[guia de KG](docs/kg-migration.md#comandos-no-gateway-docker). O provisionamento
+automático de bundles descrito no Plano 14 pertence à candidata em desenvolvimento;
+a release 0.2.5 abaixo ainda não o contém.
+
 ## Install
 
 Release **0.2.5** is the published install. The tag [v0.2.5](https://github.com/p-bean-labs/positronic-apps/releases/tag/v0.2.5) points at commit `b17117c0c5285d95a67e44b3b2298b628fb5fd7748295d8789ed116db3f87958` in `p-bean-labs/positronic-apps`. The release reported `immutable: true`. Tag `v0.2.4` remains in place.

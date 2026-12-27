@@ -1,6 +1,6 @@
 # Percival 14 — Inicializar e diagnosticar a memória nativa
 
-**Data** 2026-12-27 · **Estado** Fase 1 concluída no produto · **Alvo inicial** instalação Docker Linux x86-64
+**Data** 2026-12-27 · **Estado** Fases 1 e 2 concluídas localmente · **Alvo inicial** instalação Docker Linux x86-64
 
 A distribuição 0.2.5 inicia o gateway em modo nativo com CM e AK ausentes. As rotas de saúde do
 p-brain retornam 503, enquanto algumas ferramentas informam zeros. A primeira escrita CM também pode
@@ -94,7 +94,7 @@ segue sua própria resolução de raízes. [Guia de migração KG](../kg-migrati
 
 ## Fase 2 — Instalação e p-brain
 
-- [ ] **2.1 · Consumir o diagnóstico na IaC.** Em `positronic-bean-IaC`, integrar à etapa protegida
+- [x] **2.1 · Consumir o diagnóstico na IaC.** Em `positronic-bean-IaC`, integrar à etapa protegida
   de `scripts/installation_record.py` após o preparo do workspace e antes da ativação.
   Preservar a checagem do token antes de preparar o workspace. Executar o diagnóstico com a
   imagem pinada, ambiente, configuração, binds pertinentes e UID/GID efetivos da candidata.
@@ -102,14 +102,14 @@ segue sua própria resolução de raízes. [Guia de migração KG](../kg-migrati
   Consumir o resultado estruturado do produto e informar cada bundle no resumo. Ausência,
   indisponibilidade ou erro de diagnóstico são informativos nos fluxos de somente leitura para
   KG. O gate de saúde do core e a recuperação conservam seus contratos.
-- [ ] **2.2 · Provisionar CM e AK no perfil padrão.** Executar somente em instalação nova com
+- [x] **2.2 · Provisionar CM e AK no perfil padrão.** Executar somente em instalação nova com
   `kg.mode=native` e as duas raízes padrão sem overrides e contidas no bind de estado após
   resolução. Registrar a elegibilidade antes de criar a configuração, pois
   `config.json` já existe na próxima execução. Na retomada, exigir que o registro comprove a
   mesma instalação nova e revalidar as condições atuais. Inicializar cada raiz ausente com a
   rotina do produto e preservar a já pronta. Uma raiz parcial exige reconciliação explícita.
   Conferir a prontidão das duas raízes antes de ativar. O grafo pode ficar pendente.
-- [ ] **2.3 · Ajustar a documentação e a interface p-brain.** Explicar `kg bundle path`,
+- [x] **2.3 · Ajustar a documentação e a interface p-brain.** Explicar `kg bundle path`,
   `kg bundle init` e `kg doctor` usando o ambiente, a configuração e o usuário do gateway. No
   p-brain, apresentar memória desativada, bundle ausente, incompleto, inacessível ou pronto,
   com a condição do grafo e a orientação aplicável.
@@ -118,6 +118,20 @@ segue sua própria resolução de raízes. [Guia de migração KG](../kg-migrati
   [Origem da SPA](../../nanobot/web/kg-interface/SOURCE.json) ·
   [Atualização do snapshot](../kg-snapshot-workflow.md#spa) ·
   [Instalação Percival](../../README.md#install)
+
+### Verificação local da Fase 2
+
+- A IaC `57700a41e0445064bf731885dcd5226f52142ee3` registra a origem da
+  instalação e a elegibilidade na tentativa antes de criar a configuração. Os
+  testes simulados cobrem a ordem do token, inicialização, falha e retomada,
+  bundle parcial, modos somente leitura e falha de diagnóstico. A suíte afetada
+  teve 135 testes aprovados e 11 skips; 14 testes específicos passaram após o
+  último ajuste. Os dois scripts de instalação foram regenerados e conferidos.
+- A SPA `1583afea2f767247a36592c7e887eb56386fc8e2` passou 260 testes, lint e
+  build. O snapshot tem revisão limpa e nove hashes; o wheel criado a partir do
+  sdist foi conferido. O checkout local da fonte está em `.worktrees/plan14-spa`.
+- O ensaio de distribuição com imagem e Engine reais, saúde autenticada e dados
+  sintéticos permanece na Fase 3; os testes locais não o substituem.
 
 ## Fase 3 — Aceite e evidência
 

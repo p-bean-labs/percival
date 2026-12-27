@@ -36,6 +36,26 @@ para todas as distribuições Linux, Windows ou macOS. Ver
    gateway nativo no mesmo bundle. Confirme `nanobot kg doctor --json` e
    `nanobot kg bundle path cm` / `... ak` antes de qualquer write.
 
+## Comandos no gateway Docker
+
+Com o gateway em execução, use `docker exec` no container da instalação para
+herdar seu usuário, ambiente, configuração e binds. Substitua `<gateway>` pelo
+nome do container e não use `-u root`:
+
+```sh
+docker exec <gateway> nanobot kg --config /home/nanobot/.percival/config.json bundle path cm
+docker exec <gateway> nanobot kg --config /home/nanobot/.percival/config.json bundle path ak
+docker exec <gateway> nanobot kg --config /home/nanobot/.percival/config.json readiness --json
+docker exec <gateway> nanobot kg --config /home/nanobot/.percival/config.json doctor --json
+```
+
+Para criar manualmente um bundle **ausente**, depois de confirmar o caminho e
+garantir que não haja escrita concorrente, use `docker exec <gateway> nanobot kg --config
+/home/nanobot/.percival/config.json bundle init cm --yes`, ou `ak` para o outro
+bundle. `bundle init` recusa conteúdo existente; nunca use o comando como
+reparo de bundle parcial. Para projeto selecionado, adicione `--workspace
+<caminho-no-container>` antes do subcomando e verifique o caminho novamente.
+
 ## Prontidão de CM e AK
 
 Execute `nanobot kg --config <config> readiness --json` com o ambiente, o usuário
