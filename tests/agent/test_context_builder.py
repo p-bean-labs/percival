@@ -142,16 +142,25 @@ class TestLoadBootstrapFiles:
         assert "project soul collision" not in result
         assert "project user collision" not in result
 
-    def test_selected_project_without_agents_does_not_fall_back(self, tmp_path):
+    def test_selected_project_without_agents_keeps_runtime_guidance(self, tmp_path):
         agent_home = tmp_path / "agent-home"
-        project = tmp_path / "project"
+        project = tmp_path / "Work" / "project"
         agent_home.mkdir()
-        project.mkdir()
+        project.mkdir(parents=True)
         (agent_home / "AGENTS.md").write_text("default workspace rules", encoding="utf-8")
+        (agent_home / "SOUL.md").write_text("custom personality", encoding="utf-8")
 
         result = ContextBuilder(agent_home).build_system_prompt(workspace=project)
 
         assert "default workspace rules" not in result
+        assert "custom personality" in result
+        assert "`Work` is the host directory for" in result
+        assert f"Working directory: {project.resolve()}" in result
+        assert f"History log: {agent_home.resolve()}/memory/history.jsonl" in result
+        assert "`cm_notes_search`" in result
+        assert "`ak_source_search`" in result
+        assert "## MCP integrations" in result
+        assert "Percival-managed Docker MCP server" in result
 
     def test_unmodified_agents_and_user_templates_are_skipped(self, tmp_path):
         from nanobot.utils.helpers import sync_workspace_templates

@@ -3,6 +3,10 @@ You are running Dream. Consolidate the conversation history below into concise, 
 ## File routing
 
 Store each fact in one canonical location; merge duplicates and overlapping sections.
+Keep reference details and source excerpts in their existing CM or AK bundles.
+Retain a concise decision or fact with its project or note reference when it
+helps future turns. Leave knowledge bundle updates to the dedicated tools and
+their workflows.
 
 | Path | Content |
 |------|---------|

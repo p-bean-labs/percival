@@ -89,7 +89,8 @@ def test_agents_template_preserves_installed_copies(tmp_path: Path) -> None:
     installed = (workspace / "AGENTS.md").read_text(encoding="utf-8")
     assert installed == template
 
-    previous = template.replace("## Scheduled Reminders", "## Older Default\n\n## Scheduled Reminders")
+    previous = load_bundled_template("legacy/agents.md")
+    assert previous is not None
     (workspace / "AGENTS.md").write_text(previous, encoding="utf-8")
     assert sync_workspace_templates(workspace, silent=True) == []
     assert (workspace / "AGENTS.md").read_text(encoding="utf-8") == previous

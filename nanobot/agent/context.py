@@ -169,7 +169,7 @@ class ContextBuilder:
 
         if include_memory:
             memory = self.memory.read_memory()
-            if memory and not self._is_template_content(memory, "memory/MEMORY.md"):
+            if memory and not self._is_workspace_default(memory, "memory/MEMORY.md"):
                 parts.append(f"# Memory\n\n## Long-term Memory\n{memory}")
 
         active_skills = self.skills.get_always_skills()
@@ -248,20 +248,26 @@ class ContextBuilder:
             file_path = root / filename
             if file_path.exists():
                 content = file_path.read_text(encoding="utf-8")
-                if filename == "SOUL.md" and self._is_template_content(
-                    content,
-                    "legacy/SOUL.md",
+                if filename == "SOUL.md" and (
+                    self._is_template_content(content, "legacy/SOUL.md")
+                    or self._is_template_content(content, "legacy/soul-personality.md")
                 ):
                     content = load_bundled_template("SOUL.md") or content
                 if not content.strip():
                     continue
-                if filename in self._SKIPPABLE_DEFAULTS and self._is_template_content(
+                if filename in self._SKIPPABLE_DEFAULTS and self._is_workspace_default(
                     content, filename
                 ):
                     continue
                 parts.append(f"## {filename}\n\n{content}")
 
         return "\n\n".join(parts) if parts else ""
+
+    def _is_workspace_default(self, content: str, filename: str) -> bool:
+        """Recognize current and previously installed workspace scaffolding."""
+        return self._is_template_content(content, filename) or self._is_template_content(
+            content, f"legacy/{filename.lower()}"
+        )
 
     @staticmethod
     def _is_template_content(content: str, template_path: str) -> bool:

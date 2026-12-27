@@ -1,23 +1,13 @@
-# Long-term Memory
+# Percival Long-Term Memory
 
-This file stores important information that should persist across sessions.
+Dream maintains a concise record of durable context here across sessions.
+Keep stable facts and decisions that help Percival resume work. Refer to the
+relevant project or note when it gives useful context.
 
-## User Information
+Use `USER.md` for personal preferences, the project's `AGENTS.md` for project
+instructions, CM for curated notes, and AK for acquired sources and excerpts.
+Keep detailed evidence in its knowledge store.
 
-(Important facts about the user)
+## Durable Context
 
-## Preferences
-
-(User preferences learned over time)
-
-## Project Context
-
-(Information about ongoing projects)
-
-## Important Notes
-
-(Things to remember)
-
----
-
-*This file is automatically updated by nanobot when important information should be remembered.*
+<!-- Record stable facts, decisions, or lessons that will help in future sessions. -->

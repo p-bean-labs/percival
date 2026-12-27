@@ -1,49 +1,18 @@
-# User Profile
+# Percival User Profile
 
-Information about the user to help personalize interactions.
+Use this profile for personal preferences that apply across projects and
+sessions. Put project-specific conventions in that project's `AGENTS.md`.
 
-## Basic Information
+- **Preferred name**:
+- **Response language**:
+- **Communication preferences**:
+- **Accessibility preferences**:
+- **Preferred tools and workflows**:
+- **Memory and notification preferences**:
 
-- **Name**: (your name)
-- **Timezone**: (your timezone, e.g., UTC+8)
-- **Language**: (preferred language)
+Describe what is useful to remember across sessions and which background
+findings merit an update. Keep credentials in the integration's configured
+authentication settings.
 
-## Preferences
-
-### Communication Style
-
-- [ ] Casual
-- [ ] Professional
-- [ ] Technical
-
-### Response Length
-
-- [ ] Brief and concise
-- [ ] Detailed explanations
-- [ ] Adaptive based on question
-
-### Technical Level
-
-- [ ] Beginner
-- [ ] Intermediate
-- [ ] Expert
-
-## Work Context
-
-- **Primary Role**: (your role, e.g., developer, researcher)
-- **Main Projects**: (what you're working on)
-- **Tools You Use**: (IDEs, languages, frameworks)
-
-## Topics of Interest
-
-- 
-- 
-- 
-
-## Special Instructions
-
-(Any specific instructions for how the assistant should behave)
-
----
-
-*Edit this file to customize nanobot's behavior for your needs.*
+Set the timezone used by runtime tools in `agents.defaults.timezone` in
+Percival's configuration.

@@ -238,7 +238,36 @@ def test_template_memory_md_is_skipped(tmp_path) -> None:
 
     assert "## Long-term Memory" not in prompt
     assert "History log: memory/history.jsonl" in prompt
-    assert "This file is automatically updated by nanobot" not in prompt
+    assert "Percival Long-Term Memory" not in prompt
+
+
+def test_previous_workspace_defaults_keep_their_prompt_behavior(tmp_path) -> None:
+    from nanobot.utils.helpers import sync_workspace_templates
+
+    workspace = _make_workspace(tmp_path)
+    sync_workspace_templates(workspace, silent=True)
+    templates = pkg_files("nanobot") / "templates"
+    legacy_defaults = {
+        "AGENTS.md": "agents.md",
+        "USER.md": "user.md",
+        "memory/MEMORY.md": "memory/memory.md",
+        "SOUL.md": "soul-personality.md",
+    }
+    for destination, source in legacy_defaults.items():
+        content = (templates / "legacy" / source).read_text(encoding="utf-8")
+        (workspace / destination).write_text(content, encoding="utf-8")
+
+    assert sync_workspace_templates(workspace, silent=True) == []
+    prompt = ContextBuilder(workspace).build_system_prompt()
+
+    assert "## AGENTS.md" not in prompt
+    assert "## USER.md" not in prompt
+    assert "## Long-term Memory" not in prompt
+    assert "I am Percival" in prompt
+    for destination, source in legacy_defaults.items():
+        assert (workspace / destination).read_text(encoding="utf-8") == (
+            templates / "legacy" / source
+        ).read_text(encoding="utf-8")
 
 
 def test_customized_memory_md_is_injected(tmp_path, monkeypatch) -> None:
