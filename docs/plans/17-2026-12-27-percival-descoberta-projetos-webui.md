@@ -1,0 +1,70 @@
+# Percival 17 — Descobrir projetos de ~/Work no seletor WebUI
+
+**Data** 2026-12-27 · **Estado** proposto · **Alvo inicial** WebUI com gateway Percival, incluindo a instalação Docker Linux x86-64
+
+Um subdiretório imediato elegível da raiz de projetos deve aparecer no seletor, mesmo quando foi
+criado no host e ainda não tem sessão. A seleção inicia o chat no escopo escolhido e mantém o
+agrupamento de sessões existente. Chats sem escolha continuam no workspace operacional, conforme o
+Plano 11. A entrega reaproveita o bind `~/Work` → `/home/nanobot/Work` e a configuração instalada.
+[Issue confirmada](../issues/2026-12-27-webui-diretorio-projetos-nao-e-padrao-e-subdiretorios-nao-viram-projetos.md)
+· [Plano 11](closed/11-2026-12-13-percival-broker-token-install.md#decisões-e-limites) ·
+[Ordem de execução](14-2026-12-27-percival-inicializacao-memoria-nativa.md#ordem-de-execução)
+
+## Fase 1 — Descoberta no gateway
+
+- [ ] **1.1 · Expor a capacidade opcional.** Estender a API autenticada de workspaces, reutilizando
+  `resolve_project_root()` e o contexto de configuração do gateway. Escolher o contrato de
+  listagem que permita consulta ao abrir o seletor sem carregar o inventário no bootstrap de
+  todos os clientes. Manter a seleção manual e o escopo padrão quando a capacidade estiver
+  ausente. Sessões sem permissão de selecionar projeto não recebem nomes nem caminhos da raiz.
+  [Contrato do cliente](../../nanobot/webui/client_contract.py) ·
+  [Controlador](../../nanobot/webui/workspaces.py) ·
+  [Raiz efetiva](../../nanobot/config/project_root.py)
+- [ ] **1.2 · Enumerar diretórios elegíveis.** Listar apenas os filhos imediatos reais da raiz,
+  incluindo pastas criadas fora do Percival. Retornar os metadados mínimos para o seletor, com
+  ordenação, resposta limitada e paginação ou sinal de truncamento. Excluir symlinks e tratar
+  raiz vazia, desativada ou inacessível com diagnósticos próprios. Aplicar o limite a partir do
+  gateway. A listagem deve ler diretórios sem criar registro de projeto, escanear conteúdo ou
+  sair da raiz.
+- [ ] **1.3 · Revalidar a escolha.** Reutilizar a autoridade que valida o escopo e o modo de acesso.
+  Ao selecionar um resultado da lista e ao aplicar o escopo ao chat, garantir que a pasta
+  escolhida ainda é um filho elegível. Se tiver sido removida ou substituída por um link, pedir
+  nova seleção, preservando o rascunho. A descoberta concede leitura de nomes para a seleção
+  autorizada. O acesso a arquivos e a execução continuam sujeitos à política da sessão.
+  [Validação de escopos](../../nanobot/security/workspace_access.py) ·
+  [Guia de segurança do workspace](../../.agent/security.md)
+
+## Fase 2 — Seletor do compositor
+
+- [ ] **2.1 · Buscar ao abrir e exibir o estado.** Reusar o seletor existente. Mostrar os diretórios
+  em **Projetos**, distinguindo o estado vazio, indisponível ou truncado. Atualizar ao reabrir,
+  e descartar respostas obsoletas ao trocar de host ou sair da sessão. A seleção deve dar
+  feedback imediato e suportar os controles atuais de teclado.
+- [ ] **2.2 · Preservar os caminhos existentes.** Manter **Default workspace**, o campo manual e o
+  picker nativo quando autorizado. Explicar no campo manual que o caminho e `~` são resolvidos
+  no gateway. Documentar o mapeamento Docker de `~/Work`. A primeira mensagem persiste
+  `workspace_scope.project_path` pelo fluxo atual e o sidebar agrupa a sessão pelo mesmo valor.
+  Preservar sessões já vinculadas a outros caminhos e a criação por `create_project`.
+  [Compositor](../../webui/src/components/thread/WorkspaceControls.tsx) ·
+  [Índice de sessões](../../nanobot/webui/session_list_index.py) ·
+  [Uso de workspace](../use/webui.md#workspace-and-access)
+
+## Fase 3 — Aceite e evidência
+
+- [ ] **3.1 · Testar a autoridade do gateway.** Exercitar raiz válida, ausente e inacessível, lista
+  vazia ou truncada, sessão sem autorização de seleção e escolha que ficou obsoleta. Conferir a
+  exclusão de arquivos comuns e symlinks, contenção e preservação do modo de acesso. Testar o
+  comportamento de host e cliente suportados sem a capacidade nova.
+  [Testes de workspaces](../../tests/utils/test_webui_workspaces.py) ·
+  [Guia de compatibilidade WebUI](../../.agent/review-guide.md)
+- [ ] **3.2 · Exercitar o fluxo instalado.** Criar `~/Work/exemplo` no host descartável, abrir o
+  seletor e escolher a pasta sem sessão anterior. Enviar a primeira mensagem, verificar o escopo
+  efetivo dentro do bind e conferir o agrupamento após recarregar. Remover uma pasta entre
+  listagem e seleção e verificar o erro com rascunho preservado. Testar também chat sem projeto,
+  caminho manual e troca de host durante a listagem.
+  [Testes do compositor](../../webui/src/tests/thread-composer.test.tsx)
+- [ ] **3.3 · Registrar o aceite.** Atualizar o guia WebUI e o README com o comportamento validado.
+  Rodar os checks do gateway e da WebUI afetados. Referenciar a evidência do bind do Plano 11
+  quando a receita e o contrato de montagem permanecerem aplicáveis. Se a candidata de
+  distribuição for compartilhada, usar o mesmo registro de SHA, digest e ensaio do
+  [Plano 14](14-2026-12-27-percival-inicializacao-memoria-nativa.md#fase-3--aceite-e-evidência).
