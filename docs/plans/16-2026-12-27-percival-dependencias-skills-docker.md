@@ -29,19 +29,21 @@ quatro skills, com meta de reduzir o catálogo de fábrica de 24 para 16 entrada
 
 ## Fase 2 — Qualificar summarize no Linux
 
+Bill aprovou manter `summarize` fora da próxima imagem padrão enquanto o ensaio estiver
+pendente. A candidata pode avançar com os três CLIs do Debian. O catálogo deve indicar a
+indisponibilidade da skill nesse perfil com base na política e nas checagens do gateway.
+A inclusão em uma imagem padrão depende de decisão posterior com os resultados do ensaio.
+
 - [ ] **2.1 · Medir a opção upstream.** Montar artefato experimental com `@steipete/summarize` e a
   árvore de dependências fixados, usando Node.js 24 ou superior conforme a versão selecionada.
-  Verificar versão, extração de arquivo local sintético e resumo com um provedor de teste. Medir
-  impacto na imagem, incluir dependências de mídia apenas para os fluxos oferecidos e levantar
-  avisos de licença, SBOM e scan do candidato.
+  Verificar a versão e começar pela extração de texto de um PDF sintético e de legendas de um
+  vídeo de teste que já as disponibilize. Medir o impacto na imagem e levantar avisos de
+  licença, SBOM e scan do artefato experimental.
   [Documentação upstream](https://summarize.sh/docs/install.html)
-- [ ] **2.2 · Registrar o alcance da skill.** Recomendar incluir o CLI se o caso mínimo de extração
-  e resumo passar e Bill aceitar o impacto medido. Se a inclusão for adiada, mostrar
-  explicitamente a indisponibilidade no perfil Docker e registrar a funcionalidade pendente. A
-  decisão sobre summarize pode ser tomada separadamente da entrega dos três CLIs do Debian. A
-  disponibilidade exibida deve vir da configuração efetiva e das checagens do gateway. Se a
-  decisão ficar pendente, a candidata das outras entregas indica summarize como indisponível
-  nesse perfil até a inclusão ser aceita e verificada.
+- [ ] **2.2 · Registrar os resultados e decidir o alcance.** Usar as provas de extração e as
+  medições para decidir sobre a inclusão com Bill. Qualificar separadamente transcrição de áudio
+  e resumo pelo próprio CLI se esses fluxos entrarem no escopo. Para resumo, verificar um
+  provedor de teste. Incluir dependências de mídia apenas para os fluxos oferecidos.
 
 ## Fase 3 — Catálogo e orientação de credenciais
 
@@ -100,8 +102,8 @@ independente, documentar o comportamento da revisão que será empacotada.
 
 - [ ] Validar disponibilidade, versão e execução de `curl`, `tmux` e `gh` no runtime da candidata.
   Exercitar consulta meteorológica de leitura, sessão tmux descartável com socket privado em
-  `/tmp` e chamada autenticada de leitura com `gh`. Registrar o estado e as provas da decisão
-  sobre summarize.
+  `/tmp` e chamada autenticada de leitura com `gh`. Enquanto o ensaio de `summarize` estiver
+  pendente, confirmar sua ausência na imagem padrão e a orientação correspondente no catálogo.
 - [ ] Exercitar API e Catálogo para skill disponível, binário ausente e instalação nativa. Testar a
   apresentação com gateway anterior e após troca de host. Rodar os testes afetados de
   [carregamento](../../tests/agent/test_skills_loader.py),

@@ -31,13 +31,10 @@ com os cenários específicos de cada entrega. Candidatas independentes seguem o
 
 ## Decisão de produto
 
-Recomendar o provisionamento de CM e AK na instalação nova do perfil padrão com `kg.mode=native` e
-raízes padrão sob o workspace operacional. A decisão de Bill cobre a chamada automática de
-inicialização e seu efeito na ativação. A opção recomendada exige ambos os bundles prontos para
-concluir a etapa de KG de uma instalação nova. Falha em apenas um deve identificar o bundle e deixar
-a tentativa retomável. Se Bill escolher manter KG opcional, a ativação conclui com o estado de cada
-bundle, e o operador usa o CLI para inicializá-los. A correção da leitura, da escrita e do
-diagnóstico pode avançar com qualquer escolha.
+Bill aprovou o provisionamento automático de CM e AK em instalações novas do perfil padrão com
+`kg.mode=native` e raízes padrão sob o workspace operacional. A etapa de KG exige os dois bundles
+prontos antes da ativação. Se um falhar, identificar o bundle e manter a tentativa retomável.
+O grafo pode permanecer pendente.
 
 Na adoção, na atualização, em instalações existentes e em raízes personalizadas, o instalador
 diagnostica KG em modo somente leitura. A única retomada elegível para provisionamento automático
@@ -83,11 +80,11 @@ segue sua própria resolução de raízes. [Guia de migração KG](../kg-migrati
   imagem pinada, ambiente, configuração, binds pertinentes e UID/GID efetivos da candidata.
   Montar os binds somente para leitura e evitar o entrypoint que exige estado gravável.
   Consumir o resultado estruturado do produto e informar cada bundle no resumo. Ausência,
-  indisponibilidade ou erro de diagnóstico são informativos nos perfis de somente leitura
-  e na opção KG facultativo. O gate de saúde do core e a recuperação conservam seus contratos.
-- [ ] **2.2 · Implementar a política escolhida.** Se Bill aprovar o provisionamento, executar
-  somente no fluxo de instalação nova com as duas raízes padrão sem overrides e contidas no bind
-  de estado após resolução. Registrar a elegibilidade antes de criar a configuração, pois
+  indisponibilidade ou erro de diagnóstico são informativos nos fluxos de somente leitura para
+  KG. O gate de saúde do core e a recuperação conservam seus contratos.
+- [ ] **2.2 · Provisionar CM e AK no perfil padrão.** Executar somente em instalação nova com
+  `kg.mode=native` e as duas raízes padrão sem overrides e contidas no bind de estado após
+  resolução. Registrar a elegibilidade antes de criar a configuração, pois
   `config.json` já existe na próxima execução. Na retomada, exigir que o registro comprove a
   mesma instalação nova e revalidar as condições atuais. Inicializar cada raiz ausente com a
   rotina do produto e preservar a já pronta. Uma raiz parcial exige reconciliação explícita.
@@ -111,7 +108,7 @@ segue sua própria resolução de raízes. [Guia de migração KG](../kg-migrati
   validar os assets se a SPA mudar. [Testes HTTP](../../tests/kg/test_gateway_f6.py) ·
   [Testes do CLI](../../tests/kg/test_cli_kg.py)
 - [ ] **3.2 · Ensaiar instalação e retomada.** Em ambiente descartável, usando a combinação
-  candidata, verificar a instalação nova conforme a decisão de Bill, a atualização com dados
+  candidata, verificar a instalação nova do perfil padrão, a atualização com dados
   anteriores, adoção, modos `mcp` e `both`, raízes personalizadas e falha de diagnóstico.
   No perfil com provisionamento, interromper entre CM e AK e retomar a mesma instalação.
   Exercitar também a recusa de uma raiz parcial. Na ativação bem-sucedida, conferir prontidão
