@@ -1,11 +1,12 @@
-# Percival 16 — Provisionar as dependências das skills na imagem Docker
+# Percival 16 — Provisionar dependências na imagem Docker e consolidar skills
 
 **Data** 2026-12-27 · **Estado** proposto · **Alvo inicial** imagem Linux x86-64
 
 Resolver as dependências ausentes de `weather`, `tmux`, `github` e `summarize` de acordo com o
 perfil da imagem. O catálogo deve orientar a instalação de modo compatível com o ambiente do
 gateway. A baseline da distribuição 0.2.5 tem os quatro CLIs ausentes e a WebUI oferece comandos de
-pacote incompatíveis com a raiz somente leitura.
+pacote incompatíveis com a raiz somente leitura. Consolidar também os 12 guias de CM e AK em
+quatro skills, com meta de reduzir o catálogo de fábrica de 24 para 16 entradas.
 [Issue confirmada](../issues/2026-12-27-skills-dependencias-cli-ausentes-imagem-docker.md) ·
 [Ordem de execução](14-2026-12-27-percival-inicializacao-memoria-nativa.md#ordem-de-execução)
 
@@ -15,12 +16,13 @@ pacote incompatíveis com a raiz somente leitura.
   o stage `runtime` usa. Instalar no stage final e provar os comandos realmente usados nas
   skills. Somente incluir dependências adicionais que os fluxos executem. Se a versão Debian de
   um CLI não atender a um fluxo suportado, registrar o comando incompatível e qualificar uma
-  origem pinada com a revisão de proveniência aplicável. O `gh` do host continua responsável
-  pela atestação do instalador. [Dockerfile](../../Dockerfile) ·
+  origem pinada com a revisão de proveniência aplicável. O `gh` do host continua verificando
+  a atestação do instalador. [Dockerfile](../../Dockerfile) ·
   [Pré-requisitos da instalação](../../README.md#dependencies)
 - [ ] **1.2 · Verificar o contrato no runtime.** Usar o carregador para verificar os requisitos
   declarados das skills que a imagem anuncia como suportadas. Aplicar a checagem na imagem final
-  com o usuário, `PATH` e dependências efetivos. Modelar explicitamente as indisponibilidades
+  com o usuário, `PATH` e dependências efetivos. Checar também a execução pelo caminho normal
+  das skills no gateway, com a política de execução efetiva. Modelar as indisponibilidades
   previstas no perfil. Demonstrar que a remoção de um executável suportado reprova a checagem.
   Preservar execução sem root, raiz somente leitura e `/tmp` gravável para uso temporário.
   [Carregador de skills](../../nanobot/agent/skills.py) · [Compose](../../docker-compose.yml)
@@ -37,15 +39,19 @@ pacote incompatíveis com a raiz somente leitura.
   e resumo passar e Bill aceitar o impacto medido. Se a inclusão for adiada, mostrar
   explicitamente a indisponibilidade no perfil Docker e registrar a funcionalidade pendente. A
   decisão sobre summarize pode ser tomada separadamente da entrega dos três CLIs do Debian. A
-  disponibilidade exibida deve vir da configuração efetiva e das checagens do gateway.
+  disponibilidade exibida deve vir da configuração efetiva e das checagens do gateway. Se a
+  decisão ficar pendente, a candidata das outras entregas indica summarize como indisponível
+  nesse perfil até a inclusão ser aceita e verificada.
 
 ## Fase 3 — Catálogo e orientação de credenciais
 
 - [ ] **3.1 · Ajustar a API e a WebUI.** Usar a política efetiva de instalação do gateway
   selecionado para sinalizar “requer uma imagem do gateway com este executável” nas instalações
-  Docker de dependências fixas. Suprimir os comandos de pacote que o perfil não suporta. Manter
-  as opções aplicáveis em instalação nativa. Tratar o sinal como extensão compatível e testar a
-  ausência dessa informação em hosts anteriores.
+  Docker de dependências fixas. Verificar o reuso do sinal já declarado pela imagem,
+  `NANOBOT_RUNTIME_PACKAGE_INSTALL=0`, como fonte da política no gateway. Suprimir os comandos
+  de pacote que o perfil não suporta. Manter as opções aplicáveis em instalação nativa e definir
+  a apresentação compatível quando o host anterior omitir o sinal. Distinguir a disponibilidade
+  do binário do estado da credencial quando esse diagnóstico estiver disponível.
   [API de skills](../../nanobot/webui/skills_api.py) ·
   [Catálogo](../../webui/src/components/settings/SkillsCatalogSettings.tsx) ·
   [Compatibilidade WebUI](../../.agent/review-guide.md)
@@ -55,7 +61,42 @@ pacote incompatíveis com a raiz somente leitura.
   suportado no gateway, com escopo explícito e sem gravar segredos em builds, documentação ou
   logs. Orientar as rotas suportadas em [Skills na WebUI](../use/webui.md#skills).
 
-## Fase 4 — Aceite e evidência
+## Fase 4 — Consolidar as skills de memória e conhecimento
+
+A consolidação pode avançar em paralelo às fases de Docker e WebUI e independe da decisão sobre
+`summarize`. Se o [Plano 14](14-2026-12-27-percival-inicializacao-memoria-nativa.md) entrar na mesma
+candidata, alinhar os guias ao contrato de prontidão entregue para CM e AK. Em candidata
+independente, documentar o comportamento da revisão que será empacotada.
+
+| Skill proposta | Entradas atuais | Fluxo |
+| --- | --- | --- |
+| `kg-link` | `cm-link`, `ak-link` | Regra comum para escolher relações, com ferramentas e limites de cada bundle. |
+| `cm-notes` | `cm-overview`, `cm-notes-write`, `cm-capture-session` | Orientação, busca, escrita segura de notas e fechamento da sessão. |
+| `ak-sources` | `ak-onboard-source`, `ak-atomize`, `ak-commit-policy` | Ingestão de fontes novas, retomada de extração e cuidados com armazenamento e backup. |
+| `kg-maintenance` | `cm-audit-health`, `ak-audit-health`, `cm-rebuild-graph`, `ak-rebuild-graph` | Diagnóstico por bundle e reconstrução autorizada do grafo quando necessária. |
+
+- [ ] **4.1 · Levantar o contrato dos nomes atuais.** Inventariar referências em documentação,
+  instruções, testes e superfícies do catálogo. Verificar a resolução de `$skill-name`, as
+  preferências de desativação por nome e a precedência das skills do workspace e dos plugins.
+  Definir a transição dos nomes antigos a partir desse levantamento. Os aliases de CLI Apps do
+  carregador atual vinculam a desativação de um alias à do nome canônico. Antes de remover
+  os guias antigos, definir como manter a invocação explícita, a precedência e as preferências
+  por fluxo quando vários nomes convergem. Incluir a desativação parcial no aceite. Se a
+  transição ainda não preservar esses contratos, adiar a remoção das entradas afetadas.
+  [Carregador de skills](../../nanobot/agent/skills.py) ·
+  [Testes de descoberta KG](../../tests/kg/test_f9_skills.py)
+- [ ] **4.2 · Consolidar os guias em sequência.** Começar por `kg-link`, centralizando a precedência
+  das relações e preservando as restrições de cada bundle. Em seguida, consolidar `cm-notes` e
+  `ak-sources`, preservando a proteção contra sobrescrita em CM, a deduplicação e a retomada
+  por trecho em AK e as instruções de backup dos binários. Fechar com `kg-maintenance`,
+  distinguindo inspeção de reconstrução e conferindo a raiz selecionada antes de escrever.
+  Atualizar referências internas, inclusive o prompt empacotado de capacidades, e aplicar a
+  transição definida em 4.1. Preservar instruções personalizadas e reaproveitar a resolução
+  compatível para referências antigas. O escopo é a orientação empacotada. As ferramentas
+  nativas, os formatos dos bundles e a skill `memory` de busca no histórico de conversas
+  conservam seus contratos. [Prompt de capacidades](../../nanobot/templates/agent/capabilities.md)
+
+## Fase 5 — Aceite e evidência
 
 - [ ] Validar disponibilidade, versão e execução de `curl`, `tmux` e `gh` no runtime da candidata.
   Exercitar consulta meteorológica de leitura, sessão tmux descartável com socket privado em
@@ -66,7 +107,16 @@ pacote incompatíveis com a raiz somente leitura.
   [carregamento](../../tests/agent/test_skills_loader.py),
   [API](../../tests/webui/test_skills_api.py) e
   [WebUI](../../webui/src/tests/app-layout.test.tsx).
-- [ ] Registrar os pacotes e as versões resolvidas, SHA, digest, plataforma, SBOM e scan da imagem.
+- [ ] Verificar na candidata da consolidação completa as quatro skills consolidadas e as 16
+  entradas visíveis de fábrica com workspace limpo, sem plugins e contando também as
+  indisponíveis. Conferir a transição definida em 4.1, incluindo descoberta, invocação
+  explícita, desativação parcial e precedência. Ajustar as expectativas de
+  [descoberta KG](../../tests/kg/test_f9_skills.py) e [CM](../../tests/kg/test_cm_enrich.py).
+  Em bundles descartáveis, verificar os comandos documentados e os fluxos de escrita de nota,
+  retomada por trecho, linkagem e diagnóstico com reconstrução quando autorizada. Conferir a
+  presença dos guias e de suas referências na imagem final durante o mesmo ensaio da candidata.
+- [ ] Registrar os pacotes e as versões resolvidas, SHA, digest, plataforma, SBOM e triagem
+  do scan da imagem.
   Se a candidata for integrada às outras entregas, anexar a evidência ao registro compartilhado
   e repetir apenas os checks afetados.
   [Evidência da candidata](14-2026-12-27-percival-inicializacao-memoria-nativa.md#fase-3--aceite-e-evidência)

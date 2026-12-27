@@ -13,33 +13,40 @@ Plano 11. A entrega reaproveita o bind `~/Work` → `/home/nanobot/Work` e a con
 ## Fase 1 — Descoberta no gateway
 
 - [ ] **1.1 · Expor a capacidade opcional.** Estender a API autenticada de workspaces, reutilizando
-  `resolve_project_root()` e o contexto de configuração do gateway. Escolher o contrato de
+  `resolve_project_root()` e o contexto de configuração do gateway. Anunciar a descoberta
+  como capacidade opcional no protocolo em uso. Escolher o contrato de
   listagem que permita consulta ao abrir o seletor sem carregar o inventário no bootstrap de
   todos os clientes. Manter a seleção manual e o escopo padrão quando a capacidade estiver
-  ausente. Sessões sem permissão de selecionar projeto não recebem nomes nem caminhos da raiz.
+  ausente. Aplicar a autorização de seleção do gateway antes de consultar a raiz, inclusive
+  quando a rota for chamada diretamente. Sessões sem essa autorização não recebem nomes,
+  caminhos ou diagnósticos que exponham a raiz.
   [Contrato do cliente](../../nanobot/webui/client_contract.py) ·
   [Controlador](../../nanobot/webui/workspaces.py) ·
   [Raiz efetiva](../../nanobot/config/project_root.py)
 - [ ] **1.2 · Enumerar diretórios elegíveis.** Listar apenas os filhos imediatos reais da raiz,
   incluindo pastas criadas fora do Percival. Retornar os metadados mínimos para o seletor, com
-  ordenação, resposta limitada e paginação ou sinal de truncamento. Excluir symlinks e tratar
-  raiz vazia, desativada ou inacessível com diagnósticos próprios. Aplicar o limite a partir do
-  gateway. A listagem deve ler diretórios sem criar registro de projeto, escanear conteúdo ou
-  sair da raiz.
+  ordenação, resposta limitada e paginação ou sinal de truncamento. Excluir symlinks antes
+  de resolver o caminho e distinguir raiz válida sem projetos, desativada, ausente e
+  inacessível conforme o diagnóstico efetivo. Aplicar o limite no gateway. A listagem deve
+  ler diretórios sem criar registro de projeto, escanear conteúdo ou sair da raiz.
 - [ ] **1.3 · Revalidar a escolha.** Reutilizar a autoridade que valida o escopo e o modo de acesso.
-  Ao selecionar um resultado da lista e ao aplicar o escopo ao chat, garantir que a pasta
-  escolhida ainda é um filho elegível. Se tiver sido removida ou substituída por um link, pedir
-  nova seleção, preservando o rascunho. A descoberta concede leitura de nomes para a seleção
-  autorizada. O acesso a arquivos e a execução continuam sujeitos à política da sessão.
+  Identificar a escolha oriunda da lista no fluxo de seleção e na aplicação ao chat. Nesses
+  pontos o gateway revalida a raiz efetiva e confirma que o filho original continua elegível
+  antes de normalizar o caminho. Se a raiz mudar ou a pasta for removida ou substituída por
+  link, retornar um erro acionável, preservar o rascunho e impedir o envio para outro escopo.
+  A seleção manual e as sessões já vinculadas seguem o contrato vigente. A descoberta concede
+  leitura de nomes para a seleção autorizada. O acesso a arquivos e a execução continuam
+  sujeitos à política da sessão.
   [Validação de escopos](../../nanobot/security/workspace_access.py) ·
   [Guia de segurança do workspace](../../.agent/security.md)
 
 ## Fase 2 — Seletor do compositor
 
 - [ ] **2.1 · Buscar ao abrir e exibir o estado.** Reusar o seletor existente. Mostrar os diretórios
-  em **Projetos**, distinguindo o estado vazio, indisponível ou truncado. Atualizar ao reabrir,
-  e descartar respostas obsoletas ao trocar de host ou sair da sessão. A seleção deve dar
-  feedback imediato e suportar os controles atuais de teclado.
+  em **Projetos**, distinguindo o estado vazio, indisponível ou truncado. Atualizar ao
+  reabrir e descartar resultados de consultas anteriores ao trocar de host, encerrar a sessão
+  ou abrir uma consulta mais recente. A seleção deve dar feedback imediato e suportar os
+  controles atuais de teclado.
 - [ ] **2.2 · Preservar os caminhos existentes.** Manter **Default workspace**, o campo manual e o
   picker nativo quando autorizado. Explicar no campo manual que o caminho e `~` são resolvidos
   no gateway. Documentar o mapeamento Docker de `~/Work`. A primeira mensagem persiste
@@ -52,16 +59,19 @@ Plano 11. A entrega reaproveita o bind `~/Work` → `/home/nanobot/Work` e a con
 ## Fase 3 — Aceite e evidência
 
 - [ ] **3.1 · Testar a autoridade do gateway.** Exercitar raiz válida, ausente e inacessível, lista
-  vazia ou truncada, sessão sem autorização de seleção e escolha que ficou obsoleta. Conferir a
-  exclusão de arquivos comuns e symlinks, contenção e preservação do modo de acesso. Testar o
-  comportamento de host e cliente suportados sem a capacidade nova.
+  vazia ou truncada, raiz desativada, chamada direta sem autorização de seleção e escolha
+  obsoleta, inclusive entre a seleção e a primeira mensagem. Conferir a exclusão de arquivos
+  comuns e symlinks, contenção e preservação do modo de acesso. Testar clientes e hosts com e
+  sem a capacidade nova no intervalo suportado do protocolo.
   [Testes de workspaces](../../tests/utils/test_webui_workspaces.py) ·
   [Guia de compatibilidade WebUI](../../.agent/review-guide.md)
 - [ ] **3.2 · Exercitar o fluxo instalado.** Criar `~/Work/exemplo` no host descartável, abrir o
   seletor e escolher a pasta sem sessão anterior. Enviar a primeira mensagem, verificar o escopo
   efetivo dentro do bind e conferir o agrupamento após recarregar. Remover uma pasta entre
   listagem e seleção e verificar o erro com rascunho preservado. Testar também chat sem projeto,
-  caminho manual e troca de host durante a listagem.
+  caminho manual, troca de host durante a listagem e remoção entre a seleção e o envio. Em
+  candidata compartilhada com o Plano 14, usar a mesma sessão de projeto para verificar a
+  resolução KG do turno, mantendo a prova do p-brain no workspace operacional.
   [Testes do compositor](../../webui/src/tests/thread-composer.test.tsx)
 - [ ] **3.3 · Registrar o aceite.** Atualizar o guia WebUI e o README com o comportamento validado.
   Rodar os checks do gateway e da WebUI afetados. Referenciar a evidência do bind do Plano 11

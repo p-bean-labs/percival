@@ -6,21 +6,25 @@ O perfil publicado permite ativar o gateway sem broker. Nesse caso, a WebUI exib
 acionado em falhas de implantação. Esta entrega torna a ausência prevista reconhecível, mantém
 acionáveis as falhas reais e conserva o acesso às definições já salvas.
 [Issue confirmada](../issues/2026-12-27-instalador-broker-mcp-docker-ausente.md) ·
-[Decisão do Plano 11](closed/11-2026-12-13-percival-broker-token-install.md#decisões-e-limites)
+[Decisão do Plano 11](closed/11-2026-12-13-percival-broker-token-install.md#decisões-e-limites) ·
+[Ordem de execução](14-2026-12-27-percival-inicializacao-memoria-nativa.md#ordem-de-execução)
 
 ## Fase 1 — Sinalizar o perfil efetivo no gateway
 
 - [ ] **1.1 · Definir a origem da expectativa do broker.** Usar informação explícita da receita do
-  gateway para reconhecer o perfil publicado sem broker e o overlay com broker previsto.
-  Instalações anteriores sem essa informação recebem diagnóstico neutro. Separar essa
-  expectativa do estado observado e da configuração salva. Uma receita sem sidecar e uma
-  integração externa em funcionamento podem coexistir. Um token legível permite o probe
-  existente e a resposta autenticada continua sendo a fonte de prontidão.
+  gateway para reconhecer o perfil publicado sem sidecar e o overlay local que espera um broker.
+  Declarar a expectativa nas respectivas fontes da receita. Sem a declaração, a expectativa é
+  desconhecida e a interface ainda mostra o resultado observado. Servidores salvos seguem
+  visíveis como configuração. Mesmo em receita sem sidecar, um token válido na checagem local
+  permite o probe existente. A resposta autenticada com prontidão confirmada prevalece na
+  apresentação e pode indicar uma integração externa em funcionamento.
 - [ ] **1.2 · Expor estados compatíveis.** Acrescentar informação ao payload da listagem sem
-  invalidar os estados existentes. Distinguir ausência esperada de falha por token ausente em
-  perfil que espera o broker, token recusado, transporte indisponível e broker pronto. O
-  diagnóstico nunca inclui o conteúdo do token. Conservar a autenticação da lista, o CAS e o
-  consentimento das mutações já protegidas.
+  invalidar os estados existentes. Aplicar o rótulo de ausência esperada ao caso
+  `token-missing` da receita que declara ausência de sidecar. Distinguir token ausente quando
+  o broker é esperado, erro na validação local do arquivo, recusa da credencial pelo broker,
+  transporte indisponível, broker respondendo sem prontidão e broker pronto. O diagnóstico
+  usa motivos normalizados e preserva a autenticação da lista, o CAS e o consentimento das
+  mutações já protegidas.
   [Cliente do broker](../../nanobot/mcp_docker/client.py) ·
   [Serviço](../../nanobot/mcp_docker/service.py) ·
   [Rotas](../../nanobot/webui/settings_routes.py)
@@ -34,11 +38,12 @@ acionáveis as falhas reais e conserva o acesso às definições já salvas.
 ## Fase 2 — Alinhar instalador e documentação
 
 - [ ] **2.1 · Ajustar a fonte da receita.** Em `positronic-bean-IaC`, declarar a expectativa do
-  perfil na receita do gateway e usar o resultado do `check-token` que a etapa protegida já
-  executa. Na saída do instalador, informar a disponibilidade prevista do broker junto do
-  resultado do core. Conservar a ativação com token ausente e a recusa quando o token presente
-  falha a validação. Se houver registro persistido, guardar só os estados normalizados e validar
-  a leitura de registros anteriores. Reusar a apresentação do
+  perfil na receita do gateway e aproveitar o resultado do `check-token` da etapa protegida,
+  antes da inicialização do estado. No resumo do instalador, informar a expectativa da receita
+  e o resultado da validação local do arquivo. A prontidão observada vem do diagnóstico do
+  gateway. Conservar a política do perfil publicado que permite ativação com token ausente
+  e recusa a ativação quando a validação local falha. Usar estados normalizados na saída.
+  Reusar a apresentação do
   [Plano 14](14-2026-12-27-percival-inicializacao-memoria-nativa.md#fase-2--instalação-e-p-brain)
   se ambas as entregas alterarem o resumo da instalação.
 - [ ] **2.2 · Ensinar os perfis suportados.** Atualizar as instruções da distribuição e o guia da
@@ -51,8 +56,10 @@ acionáveis as falhas reais e conserva o acesso às definições já salvas.
 
 ## Fase 3 — Aceite e evidência
 
-- [ ] **3.1 · Validar API e UI.** Testar distribuição padrão sem token, perfil configurado com token
-  ausente, token recusado, transporte indisponível e resposta autenticada de broker pronto.
+- [ ] **3.1 · Validar API e UI.** Testar distribuição padrão sem token, perfil sem expectativa
+  declarada, perfil com sidecar previsto e token ausente, validação local recusada, recusa
+  pelo broker, transporte indisponível, resposta sem prontidão e resposta autenticada de broker
+  pronto, inclusive em receita sem sidecar.
   Preservar a visibilidade dos servidores salvos e os controles de autenticação e autorização.
   Exercitar clientes e hosts de versões suportadas entre si. Uma fixture de broker pronto prova
   a reação da UI e da API. [Testes do token](../../tests/mcp_docker/test_broker_token.py) ·
@@ -60,8 +67,9 @@ acionáveis as falhas reais e conserva o acesso às definições já salvas.
   [Testes da WebUI](../../webui/src/tests/mcp-containers.test.tsx) ·
   [Contrato de compatibilidade](../../.agent/review-guide.md)
 - [ ] **3.2 · Ensaiar a instalação candidata.** Provar ativação do core sem token e orientação
-  correspondente no painel. Provar recusa de um token inválido preservando seus bytes e
-  permissões, e retomada/rollback conforme o caminho que tiver mudado. Reusar os resultados
+  correspondente no painel. Provar que um token localmente inválido causa recusa antes de
+  preparar o workspace ou inicializar KG, preservando bytes e permissões do arquivo. Exercitar
+  retomada ou rollback conforme o caminho que tiver mudado. Reusar os resultados
   anteriores das regras de UID/GID onde a regra e as entradas forem as mesmas. Identificar a
   combinação no registro de candidata do
   [Plano 14](14-2026-12-27-percival-inicializacao-memoria-nativa.md#fase-3--aceite-e-evidência)

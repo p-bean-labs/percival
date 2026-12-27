@@ -8,13 +8,13 @@ scripts podem conservar os mesmos bytes. Uma correção distribuída apenas no
 instalador também usa uma versão nova. Durante o desenvolvimento, ensaie a
 candidata localmente. A publicação depende da decisão de Bill para a versão.
 
-O [Plano 10](../10-2026-12-11-percival-user-machine-install.md) entregou a
+O [Plano 10](../closed/10-2026-12-11-percival-user-machine-install.md) entregou a
 instalação Docker na máquina do usuário. O
 [Plano 02 da IaC](../../../../positronic-bean-IaC/docs/plans/02-percival-instalacao-maquina-usuario.md#aceite-e-registro-por-release)
 mantém a ficha canônica de cada tag. Esta tarefa conduz o ciclo seguinte e
 aponta para essa ficha. Mudanças no contrato do instalador entram primeiro no
 plano de produto que as define, como o
-[Plano 11 para token MCP Docker e `Work`](../11-2026-12-13-percival-broker-token-install.md).
+[Plano 11 para token MCP Docker e `Work`](../closed/11-2026-12-13-percival-broker-token-install.md).
 
 Os checkboxes da seção Execução são a cópia de trabalho de cada corrida. No
 git eles permanecem vazios. O registro da corrida é o bloco
@@ -184,7 +184,7 @@ Regras do fixture:
   e o upgrade do Percival deste host exigem decisão própria.
   [B13](../../percival-governance.md#b13-release-authority) ·
   [Workflow do atestador](../../../../positronic-apps/.github/workflows/attest-bundle.yml) ·
-  [Credenciais no Plano 10](../10-2026-12-11-percival-user-machine-install.md#preparação-de-credenciais-e-identidade)
+  [Credenciais no Plano 10](../closed/10-2026-12-11-percival-user-machine-install.md#preparação-de-credenciais-e-identidade)
 
 ### 2. Construir e qualificar a imagem
 
@@ -242,7 +242,7 @@ python3 scripts/build_install_assets.py --check &&
   esperado e registrá-los nas instruções da candidata. Usar a matriz de hosts
   do Plano 10. Um `--inspect` local com o bundle empacotado confirma a
   identidade antes da tag.
-  [Matriz do Plano 10](../10-2026-12-11-percival-user-machine-install.md#fase-4--matriz-e-critérios-de-liberação)
+  [Matriz do Plano 10](../closed/10-2026-12-11-percival-user-machine-install.md#fase-4--matriz-e-critérios-de-liberação)
 - [ ] Exercitar Shell no macOS e PowerShell no Windows nos ambientes
   disponíveis. Registrar SO, shell, backend e a cobertura de paths,
   argumentos, locale e recusas. Em sessões de Docker Desktop disponíveis,
