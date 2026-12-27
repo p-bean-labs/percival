@@ -12,6 +12,8 @@ from nanobot.agent.kg.ak import core as ak_core
 from nanobot.agent.kg.cm import core as cm_core
 from nanobot.agent.kg.cm.f2 import memory_set_protected
 from nanobot.agent.kg.graph_data import notes_fingerprint
+from nanobot.agent.kg.readiness import INIT_MARKER, LAYOUTS, require_writable_directory
+from nanobot.agent.kg.roots import BundleKind
 from nanobot.agent.kg.vendor.okf_bundle_core.errors import ZettelError
 from nanobot.agent.kg.vendor.okf_bundle_core.frontmatter import (
     extract_links,
@@ -23,69 +25,59 @@ from nanobot.agent.kg.vendor.okf_bundle_core.graph import build_graph
 from nanobot.agent.kg.vendor.okf_bundle_core.lock import BundleLock
 from nanobot.agent.kg.vendor.okf_bundle_core.paths import (
     ACQUIRED_KNOWLEDGE,
-    COLLECTIVE_MEMORY,
-    BundleLayout,
     PathEscapeError,
 )
 from nanobot.agent.kg.vendor.okf_bundle_core.schema import ZettelFrontmatter, validate_frontmatter
 from nanobot.agent.kg.vendor.okf_bundle_core.zettel import write_atomic
 
-LAYOUTS = {"cm": COLLECTIVE_MEMORY, "ak": ACQUIRED_KNOWLEDGE}
 _ID = re.compile(r"^([0-9]{8}-[0-9]{6})(?:-|$)")
 _BODY_RELATIONS = ("contradicts", "related")
 
 
-def require_bundle(root: Path, kind: str, *, write: bool = False) -> BundleLayout:
-    """Reject absent/partial bundles and redirected paths before maintenance."""
-    layout = LAYOUTS[kind]
-    if not root.is_dir() or not (root / "notes").is_dir() or not (root / ".git").is_dir():
-        raise FileNotFoundError(f"bundle not initialized: {root}; run nanobot kg bundle init {kind}")
-    if kind == "cm":
-        cm_core.check_bundle_paths(root, write=write)
-    else:
-        ak_core.check_bundle_paths(root, write=write)
-    for path in (root / "graphify-out", root / "graphify-out" / "graph.json"):
-        if path.is_symlink() or not path.resolve().is_relative_to(root.resolve()):
-            raise PathEscapeError(str(path))
-    return layout
-
-
-def init_bundle(root: Path, kind: str) -> dict[str, str]:
+def init_bundle(root: Path, kind: BundleKind) -> dict[str, str]:
     """Initialize a new or empty root, never modifying an existing bundle."""
     layout = LAYOUTS[kind]
-    if root.exists():
-        if not root.is_dir():
-            raise FileExistsError(f"destination is not a directory: {root}")
-        if any(root.iterdir()):
-            raise FileExistsError(f"destination is not empty: {root}")
-    if root.parent != root and root.parent.exists() and not root.parent.is_dir():
-        # The bundle's parent must itself be a directory; a regular file or
-        # device path surfaces as Errno 20 ("Not a directory") deep in
-        # ``mkdir`` without this guard.
-        raise FileExistsError(f"parent is not a directory: {root.parent}")
-    root.mkdir(parents=True, exist_ok=True)
-    # Hold the bundle lock for the whole init so two concurrent CLI invocations
-    # cannot both pass the ``any(root.iterdir())`` check and race on
-    # ``ensure_repo()``. The lock's own ``_open`` creates the lock file on
-    # demand, so it is safe to take before any bundle subdirectories exist.
     lock = root / layout.lock_file
-    if lock.is_symlink():
-        raise PathEscapeError(str(lock))
+
+    def require_empty() -> None:
+        if root.is_symlink() or lock.is_symlink():
+            raise PathEscapeError(str(root if root.is_symlink() else lock))
+        if root.exists() and not root.is_dir():
+            raise FileExistsError(f"destination is not a directory: {root}")
+        if root.is_dir() and any(path != lock or not path.is_file() for path in root.iterdir()):
+            raise FileExistsError(
+                f"destination is not empty: {root}. Use kg doctor with the same root selection. "
+                "Back up existing data before reconciling an incomplete bundle."
+            )
+
+    if root.parent != root and root.parent.exists() and not root.parent.is_dir():
+        raise FileExistsError(f"parent is not a directory: {root.parent}")
+    require_empty()  # Avoid even creating a lock in an existing bundle.
     with BundleLock(root, layout, exclusive=True):
+        require_empty()  # Another initializer may have published while we waited.
+        marker = root / INIT_MARKER
+        marker.touch(exist_ok=False)
         for name in (layout.notes_dir, *layout.extra_dirs):
-            (root / name).mkdir(exist_ok=True)
+            (root / name).mkdir()
         GitStore(root, layout).ensure_repo()
+        marker.unlink()
     return {"bundle": kind, "path": str(root), "result": "initialized"}
 
 
-def rebuild_graph(root: Path, kind: str) -> dict[str, Any]:
+def rebuild_graph(root: Path, kind: BundleKind) -> dict[str, Any]:
     """Rebuild the graph artifact atomically, with no graphify/LLM side effects."""
-    layout = require_bundle(root, kind, write=True)
+    if kind == "cm":
+        cm_core.check_bundle_paths(root)
+    else:
+        ak_core.note_paths(root)
+    layout = LAYOUTS[kind]
     lock = root / layout.lock_file
-    if lock.is_symlink():
-        raise PathEscapeError(str(lock))
+    output_dir = root / "graphify-out"
+    cm_core.check_no_symlink_components(root, output_dir / "graph.json")
+    cm_core.check_no_symlink_components(root, lock)
+    require_writable_directory(root, kind, root)
+    require_writable_directory(root, kind, output_dir)
     with BundleLock(root, layout, exclusive=True):
-        output_dir = root / "graphify-out"
         if output_dir.is_symlink() or not output_dir.resolve().is_relative_to(root.resolve()):
             raise PathEscapeError(str(output_dir))
         output_dir.mkdir(exist_ok=True)
@@ -108,7 +100,7 @@ def rebuild_graph(root: Path, kind: str) -> dict[str, Any]:
 
 def p11_candidates(root: Path, *, top_degree: int = 10) -> list[dict[str, Any]]:
     """Legacy P11 structural signals: top-degree hubs and canonical references."""
-    require_bundle(root, "cm")
+    cm_core.check_bundle_paths(root)
     degree: dict[str, int] = {}
     canonical: set[str] = set()
     meta: dict[str, tuple[Path, str | None, bool]] = {}
@@ -150,7 +142,7 @@ def p11_candidates(root: Path, *, top_degree: int = 10) -> list[dict[str, Any]]:
 
 def bootstrap_p11(root: Path, *, apply: bool = False, top_degree: int = 10) -> dict[str, Any]:
     if apply:
-        require_bundle(root, "cm", write=True)
+        cm_core.check_bundle_paths(root, write=True)
     candidates = p11_candidates(root, top_degree=top_degree)
     result: dict[str, Any] = {"bundle_root": str(root), "dry_run": not apply,
                               "candidates": candidates, "total": len(candidates),
@@ -171,7 +163,7 @@ def bootstrap_p11(root: Path, *, apply: bool = False, top_degree: int = 10) -> d
 
 def migrate_lateral_links(root: Path, *, apply: bool = False) -> dict[str, Any]:
     """Move AK lateral frontmatter edges into graph-visible body links."""
-    require_bundle(root, "ak", write=apply)
+    ak_core.check_bundle_paths(root, write=apply)
     layout = ACQUIRED_KNOWLEDGE
     cm_ids: set[str] = set()
     sibling = root.parent / ".collective-memory"

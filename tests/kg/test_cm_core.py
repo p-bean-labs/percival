@@ -9,6 +9,8 @@ from typing import Any
 
 import pytest
 
+from nanobot.agent.kg.maintenance import init_bundle
+from nanobot.agent.kg.readiness import BundleReadinessError
 from nanobot.agent.kg.vendor.okf_bundle_core.gitstore import GitStore
 from nanobot.agent.kg.vendor.okf_bundle_core.paths import PathEscapeError
 from nanobot.agent.kg.vendor.okf_bundle_core.zettel import CASMismatchError
@@ -43,6 +45,7 @@ def _tools(workspace: Path, *, config: PercivalKgConfig | None = None, restricte
 
 @pytest.mark.asyncio
 async def test_cm_write_read_cas_and_json_excludes_typed_frontmatter(tmp_path: Path) -> None:
+    init_bundle(tmp_path / ".collective-memory", "cm")
     read, write, _, _ = _tools(tmp_path)
     created = json.loads(await write.execute(id=NOTE_ID, body="F1 content", frontmatter_patch={"title": "F1"}))
     assert created["id"] == NOTE_ID
@@ -68,6 +71,7 @@ async def test_cm_write_read_cas_and_json_excludes_typed_frontmatter(tmp_path: P
 async def test_cm_write_rolls_back_note_and_log_when_git_commit_fails(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    init_bundle(tmp_path / ".collective-memory", "cm")
     _, write, _, _ = _tools(tmp_path)
 
     def fail_commit(self: GitStore, paths: list[Path], message: str) -> str:
@@ -85,6 +89,7 @@ async def test_cm_write_rolls_back_note_and_log_when_git_commit_fails(
 async def test_cm_search_is_case_insensitive_bounded_and_does_not_call_rg(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    init_bundle(tmp_path / ".collective-memory", "cm")
     _, write, search, _ = _tools(tmp_path)
     await write.execute(id=NOTE_ID, body="A searchable Needle")
 
@@ -102,6 +107,7 @@ async def test_cm_search_is_case_insensitive_bounded_and_does_not_call_rg(
 
 @pytest.mark.asyncio
 async def test_cm_history_returns_note_commits(tmp_path: Path) -> None:
+    init_bundle(tmp_path / ".collective-memory", "cm")
     _, write, _, history = _tools(tmp_path)
     await write.execute(id=NOTE_ID, body="first")
     await write.execute(id=NOTE_ID, body="second")
@@ -118,7 +124,7 @@ async def test_cm_note_symlink_cannot_read_or_overwrite_outside_bundle(tmp_path:
     external.write_text("---\ntype: Note\nid: 20261005-120000\n---\nsecret", encoding="utf-8")
     bundle = tmp_path / ".collective-memory"
     notes_dir = bundle / "notes"
-    notes_dir.mkdir(parents=True)
+    init_bundle(bundle, "cm")
     (notes_dir / f"{NOTE_ID}-external.md").symlink_to(external)
 
     with pytest.raises(PathEscapeError):
@@ -133,9 +139,22 @@ async def test_cm_note_symlink_cannot_read_or_overwrite_outside_bundle(tmp_path:
 @pytest.mark.asyncio
 async def test_cm_root_follows_request_workspace_and_restricts_external_write(tmp_path: Path) -> None:
     first, second = tmp_path / "first", tmp_path / "second"
+    first_bundle, second_bundle = first / ".collective-memory", second / ".collective-memory"
+    init_bundle(first_bundle, "cm")
     read, write, _, _ = _tools(first)
     await write.execute(id=NOTE_ID, body="first workspace")
+    explicit_read, _, _, _ = _tools(first, config=PercivalKgConfig(cm_root=first))
     with request_context(RequestContext(channel="websocket", chat_id="two", workspace=second)):
+        assert json.loads(await explicit_read.execute(id=NOTE_ID))["body"] == "first workspace"
+        with pytest.raises(BundleReadinessError, match="bundle_uninitialized"):
+            await write.execute(id=NOTE_ID, body="second workspace")
+        assert not second_bundle.exists()
+        (second_bundle / "notes").mkdir(parents=True)
+        with pytest.raises(BundleReadinessError, match="bundle_incomplete"):
+            await write.execute(id=NOTE_ID, body="second workspace")
+        assert list(second_bundle.iterdir()) == [second_bundle / "notes"]
+        second_bundle.rename(second / "partial")
+        init_bundle(second_bundle, "cm")
         await write.execute(id=NOTE_ID, body="second workspace")
         assert json.loads(await read.execute(id=NOTE_ID))["body"] == "second workspace"
     assert json.loads(await read.execute(id=NOTE_ID))["body"] == "first workspace"

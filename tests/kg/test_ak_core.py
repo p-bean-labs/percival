@@ -11,6 +11,7 @@ from nanobot.agent.kg.ak import core as ak_core
 from nanobot.agent.kg.ak import paths as ak_paths
 from nanobot.agent.kg.ak.cache import CacheUnavailableError, get_cache
 from nanobot.agent.kg.ak.parsers import detect_kind, mimetype_from_suffix
+from nanobot.agent.kg.maintenance import init_bundle
 from nanobot.agent.kg.vendor.okf_bundle_core.paths import (
     PathEscapeError,
 )
@@ -18,7 +19,7 @@ from nanobot.agent.kg.vendor.okf_bundle_core.paths import (
 
 def _init_bundle(tmp_path: Path) -> Path:
     bundle = tmp_path / ".acquired-knowledge"
-    (bundle / "notes").mkdir(parents=True)
+    init_bundle(bundle, "ak")
     return bundle
 
 

@@ -9,11 +9,12 @@ import pytest
 from nanobot.agent.kg.ak import read as ak_read
 from nanobot.agent.kg.ak.core import PathEscapeError, write_source_note
 from nanobot.agent.kg.ak.parsers import mimetype_from_suffix
+from nanobot.agent.kg.maintenance import init_bundle
 
 
 def _init_bundle(tmp_path: Path) -> Path:
     bundle = tmp_path / ".acquired-knowledge"
-    (bundle / "notes").mkdir(parents=True)
+    init_bundle(bundle, "ak")
     return bundle
 
 

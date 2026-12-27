@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from nanobot.agent.kg.cm import core
+from nanobot.agent.kg.readiness import BundleReadinessError, require_writable_directory
 from nanobot.agent.kg.vendor.okf_bundle_core import storage as bundle_storage
 from nanobot.agent.kg.vendor.okf_bundle_core.errors import CASMismatchError
 from nanobot.agent.kg.vendor.okf_bundle_core.frontmatter import extract_links, split_frontmatter
@@ -121,7 +122,7 @@ def memory_batch_link(root: Path, edges: list[dict[str, str]], *, reason: str = 
             items.append({"from_id": from_id, "to_id": to_id, "relation": relation,
                           "status": "applied" if result.get("changed") else "skipped",
                           "content_hash": result.get("content_hash")})
-        except LockTimeout:
+        except (LockTimeout, BundleReadinessError):
             raise
         except Exception as exc:
             items.append({"from_id": from_id, "to_id": to_id, "relation": relation,
@@ -159,6 +160,7 @@ def memory_forget(root: Path, note_id: str, reason: str) -> dict[str, Any]:
     core.check_no_symlink_components(root, archive)
     if not archive.resolve().is_relative_to(root.resolve()):
         raise PathEscapeError(str(archive))
+    require_writable_directory(root, "cm", archive)
     archive.mkdir(parents=True, exist_ok=True)
     gitstore = GitStore(root, COLLECTIVE_MEMORY)
     gitstore.ensure_repo()
@@ -303,6 +305,7 @@ def memory_stats(root: Path, *, include_storage: bool = False) -> dict[str, Any]
 
 def asset_get_path(root: Path, asset_ref: str) -> dict[str, str]:
     if "/" in asset_ref or asset_ref.startswith("."):
+        core.check_bundle_paths(root)
         try:
             full = resolve_safe_path(root, asset_ref, COLLECTIVE_MEMORY)
         except (PathEscapeError, ReservedPathError) as exc:

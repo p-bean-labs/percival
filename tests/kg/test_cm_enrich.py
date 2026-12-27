@@ -10,6 +10,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from nanobot.agent.kg.cm.enricher import ProposedEnrichment
+from nanobot.agent.kg.maintenance import init_bundle
 from nanobot.agent.kg.vendor.okf_bundle_core.zettel import CASMismatchError
 from nanobot.agent.skills import SkillsLoader, valid_skill_metadata
 from nanobot.agent.tools.cm_enrich import CMMemoryEnrichTool
@@ -26,6 +27,7 @@ NOTE = "20261005-120000"
 
 
 def tools(workspace: Path, config: PercivalKgConfig | None = None):
+    init_bundle(workspace / ".collective-memory", "cm")
     ctx = ToolContext(config=ToolsConfig(), workspace=str(workspace), kg_config=config or PercivalKgConfig())
     return CMNotesWriteTool.create(ctx), CMNotesReadTool.create(ctx), CMMemoryEnrichTool.create(ctx)
 

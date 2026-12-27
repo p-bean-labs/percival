@@ -48,6 +48,7 @@ async def test_packaged_spa_graph_in_browser(
     cm = workspace / ".collective-memory"
     ak = workspace / ".acquired-knowledge"
     cm_id, ak_id = "20261006-120000", "20261006-120001"
+    init_bundle(cm, "cm")
     notes_write(cm, note_id=cm_id, body="browser fixture", frontmatter_patch={"title": "CM Graph"})
     init_bundle(ak, "ak")
     write_source_note(

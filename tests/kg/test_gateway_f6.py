@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -38,6 +39,7 @@ async def test_native_kg_listener_contract(tmp_path: Path) -> None:
     workspace.mkdir()
     cm = workspace / ".collective-memory"
     ak = workspace / ".acquired-knowledge"
+    init_bundle(cm, "cm")
     created = notes_write(cm, note_id=CM_ID, body="original needle", frontmatter_patch={"title": "CM"})
     init_bundle(ak, "ak")
     for note_id, note_type in ((AK_ID, "ExtractedNote"), (SOURCE_ID, "Source")):
@@ -247,12 +249,44 @@ async def test_native_kg_health_distinguishes_uninitialized_bundle(tmp_path: Pat
                 bootstrap = (await client.get(origin + "/webui/bootstrap", headers={
                     "Cookie": f"percival_session={session.session_id}",
                 })).json()
-                response = await client.get(
-                    origin + "/kg-interface/api/memory/healthz",
-                    headers={"Authorization": "Bearer " + bootstrap["api_token"]},
-                )
+                headers = {"Authorization": "Bearer " + bootstrap["api_token"]}
+                for kind, adapter, name, count in (
+                    ("cm", "memory", ".collective-memory", "notes_total"),
+                    ("ak", "acquire", ".acquired-knowledge", "sources_total"),
+                ):
+                    root = workspace / name
+                    api = origin + f"/kg-interface/api/{adapter}/"
+                    response = await client.get(api + "healthz", headers=headers)
+                    assert response.status_code == 503
+                    assert response.json() == {"ok": False, "error": "bundle_uninitialized"}
+                    assert (await client.get(api + "stats", headers=headers)).json() == {
+                        "error": "bundle_uninitialized",
+                    }
+                    assert not root.exists()
+
+                    (root / "notes").mkdir(parents=True)
+                    response = await client.get(api + "healthz", headers=headers)
+                    assert response.status_code == 503
+                    assert response.json() == {"ok": False, "error": "bundle_incomplete"}
+                    root.rename(workspace / f"{kind}-partial")
+
+                    init_bundle(root, kind)
+                    root.chmod(0o000)
+                    try:
+                        if not os.access(root, os.R_OK | os.X_OK):
+                            response = await client.get(api + "healthz", headers=headers)
+                            assert response.status_code == 503
+                            assert response.json() == {"ok": False, "error": "bundle_inaccessible"}
+                    finally:
+                        root.chmod(0o755)
+
+                    response = await client.get(api + "healthz", headers=headers)
+                    assert response.status_code == 200 and response.json()["graph"] == "missing"
+                    assert (await client.get(api + "stats", headers=headers)).json()[count] == 0
+
+                config_path.write_text(json.dumps({"kg": {"mode": "mcp"}}))
+                response = await client.get(origin + "/kg-interface/api/memory/healthz", headers=headers)
                 assert response.status_code == 503
-                assert response.json() == {"ok": False, "error": "bundle_uninitialized"}
-                assert not (workspace / ".collective-memory").exists()
+                assert response.json() == {"ok": False, "error": "native_disabled"}
     finally:
         await router.close()

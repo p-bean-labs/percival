@@ -6,18 +6,20 @@ import json
 import os
 from collections.abc import Callable
 from pathlib import Path
-from typing import TypeVar, cast
+from typing import TypedDict, TypeVar, cast
 
 import typer
 
 from nanobot.agent.kg import maintenance
-from nanobot.agent.kg.roots import BundleKind, bundle_root
+from nanobot.agent.kg.graph_data import graph_artifact, graph_status
+from nanobot.agent.kg.readiness import LAYOUTS, BundleReadinessError, BundleState, require_bundle
+from nanobot.agent.kg.roots import BundleKind, allowed_bundle_root
 from nanobot.agent.kg.vendor.okf_bundle_core.lock import LockTimeout
 from nanobot.agent.kg.vendor.okf_bundle_core.paths import PathEscapeError, resolve_bundle_arg
 from nanobot.config.errors import ConfigLoadError
 from nanobot.config.loader import load_config
 from nanobot.config.schema import Config
-from nanobot.security.workspace_policy import WorkspaceBoundaryError, resolve_allowed_path
+from nanobot.security.workspace_policy import resolve_allowed_path
 
 app = typer.Typer(help="Inspect and maintain native CM/AK bundles")
 bundle_app = typer.Typer(help="Locate or initialize a bundle")
@@ -50,15 +52,18 @@ def kg_options(
 
 def _resolve(ctx: typer.Context, kind: BundleKind, override: Path | None = None) -> Path:
     config: Config = ctx.obj
-    workspace = config.workspace_path.resolve()
-    layout = maintenance.LAYOUTS[kind]
+    workspace = config.workspace_path
     if override is None:
-        root = bundle_root(kind, config.kg, workspace, use_request_context=False)
-    else:
-        candidate = override.expanduser()
-        if not candidate.is_absolute():
-            candidate = workspace / candidate
-        root = resolve_bundle_arg(candidate, bundle_name=(".collective-memory" if kind == "cm" else ".acquired-knowledge"), layout=layout)
+        return allowed_bundle_root(
+            kind, config.kg, workspace, restrict_to_workspace=config.tools.restrict_to_workspace,
+            use_request_context=False,
+        )
+    candidate = override.expanduser()
+    if not candidate.is_absolute():
+        candidate = workspace / candidate
+    if config.tools.restrict_to_workspace:
+        candidate = resolve_allowed_path(candidate, allowed_root=workspace)
+    root = resolve_bundle_arg(candidate, bundle_name=(".collective-memory" if kind == "cm" else ".acquired-knowledge"), layout=LAYOUTS[kind])
     if config.tools.restrict_to_workspace:
         root = resolve_allowed_path(root, allowed_root=workspace)
     return root.resolve()
@@ -68,7 +73,7 @@ def _run(ctx: typer.Context, kind: BundleKind, override: Path | None, action: Ca
     try:
         root = _resolve(ctx, kind, override)
         return action(root)
-    except (OSError, ValueError, WorkspaceBoundaryError, PathEscapeError, LockTimeout) as exc:
+    except (OSError, ValueError, PathEscapeError, LockTimeout, BundleReadinessError) as exc:
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(1) from exc
 
@@ -81,6 +86,48 @@ def _show(value: object, *, json_output: bool = False) -> None:
             typer.echo(f"{key}: {item}")
     else:
         typer.echo(str(value))
+
+
+class BundleReport(TypedDict):
+    state: BundleState
+    path: str | None
+    graph: str | None
+    detail: str | None
+
+
+def _bundle_report(ctx: typer.Context, kind: BundleKind) -> BundleReport:
+    config: Config = ctx.obj
+    if config.kg.mode == "mcp":
+        return {"state": "disabled", "path": None, "graph": None, "detail": None}
+    root: Path | None = None
+    try:
+        root = _resolve(ctx, kind)
+        require_bundle(root, kind)
+    except BundleReadinessError as exc:
+        return {"state": exc.state, "path": str(root), "graph": None, "detail": str(exc)}
+    except (OSError, PathEscapeError) as exc:
+        return {"state": "inaccessible", "path": str(root) if root is not None else None,
+                "graph": None, "detail": str(exc)}
+    return {"state": "ready", "path": str(root), "graph": graph_status(root), "detail": None}
+
+
+@app.command("readiness")
+def readiness(
+    ctx: typer.Context,
+    json_output: bool = typer.Option(False, "--json", help="Versioned machine-readable result"),
+) -> None:
+    """Report effective native KG readiness for the configured workspace without writing."""
+    config: Config = ctx.obj
+    bundles = {"cm": _bundle_report(ctx, "cm"), "ak": _bundle_report(ctx, "ak")}
+    if json_output:
+        _show({"schema_version": 1, "mode": config.kg.mode, "bundles": bundles}, json_output=True)
+    else:
+        typer.echo(f"KG mode: {config.kg.mode}")
+        for kind, report in bundles.items():
+            detail = report["detail"] or (
+                f"{report['path']} (graph: {report['graph']})" if report["path"] else "native KG disabled"
+            )
+            typer.echo(f"[{report['state']}] {kind}: {detail}")
 
 
 @bundle_app.command("path")
@@ -160,7 +207,7 @@ def doctor(
             override = override if override.name == (".collective-memory" if kind == "cm" else ".acquired-knowledge") else override.parent
         try:
             root = _resolve(ctx, selected, override)
-            maintenance.require_bundle(root, kind)
+            require_bundle(root, selected)
             if kind == "cm":
                 from nanobot.agent.kg.cm.f2 import memory_stats
 
@@ -171,16 +218,13 @@ def doctor(
 
                 health = source_stats(root)
                 summary = {key: health[key] for key in ("sources_total", "extracted_total", "orphan_extracted", "broken_file_path")}
-            graph_path = root / "graphify-out" / "graph.json"
-            if graph_path.is_file():
-                from nanobot.agent.kg.graph_data import graph_artifact
-
+            if graph_artifact(root)["exists"]:
                 graph_artifact(root, data=True)
                 status, detail = "ok", "graph.json readable"
             else:
                 status, detail = "warn", "graph.json missing; run nanobot kg graph rebuild " + kind
             checks.append({"bundle": kind, "status": status, "path": str(root), "detail": detail, "health": summary})
-        except (OSError, ValueError, WorkspaceBoundaryError, PathEscapeError) as exc:
+        except (OSError, ValueError, PathEscapeError, BundleReadinessError) as exc:
             checks.append({"bundle": kind, "status": "fail", "path": str(override or config.workspace_path), "detail": str(exc)})
         env_name = "COLLECTIVE_MEMORY_ROOT" if kind == "cm" else "ACQUIRED_KNOWLEDGE_ROOT"
         configured = getattr(config.kg, f"{kind}_root")

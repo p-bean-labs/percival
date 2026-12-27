@@ -17,6 +17,7 @@ from typing import Any, Literal
 
 import yaml
 
+from nanobot.agent.kg.readiness import check_no_symlink_components, require_bundle
 from nanobot.agent.kg.vendor.okf_bundle_core.errors import ZettelError
 from nanobot.agent.kg.vendor.okf_bundle_core.frontmatter import serialize, split_frontmatter
 from nanobot.agent.kg.vendor.okf_bundle_core.gitstore import GitStore
@@ -77,7 +78,7 @@ def note_path(root: Path, note_id: str, title: str) -> Path:
 
 def check_bundle_paths(root: Path, *, write: bool = False) -> None:
     """Refuse bundle components and note symlinks that escape the root."""
-    del write  # Read-side notes_read currently ensures GitStore, too.
+    require_bundle(root, "ak", write=write)
     resolved_root = root.resolve()
     paths: list[Path] = [
         root / "notes",
@@ -94,45 +95,18 @@ def check_bundle_paths(root: Path, *, write: bool = False) -> None:
             if not path.resolve().is_relative_to(resolved_root):
                 raise PathEscapeError(str(path))
     notes_dir = root / ACQUIRED_KNOWLEDGE.notes_dir
-    if notes_dir.is_dir():
-        for path in notes_dir.glob(f"*{ACQUIRED_KNOWLEDGE.notes_extension}"):
-            if not path.resolve().is_relative_to(resolved_root):
-                raise PathEscapeError(str(path))
-
-
-def check_no_symlink_components(root: Path, path: Path) -> None:
-    """Reject symlinks at every bundle-relative component, including internal ones.
-
-    Containment alone is insufficient for destructive operations: an internal
-    symlink can redirect an archive or a note write into another bundle area.
-    """
-    resolved_root = root.resolve()
-    candidate = path if path.is_absolute() else resolved_root / path
-    try:
-        relative = candidate.relative_to(resolved_root)
-    except ValueError as exc:
-        raise PathEscapeError(str(path)) from exc
-    if ".." in relative.parts:
-        raise PathEscapeError(str(path))
-    current = resolved_root
-    for part in relative.parts:
-        current = current / part
-        if current.is_symlink():
-            raise PathEscapeError(str(current))
+    for path in notes_dir.glob(f"*{ACQUIRED_KNOWLEDGE.notes_extension}"):
+        if not path.resolve().is_relative_to(resolved_root):
+            raise PathEscapeError(str(path))
 
 
 def note_paths(root: Path) -> list[Path]:
     """Return note files only after validating each resolved path boundary."""
     check_bundle_paths(root)
     notes_dir = root / ACQUIRED_KNOWLEDGE.notes_dir
-    if not notes_dir.is_dir():
-        return []
-    resolved_root = root.resolve()
     paths = sorted(notes_dir.glob(f"*{ACQUIRED_KNOWLEDGE.notes_extension}"))
     for path in paths:
         check_no_symlink_components(root, path)
-        if not path.resolve().is_relative_to(resolved_root):
-            raise PathEscapeError(str(path))
     return paths
 
 
@@ -240,7 +214,7 @@ def find_existing_source_by_sha256(
 
 def read_note(root: Path, note_id: str) -> dict[str, Any]:
     check_bundle_paths(root)
-    note = notes_read(root, ACQUIRED_KNOWLEDGE, note_id, gitstore=gitstore(root))
+    note = notes_read(root, ACQUIRED_KNOWLEDGE, note_id, gitstore=GitStore(root, ACQUIRED_KNOWLEDGE))
     if not note.path.resolve().is_relative_to(root.resolve()):
         raise PathEscapeError(str(note.path))
     return {

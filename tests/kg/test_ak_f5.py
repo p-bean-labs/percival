@@ -10,6 +10,7 @@ import pytest
 from nanobot.agent.kg.ak import forget, graph, ingest, read, write
 from nanobot.agent.kg.ak.core import gitstore, read_note, write_source_note
 from nanobot.agent.kg.ak.parsers import ParseResult
+from nanobot.agent.kg.maintenance import init_bundle
 from nanobot.agent.kg.vendor.okf_bundle_core.errors import CASMismatchError
 from nanobot.agent.kg.vendor.okf_bundle_core.gitstore import GitStore
 from nanobot.agent.kg.vendor.okf_bundle_core.graph import build_graph
@@ -22,8 +23,7 @@ from nanobot.config.schema import ToolsConfig
 
 def _bundle(tmp_path: Path) -> tuple[Path, str]:
     root = tmp_path / ".acquired-knowledge"
-    (root / "notes").mkdir(parents=True)
-    (root / "sources").mkdir()
+    init_bundle(root, "ak")
     source_id = "20261006-120000"
     (root / "sources" / f"{source_id}.txt").write_text("raw source")
     path = write_source_note(
@@ -72,7 +72,7 @@ async def test_reingest_reuses_atomized_source(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     root = tmp_path / ".acquired-knowledge"
-    (root / "notes").mkdir(parents=True)
+    init_bundle(root, "ak")
     original = tmp_path / "paper.txt"
     original.write_text("document bytes")
     monkeypatch.setattr(ingest, "parse_document", lambda path: ParseResult(

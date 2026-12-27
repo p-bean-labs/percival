@@ -182,7 +182,7 @@ async def image_caption(
     * ``invalid_output`` — model returned text that is not a caption.
     """
     runtime = _require_runtime(runtime)
-    await asyncio.to_thread(check_bundle_paths, root, write=True)
+    await asyncio.to_thread(check_bundle_paths, root)
     asset = await asyncio.to_thread(resolve_asset_path, root, asset_path)
     if asset.suffix.lower() not in SUPPORTED_IMAGE_SUFFIXES:
         raise ValueError(f"unsupported image type: {asset.suffix!r}")
@@ -263,7 +263,7 @@ async def audio_transcribe(
     config: EffectiveTranscriptionConfig | None = None,
 ) -> dict[str, Any]:
     """Transcribe a bundle asset with the shared Groq Whisper service."""
-    await asyncio.to_thread(check_bundle_paths, root, write=True)
+    await asyncio.to_thread(check_bundle_paths, root)
     asset = await asyncio.to_thread(resolve_asset_path, root, asset_path)
     if asset.suffix.lower() not in SUPPORTED_AUDIO_SUFFIXES:
         raise ValueError(f"unsupported audio type: {asset.suffix!r}")

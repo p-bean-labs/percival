@@ -23,11 +23,12 @@ from nanobot.agent.kg.ak import read as ak_read
 from nanobot.agent.kg.cm import core as cm_core
 from nanobot.agent.kg.cm import f2 as cm_f2
 from nanobot.agent.kg.graph_data import GraphTooLargeError, graph_artifact, graph_status
-from nanobot.agent.kg.roots import BundleKind, bundle_root
+from nanobot.agent.kg.readiness import BundleReadinessError, require_bundle
+from nanobot.agent.kg.roots import BundleKind, allowed_bundle_root
 from nanobot.agent.kg.vendor.okf_bundle_core.errors import CASMismatchError, ZettelError
 from nanobot.agent.kg.vendor.okf_bundle_core.lock import LockTimeout
 from nanobot.agent.kg.vendor.okf_bundle_core.paths import PathEscapeError
-from nanobot.security.workspace_policy import WorkspaceBoundaryError, resolve_allowed_path
+from nanobot.security.workspace_policy import WorkspaceBoundaryError
 from nanobot.webui.http_utils import http_json_response
 
 if TYPE_CHECKING:
@@ -37,10 +38,6 @@ if TYPE_CHECKING:
 PREFIX = "/kg-interface/api/"
 _ID = re.compile(r"\d{8}-\d{6}\Z")
 _MAX_PAYLOAD_BYTES = 2 * 1024 * 1024 + 4096
-
-
-class BundleUninitializedError(FileNotFoundError):
-    """The configured bundle does not have the required initialized layout."""
 
 
 class NativeKgDisabledError(RuntimeError):
@@ -103,32 +100,37 @@ _ZETTEL_ERROR_MAP: dict[str, tuple[int, str]] = {
 }
 
 
-def _failure(exc: Exception) -> Response:
+def _failure_status(exc: Exception) -> tuple[int, str]:
     if isinstance(exc, NativeKgDisabledError):
-        return _error(503, "native_disabled")
-    if isinstance(exc, BundleUninitializedError):
-        return _error(503, "bundle_uninitialized")
+        return 503, "native_disabled"
+    if isinstance(exc, BundleReadinessError):
+        return 503, exc.code
     if isinstance(exc, GraphTooLargeError):
-        return _error(413, "graph_too_large")
+        return 413, "graph_too_large"
     if isinstance(exc, CASMismatchError):
-        return _error(409, "cas_mismatch")
+        return 409, "cas_mismatch"
     if isinstance(exc, (WorkspaceBoundaryError, PathEscapeError)):
-        return _error(403, "workspace_forbidden")
+        return 403, "workspace_forbidden"
+    if isinstance(exc, PermissionError):
+        return 503, "bundle_inaccessible"
     if isinstance(exc, (FileNotFoundError, IndexError)):
-        return _error(404, "not_found")
+        return 404, "not_found"
     if isinstance(exc, LockTimeout):
-        return _error(503, "bundle_busy")
+        return 503, "bundle_busy"
     if isinstance(exc, ZettelError):
         if exc.code and exc.code in _ZETTEL_ERROR_MAP:
-            status, code = _ZETTEL_ERROR_MAP[exc.code]
-            return _error(status, code)
+            return _ZETTEL_ERROR_MAP[exc.code]
         if exc.code:
             logger.warning("Unknown ZettelError code: %r", exc.code)
-        return _error(400, "invalid_note")
+        return 400, "invalid_note"
     if isinstance(exc, (ValueError, ValidationError)):
-        return _error(400, "invalid_request")
+        return 400, "invalid_request"
     logger.exception("KG gateway operation failed")
-    return _error(503, "kg_unavailable")
+    return 503, "kg_unavailable"
+
+
+def _failure(exc: Exception) -> Response:
+    return _error(*_failure_status(exc))
 
 
 def _id(raw: str) -> str:
@@ -173,31 +175,27 @@ class KgGatewayBridge:
         self.settings = settings
         self.workspaces = workspaces
 
-    def _root(self, kind: BundleKind, *, write: bool = False) -> Path:
+    def _root(self, kind: BundleKind) -> Path:
         config = self.settings.config.load().kg
         if config.mode == "mcp":
             raise NativeKgDisabledError("native KG disabled")
         # The SPA has no project selector: it acts on the gateway's WebUI
         # default scope, never a path or session key from the browser.
         scope = self.workspaces.default_scope()
-        root = bundle_root(kind, config, scope.project_path, use_request_context=False)
-        if scope.restrict_to_workspace:
-            root = resolve_allowed_path(root, allowed_root=scope.project_path)
-        if not root.is_dir() or not (root / "notes").is_dir() or not (root / ".git").is_dir():
-            raise BundleUninitializedError("KG bundle not initialized")
+        root = allowed_bundle_root(
+            kind, config, scope.project_path, restrict_to_workspace=scope.restrict_to_workspace,
+            use_request_context=False,
+        )
+        require_bundle(root, kind)
         return root
 
     def _health(self, kind: BundleKind) -> Response:
         adapter = "memory" if kind == "cm" else "acquire"
         try:
             root = self._root(kind)
-        except (BundleUninitializedError, NativeKgDisabledError) as exc:
-            code = "native_disabled" if isinstance(exc, NativeKgDisabledError) else "bundle_uninitialized"
-            return http_json_response({"ok": False, "error": code}, status=503)
-        except (WorkspaceBoundaryError, PathEscapeError):
-            return http_json_response({"ok": False, "error": "workspace_forbidden"}, status=403)
-        except PermissionError:
-            return http_json_response({"ok": False, "error": "bundle_inaccessible"}, status=503)
+        except Exception as exc:
+            status, code = _failure_status(exc)
+            return http_json_response({"ok": False, "error": code}, status=status)
         return http_json_response({"ok": True, "server": "percival-native-" + adapter,
                                    "bundle": "ready", "graph": graph_status(root)})
 
@@ -220,14 +218,6 @@ class KgGatewayBridge:
             if result is None:
                 return _error(404, "kg_route_not_found")
             return http_json_response(result, extra_headers=[("Cache-Control", "no-store")])
-        except BundleUninitializedError:
-            return _error(503, "bundle_uninitialized")
-        except NativeKgDisabledError:
-            return _error(503, "native_disabled")
-        except (WorkspaceBoundaryError, PathEscapeError):
-            return _error(403, "workspace_forbidden")
-        except PermissionError:
-            return _error(503, "bundle_inaccessible")
         except FileNotFoundError:
             return _error(404, "bundle_or_note_not_found")
         except Exception as exc:
@@ -296,7 +286,7 @@ class KgGatewayBridge:
                 return _error(404, "kg_action_not_found")
             requested_kind: BundleKind = "cm" if adapter == "memory" else "ak"
             kind = requested_kind
-            root = await asyncio.to_thread(self._root, requested_kind, write=True)
+            root = await asyncio.to_thread(self._root, requested_kind)
             result = await asyncio.to_thread(self._mutate, requested_kind, root, operation, payload)
             if result is None:
                 return _error(404, "kg_action_not_found")

@@ -16,6 +16,7 @@ from nanobot.agent.kg.ak.core import (
     validate_note_id,
     write_atomic,
 )
+from nanobot.agent.kg.readiness import require_writable_directory
 from nanobot.agent.kg.vendor.okf_bundle_core.paths import PathEscapeError
 from nanobot.agent.kg.vendor.okf_bundle_core.zettel import notes_read
 
@@ -48,7 +49,7 @@ def source_forget(root: Path, source_id: str, reason: str = "forgotten by agent:
     check_no_symlink_components(root, root / "sources")
     archive = root / ACQUIRED_KNOWLEDGE.archive_dir / "sources" / datetime.now(timezone.utc).strftime("%Y%m")
     _contained(root, archive)
-    check_no_symlink_components(root, archive)
+    require_writable_directory(root, "ak", archive)
     with BundleLock(root, ACQUIRED_KNOWLEDGE, exclusive=True, timeout=30):
         store = gitstore(root)
         src = notes_read(root, ACQUIRED_KNOWLEDGE, source_id, gitstore=store)

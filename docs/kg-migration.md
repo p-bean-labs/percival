@@ -36,6 +36,64 @@ para todas as distribuições Linux, Windows ou macOS. Ver
    gateway nativo no mesmo bundle. Confirme `nanobot kg doctor --json` e
    `nanobot kg bundle path cm` / `... ak` antes de qualquer write.
 
+## Prontidão de CM e AK
+
+Execute `nanobot kg --config <config> readiness --json` com o ambiente, o usuário
+e os mounts do gateway. Use `--workspace <path>` antes de `readiness` ou `bundle`
+para examinar um projeto selecionado. A ponte HTTP usa o workspace padrão do
+gateway. As ferramentas usam o workspace do turno. Nos dois casos, a variável
+de ambiente tem precedência sobre o pai configurado e, na ausência de ambos, usa-se
+o workspace correspondente. A política de acesso é aplicada antes da inspeção.
+
+| Estado | Significado |
+| --- | --- |
+| `absent` | O diretório da raiz efetiva está ausente. O HTTP autenticado retorna 503 `bundle_uninitialized`. |
+| `incomplete` | A raiz existe e seu layout carece de componentes obrigatórios, é inválido ou ainda tem o marcador de inicialização. O HTTP retorna 503 `bundle_incomplete`. |
+| `inaccessible` | A política de workspace, a resolução do caminho ou o acesso do usuário impede o diagnóstico. O HTTP usa 403 `workspace_forbidden` para a fronteira de caminhos e 503 `bundle_inaccessible` para falhas de acesso ao bundle. |
+| `ready` | O layout está acessível para leitura. Um bundle vazio pode retornar zero notas e o `healthz` retorna 200 mesmo com o grafo pendente. Cada escrita verifica o acesso necessário antes da operação. |
+| `disabled` | O modo efetivo é `mcp`. `readiness` deixa as raízes sem inspeção e o HTTP autenticado retorna 503 `native_disabled`. |
+
+O JSON de `readiness` tem `schema_version: 1`, `mode` (`native`, `both` ou `mcp`) e
+`bundles.cm` e `bundles.ak`, cada um com `state`, `path`, `graph` e `detail`.
+`path` é a raiz resolvida quando disponível. `graph` é `missing`, `invalid`,
+`stale` ou `valid` para bundles prontos e `null` quando a inspeção do grafo não
+se aplica. `detail` contém a mensagem de diagnóstico quando há uma falha do
+bundle. Saída 0 significa que a inspeção foi executada, inclusive quando um
+bundle está indisponível. Trate uma saída diferente de 0, JSON inválido ou
+schema inesperado como falha de diagnóstico. Em `both` a inspeção é somente
+leitura. `kg doctor --json` conserva a lista de checks, os resumos e o exit code
+para consumidores existentes, incluindo o aviso para grafo ausente e a falha
+para artefato de grafo inválido.
+
+### Layouts que podem ser usados diretamente
+
+| Bundle | Layout criado por `bundle init` | Layout anterior aceito |
+| --- | --- | --- |
+| CM | `notes/`, `diary/`, `assets/` e repositório `.git/` | `notes/` e repositório `.git/`, inclusive a saída da primeira escrita CM antiga com nota e histórico. `diary/` e `assets/` são opcionais. Operações sobre um asset exigem o arquivo correspondente. |
+| AK | `notes/`, `sources/` e repositório `.git/` | `notes/` e repositório `.git/`. A leitura das notas funciona sem `sources/`. A ingestão verifica o diretório de destino e pode criá-lo para novas fontes. Binários antigos ausentes precisam ser recuperados do backup. |
+
+O repositório local precisa ter `HEAD`, `objects/` e `refs/` dentro de `.git/`.
+Um `HEAD` simbólico antes do primeiro commit é válido. Um `.git/` vazio ou um
+diretório `notes/` sem Git é incompleto. `log.md`, `_archive/`, cache, telemetria e
+`graphify-out/` podem surgir conforme o uso. O diagnóstico é estrutural. O
+ensaio em cópia ainda deve verificar o conteúdo das notas, os binários e o
+histórico antes de uma migração.
+
+### Recuperar um bundle incompleto
+
+1. Confirme o destino com `bundle path cm` ou `bundle path ak` e interrompa os
+   escritores. Preserve uma cópia integral conforme [Antes de tocar dados](#antes-de-tocar-dados).
+2. Na cópia, inspecione as notas, o Git, o log e os binários. O arquivo
+   `.percival-init-in-progress` identifica uma inicialização que ainda não
+   publicou o layout. Para dados existentes, restaure os componentes faltantes
+   de um backup ou reconcilie as notas e os arquivos em uma cópia validada,
+   preservando os commits disponíveis.
+3. Para recomeçar uma inicialização interrompida de um bundle novo, preserve a
+   raiz parcial inteira em outro local e execute `bundle init` no destino vazio.
+   O comando confirma a elegibilidade sob o lock, recusa raízes com conteúdo e
+   retira o marcador ao concluir. Uma raiz contendo apenas o lock regular pode
+   ser retomada. Confira `readiness --json` e `doctor --json` após a recuperação.
+
 ## Configuração e capacidades
 
 `kg.mode` aceita `native` (padrão), `mcp` e `both`. `kg.cmRoot` e

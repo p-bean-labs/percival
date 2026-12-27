@@ -1,6 +1,6 @@
 # Percival 14 — Inicializar e diagnosticar a memória nativa
 
-**Data** 2026-12-27 · **Estado** proposto · **Alvo inicial** instalação Docker Linux x86-64
+**Data** 2026-12-27 · **Estado** Fase 1 concluída no produto · **Alvo inicial** instalação Docker Linux x86-64
 
 A distribuição 0.2.5 inicia o gateway em modo nativo com CM e AK ausentes. As rotas de saúde do
 p-brain retornam 503, enquanto algumas ferramentas informam zeros. A primeira escrita CM também pode
@@ -45,14 +45,14 @@ segue sua própria resolução de raízes. [Guia de migração KG](../kg-migrati
 
 ## Fase 1 — Contrato de prontidão no Percival
 
-- [ ] **1.1 · Unificar a interpretação do bundle.** Resolver a raiz e aplicar a política de acesso
+- [x] **1.1 · Unificar a interpretação do bundle.** Resolver a raiz e aplicar a política de acesso
   antes da inspeção. Preservar a precedência ambiente → configuração → workspace e a diferença
   entre o workspace padrão da ponte e o escopo de cada turno do agente. Distinguir ausente,
   inacessível, incompleto e pronto. Um bundle pronto pode estar vazio ou ter grafo pendente.
   Inventariar bundles legados suportados e documentar quais layouts podem ser usados sem
   conversão. Verificar o layout e a capacidade necessária para cada operação. Avaliar a ausência
   de diretórios auxiliares à luz do contrato legado e dos dados existentes.
-- [ ] **1.2 · Aplicar a prontidão nas interfaces.** Usar a mesma regra nas ferramentas CM/AK, na
+- [x] **1.2 · Aplicar a prontidão nas interfaces.** Usar a mesma regra nas ferramentas CM/AK, na
   ponte HTTP e no diagnóstico CLI, respeitando a semântica de leitura e escrita de cada
   operação. Preservar sucesso com zero notas no bundle pronto e o código HTTP
   `bundle_uninitialized` para o ausente. Inspecionar os caminhos nativos de escrita que hoje
@@ -62,7 +62,7 @@ segue sua própria resolução de raízes. [Guia de migração KG](../kg-migrati
   pelo CLI com modo efetivo, estado por bundle e grafo. Preservar a interface de `doctor` para
   os consumidores existentes. Distinguir um diagnóstico válido de um erro ao executar o CLI ou
   interpretar o resultado.
-- [ ] **1.3 · Preservar e orientar recuperação.** Distinguir bundles parciais de dados válidos já
+- [x] **1.3 · Preservar e orientar recuperação.** Distinguir bundles parciais de dados válidos já
   gravados, inclusive quando uma primeira nota criou `.git/` e `notes/`. Orientar inspeção,
   backup e reconciliação explícita. A rotina de inicialização deve publicar um layout válido ou
   deixar um estado identificável e recuperável. Reutilizar `bundle init` e as proteções atuais.
@@ -71,6 +71,26 @@ segue sua própria resolução de raízes. [Guia de migração KG](../kg-migrati
 
 [Resolução de raízes](../../nanobot/agent/kg/roots.py) · [CLI KG](../../nanobot/cli/kg.py) ·
 [Manutenção](../../nanobot/agent/kg/maintenance.py) · [Ponte HTTP](../../nanobot/webui/kg_http.py)
+
+### Verificação local da Fase 1
+
+- O checkout de base `6b8264c2` reproduziu as contagens zeradas nas duas raízes
+  ausentes e a primeira escrita CM com Git e notas sem `diary/` e `assets/`.
+- `nanobot kg --config <config> readiness --json` fornece o resultado de diagnóstico
+  para a integração da Fase 2. O guia registra a forma do resultado, os layouts
+  aceitos e o procedimento para uma inicialização interrompida.
+  [Contrato e recuperação](../kg-migration.md#prontidão-de-cm-e-ak)
+- `pytest tests/kg tests/cli/test_commands.py` passou com 300 testes e dois skips
+  opcionais de paridade com o core upstream e de browser com a SPA externa. A
+  verificação incluiu os `healthz` autenticados, a ingestão pela ferramenta AK,
+  CAS, histórico, escopo do turno e concorrência e falha durante `bundle init`.
+  `ruff check .` e `basedpyright nanobot` passaram. O smoke do wheel construído
+  a partir do sdist verificou a transição de ambos os bundles de `absent` para
+  `ready`, grafo `missing` e `doctor` com saída 0.
+- A suíte ampla teve 9.385 testes aprovados, 50 skips e sete falhas reproduzidas
+  em `6b8264c2`, seis no canal WebSocket e uma no contexto do agente. Os gates
+  locais acima cobrem a implementação da Fase 1. A candidata de distribuição
+  segue o ensaio da Fase 3.
 
 ## Fase 2 — Instalação e p-brain
 

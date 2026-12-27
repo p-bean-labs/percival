@@ -20,6 +20,7 @@ from nanobot.agent.kg.ak.multimodal import (
     audio_transcribe,
     image_caption,
 )
+from nanobot.agent.kg.readiness import BundleReadinessError
 from nanobot.agent.tools.ak_read import AKTool
 from nanobot.agent.tools.base import tool_parameters
 from nanobot.agent.tools.context import current_request_context
@@ -68,11 +69,13 @@ class AKImageCaptionTool(AKTool):
             return to_json(unavailable)
         try:
             result = await image_caption(
-                self._root(),
+                self._root(write=True),
                 kwargs["asset_path"],
                 runtime=runtime,
             )
             return to_json(result)
+        except BundleReadinessError as exc:
+            return to_json({"status": "error", "error_kind": exc.code, "error": str(exc)})
         except FileNotFoundError as exc:
             return to_json({"status": "error", "error_kind": "asset_missing",
                             "error": str(exc)})
@@ -123,11 +126,13 @@ class AKAudioTranscribeTool(AKTool):
     async def execute(self, **kwargs: Any) -> str:
         try:
             result = await audio_transcribe(
-                self._root(),
+                self._root(write=True),
                 kwargs["asset_path"],
                 language=kwargs.get("language"),
             )
             return to_json(result)
+        except BundleReadinessError as exc:
+            return to_json({"status": "error", "error_kind": exc.code, "error": str(exc)})
         except UnsupportedCapabilityError as exc:
             return to_json({"status": "error", "error_kind": "unsupported_capability",
                             "error": str(exc)})

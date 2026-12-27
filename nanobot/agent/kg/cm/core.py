@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 from typing import Any, cast
 
+from nanobot.agent.kg.readiness import check_no_symlink_components, require_bundle
 from nanobot.agent.kg.vendor.okf_bundle_core.errors import CASMismatchError, ZettelError
 from nanobot.agent.kg.vendor.okf_bundle_core.frontmatter import split_frontmatter
 from nanobot.agent.kg.vendor.okf_bundle_core.gitstore import GitStore
@@ -24,7 +25,7 @@ MAX_HISTORY_ENTRIES = 1000
 def notes_list(root: Path, *, limit: int = 50) -> list[dict[str, Any]]:
     if not 1 <= limit <= MAX_SEARCH_RESULTS:
         raise ValueError("limit must be between 1 and 200")
-    _check_bundle_paths(root, write=False)
+    check_bundle_paths(root)
     results: list[dict[str, Any]] = []
     for path in sorted((root / COLLECTIVE_MEMORY.notes_dir).glob("*.md")):
         if not path.resolve().is_relative_to(root.resolve()):
@@ -52,38 +53,12 @@ def notes_list(root: Path, *, limit: int = 50) -> list[dict[str, Any]]:
     return results
 
 
-def _check_bundle_paths(root: Path, *, write: bool) -> None:
-    """Refuse bundle-internal symlinks that would cross the authorized root."""
-    resolved_root = root.resolve()
-    paths = [root / "notes"]
-    if write:
-        paths.extend((root / "log.md", root / ".git", root / COLLECTIVE_MEMORY.lock_file))
-    for path in paths:
-        check_no_symlink_components(root, path)
-        if path.exists() or path.is_symlink():
-            if not path.resolve().is_relative_to(resolved_root):
-                raise PathEscapeError(str(path))
-    notes_dir = root / COLLECTIVE_MEMORY.notes_dir
-    if notes_dir.is_dir():
-        for path in notes_dir.glob(f"*{COLLECTIVE_MEMORY.notes_extension}"):
-            check_no_symlink_components(root, path)
-
-
-def check_no_symlink_components(root: Path, path: Path) -> None:
-    """Reject even internal redirection of a bundle operation."""
-    relative = path.relative_to(root)
-    current = root
-    for part in relative.parts:
-        if part == "..":
-            raise PathEscapeError(str(path))
-        current = current / part
-        if current.is_symlink():
-            raise PathEscapeError(str(current))
-
-
 def check_bundle_paths(root: Path, *, write: bool = False) -> None:
-    """Public authorization check for other CM operations sharing this boundary."""
-    _check_bundle_paths(root, write=write)
+    """Validate the bundle and refuse redirected note entries."""
+    require_bundle(root, "cm", write=write)
+    notes_dir = root / COLLECTIVE_MEMORY.notes_dir
+    for path in notes_dir.glob(f"*{COLLECTIVE_MEMORY.notes_extension}"):
+        check_no_symlink_components(root, path)
 
 
 def _check_note_paths(root: Path, note_id: str) -> None:
@@ -97,7 +72,7 @@ def _check_note_paths(root: Path, note_id: str) -> None:
 
 
 def notes_read(root: Path, note_id: str) -> dict[str, Any]:
-    _check_bundle_paths(root, write=False)
+    check_bundle_paths(root)
     _check_note_paths(root, note_id)
     result = bundle_notes_read(root, COLLECTIVE_MEMORY, note_id, gitstore=GitStore(root, COLLECTIVE_MEMORY))
     if not result.path.resolve().is_relative_to(root.resolve()):
@@ -123,7 +98,7 @@ def notes_write(
     expected_body_hash: str | None = None,
     reason: str = "edit",
 ) -> dict[str, Any]:
-    _check_bundle_paths(root, write=True)
+    check_bundle_paths(root, write=True)
     _check_note_paths(root, note_id)
     result = bundle_notes_write(
         root,
@@ -154,10 +129,8 @@ def notes_search(root: Path, query: str, *, limit: int = 20,
         raise ValueError(f"query must be at most {MAX_SEARCH_QUERY_CHARS} characters")
     if not 1 <= limit <= MAX_SEARCH_RESULTS:
         raise ValueError(f"limit must be between 1 and {MAX_SEARCH_RESULTS}")
-    _check_bundle_paths(root, write=False)
+    check_bundle_paths(root)
     notes_dir = root / COLLECTIVE_MEMORY.notes_dir
-    if not notes_dir.is_dir():
-        return []
     needle = query.casefold()
     results: list[dict[str, Any]] = []
     for path in sorted(notes_dir.glob(f"*{COLLECTIVE_MEMORY.notes_extension}")):
@@ -190,22 +163,18 @@ def note_history(root: Path, note_id: str, *, limit: int = 20) -> dict[str, Any]
     if not 1 <= limit <= MAX_HISTORY_ENTRIES:
         raise ValueError(f"limit must be between 1 and {MAX_HISTORY_ENTRIES}")
     note = notes_read(root, note_id)
-    git_dir = root / ".git"
-    if not git_dir.is_dir():
-        history = []
-    else:
-        records = GitStore(root, COLLECTIVE_MEMORY).log_for(root / note["path"], limit=limit)
-        history = [
-            {
-                "sha": item.sha,
-                "author": item.author,
-                "email": item.email,
-                "timestamp": item.timestamp.isoformat(),
-                "message": item.message,
-                "paths": item.paths,
-            }
-            for item in records
-        ]
+    records = GitStore(root, COLLECTIVE_MEMORY).log_for(root / note["path"], limit=limit)
+    history = [
+        {
+            "sha": item.sha,
+            "author": item.author,
+            "email": item.email,
+            "timestamp": item.timestamp.isoformat(),
+            "message": item.message,
+            "paths": item.paths,
+        }
+        for item in records
+    ]
     return {"id": note_id, "history": history}
 
 

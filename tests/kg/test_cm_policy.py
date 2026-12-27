@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 
+from nanobot.agent.kg.maintenance import init_bundle
 from nanobot.agent.kg.vendor.okf_bundle_core.gitstore import GitStore
 from nanobot.agent.tools.cm_notes import (
     CMNoteHistoryTool,
@@ -50,6 +51,7 @@ ALL_CM_TOOLS = (CMNoteHistoryTool, CMNotesReadTool, CMNotesSearchTool, CMNotesWr
 
 
 def _instances(workspace: Path, *, restricted: bool = False) -> dict[str, Any]:
+    init_bundle(workspace / ".collective-memory", "cm")
     context = ToolContext(config=ToolsConfig(restrict_to_workspace=restricted), workspace=str(workspace),
                           kg_config=PercivalKgConfig(mode="native"))
     instances = [tool.create(context) for tool in ALL_CM_TOOLS]
@@ -93,7 +95,6 @@ async def test_attach_asset_path_policy_and_forget_archives_instead_of_deleting(
     await _write(tools, NOTE_A)
     bundle = tmp_path / ".collective-memory"
     asset = bundle / "assets" / "paper.pdf"
-    asset.parent.mkdir(parents=True)
     asset.write_bytes(b"pdf")
     attached = json.loads(await tools["memory_attach"].execute(note_id=NOTE_A, asset_path="assets/paper.pdf"))
     assert attached["changed"] is True

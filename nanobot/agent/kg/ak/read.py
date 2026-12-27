@@ -227,6 +227,7 @@ def source_stats(root: Path) -> dict[str, Any]:
 
 def get_laterally_isolated_notes(root: Path) -> dict[str, Any]:
     """Return notes with no lateral edges (no out-links and not back-referenced)."""
+    check_bundle_paths(root)
     notes_dir = _notes_dir(root)
     id_to_meta: dict[str, dict[str, Any]] = {}
     has_outgoing: dict[str, bool] = {}

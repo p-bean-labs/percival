@@ -44,6 +44,7 @@ from nanobot.agent.kg.ak.core import (
 from nanobot.agent.kg.ak.multimodal import audio_transcribe, image_caption
 from nanobot.agent.kg.ak.parsers import detect_kind, parse_document
 from nanobot.agent.kg.ak.telemetry import track
+from nanobot.agent.kg.readiness import require_writable_directory
 from nanobot.utils.llm_runtime import LLMRuntime
 
 _UNKNOWN_LOG_STATE = object()
@@ -80,6 +81,7 @@ async def source_ingest(
         raise ValueError(f"unsupported file type: {source.suffix!r}")
 
     await _to_thread_complete(check_bundle_paths, root, write=True)
+    await _to_thread_complete(require_writable_directory, root, "ak", root / "sources")
     size = await _to_thread_complete(lambda: source.stat().st_size)
     if size > MAX_INGEST_BYTES:
         raise ValueError(

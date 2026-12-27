@@ -23,6 +23,7 @@ from nanobot.agent.kg.ak.multimodal import (
     audio_transcribe,
     image_caption,
 )
+from nanobot.agent.kg.maintenance import init_bundle
 from nanobot.audio.transcription import EffectiveTranscriptionConfig
 from nanobot.providers.base import GenerationSettings, LLMProvider, LLMResponse
 from nanobot.providers.openai_compat_provider import OpenAICompatProvider
@@ -83,7 +84,7 @@ def _text_only_runtime() -> LLMRuntime:
 @pytest.mark.asyncio
 async def test_image_caption_runs_through_runtime_provider_with_captured_model(tmp_path: Path) -> None:
     bundle = tmp_path / ".acquired-knowledge"
-    bundle.mkdir()
+    init_bundle(bundle, "ak")
     image = _write_image(bundle)
     selected = _vision_runtime(model="vision-large", preset="default")
 
@@ -107,7 +108,7 @@ async def test_image_caption_runs_through_runtime_provider_with_captured_model(t
 @pytest.mark.asyncio
 async def test_image_caption_rejects_when_runtime_lacks_image_capability(tmp_path: Path) -> None:
     bundle = tmp_path / ".acquired-knowledge"
-    bundle.mkdir()
+    init_bundle(bundle, "ak")
     image = _write_image(bundle)
     text_only = _text_only_runtime()
 
@@ -120,7 +121,7 @@ async def test_image_caption_rejects_when_runtime_lacks_image_capability(tmp_pat
 @pytest.mark.asyncio
 async def test_image_caption_rejects_when_runtime_missing(tmp_path: Path) -> None:
     bundle = tmp_path / ".acquired-knowledge"
-    bundle.mkdir()
+    init_bundle(bundle, "ak")
     image = _write_image(bundle)
     with pytest.raises(UnsupportedCapabilityError):
         await image_caption(bundle, str(image), runtime=None)
@@ -129,8 +130,8 @@ async def test_image_caption_rejects_when_runtime_missing(tmp_path: Path) -> Non
 @pytest.mark.asyncio
 async def test_image_caption_rejects_oversized_image_before_provider_call(tmp_path: Path) -> None:
     bundle = tmp_path / ".acquired-knowledge"
+    init_bundle(bundle, "ak")
     assets = bundle / "sources"
-    assets.mkdir(parents=True)
     image = assets / "large.png"
     image.write_bytes(b"\x89PNG\r\n\x1a\n")
     with image.open("r+b") as handle:
@@ -144,7 +145,7 @@ async def test_image_caption_rejects_oversized_image_before_provider_call(tmp_pa
 @pytest.mark.asyncio
 async def test_image_caption_invalid_output_raises(tmp_path: Path) -> None:
     bundle = tmp_path / ".acquired-knowledge"
-    bundle.mkdir()
+    init_bundle(bundle, "ak")
     image = _write_image(bundle)
     provider = MagicMock(spec=LLMProvider)
     provider.provider_name = "openai"
@@ -159,7 +160,7 @@ async def test_image_caption_invalid_output_raises(tmp_path: Path) -> None:
 @pytest.mark.asyncio
 async def test_image_caption_error_finish_reason_raises(tmp_path: Path) -> None:
     bundle = tmp_path / ".acquired-knowledge"
-    bundle.mkdir()
+    init_bundle(bundle, "ak")
     image = _write_image(bundle)
     provider = MagicMock(spec=LLMProvider)
     provider.provider_name = "openai"
@@ -178,7 +179,7 @@ async def test_audio_transcribe_uses_groq_whisper_not_chat_runtime(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     bundle = tmp_path / ".acquired-knowledge"
-    bundle.mkdir()
+    init_bundle(bundle, "ak")
     audio = _write_audio(bundle)
     runtime = _vision_runtime()
     settings = _groq_settings()
@@ -201,7 +202,7 @@ async def test_audio_transcribe_uses_groq_whisper_not_chat_runtime(
 @pytest.mark.asyncio
 async def test_audio_transcribe_rejects_missing_groq_credentials(tmp_path: Path) -> None:
     bundle = tmp_path / ".acquired-knowledge"
-    bundle.mkdir()
+    init_bundle(bundle, "ak")
     audio = _write_audio(bundle)
     with pytest.raises(UnsupportedCapabilityError, match="GROQ_API_KEY"):
         await audio_transcribe(bundle, str(audio), config=_groq_settings(api_key=""))
@@ -210,7 +211,7 @@ async def test_audio_transcribe_rejects_missing_groq_credentials(tmp_path: Path)
 @pytest.mark.asyncio
 async def test_audio_transcribe_never_substitutes_other_stt_provider(tmp_path: Path) -> None:
     bundle = tmp_path / ".acquired-knowledge"
-    bundle.mkdir()
+    init_bundle(bundle, "ak")
     audio = _write_audio(bundle)
     with pytest.raises(UnsupportedCapabilityError, match="transcription.provider=groq"):
         await audio_transcribe(bundle, str(audio), config=replace(_groq_settings(), provider="openai"))
@@ -227,7 +228,7 @@ def _groq_settings(api_key: str = "gsk-test") -> EffectiveTranscriptionConfig:
 @pytest.mark.asyncio
 async def test_audio_transcribe_rejects_oversized_upload_before_network(tmp_path: Path) -> None:
     bundle = tmp_path / ".acquired-knowledge"
-    bundle.mkdir()
+    init_bundle(bundle, "ak")
     audio = _write_audio(bundle)
     with audio.open("r+b") as handle:
         handle.truncate(1024 * 1024 + 1)
@@ -258,7 +259,7 @@ def test_openai_compat_modality_is_model_specific() -> None:
 @pytest.mark.asyncio
 async def test_caption_cache_does_not_cross_model_identity(tmp_path: Path) -> None:
     bundle = tmp_path / ".acquired-knowledge"
-    bundle.mkdir()
+    init_bundle(bundle, "ak")
     image = _write_image(bundle)
     first = _vision_runtime(model="vision-model-a")
     second = _vision_runtime(model="vision-model-b")

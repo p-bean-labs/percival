@@ -3,15 +3,21 @@
 from __future__ import annotations
 
 import json
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Barrier
 
 import pytest
 from typer.testing import CliRunner
 
 from nanobot.agent.kg import maintenance
 from nanobot.agent.kg.cm.core import notes_read, notes_write
+from nanobot.agent.kg.readiness import INIT_MARKER
 from nanobot.agent.kg.vendor.okf_bundle_core.gitstore import GitStore
-from nanobot.agent.kg.vendor.okf_bundle_core.paths import ACQUIRED_KNOWLEDGE
+from nanobot.agent.kg.vendor.okf_bundle_core.lock import BundleLock
+from nanobot.agent.kg.vendor.okf_bundle_core.paths import ACQUIRED_KNOWLEDGE, COLLECTIVE_MEMORY
+from nanobot.agent.kg.vendor.okf_bundle_core.zettel import WriteRequest
+from nanobot.agent.kg.vendor.okf_bundle_core.zettel import notes_write as legacy_write
 from nanobot.cli.commands import app
 
 runner = CliRunner()
@@ -200,6 +206,14 @@ def test_legacy_env_precedence_and_doctor_corrupt_graph(
     graph.parent.mkdir()
     graph.write_text("not JSON")
     before = graph.read_bytes()
+    result = runner.invoke(app, [*base, "readiness", "--json"])
+    selected = json.loads(result.stdout)["bundles"]["cm"]
+    assert selected["path"] == str(root) and selected["state"] == "ready"
+    monkeypatch.delenv("COLLECTIVE_MEMORY_ROOT")
+    result = runner.invoke(app, [*base, "readiness", "--json"])
+    selected = json.loads(result.stdout)["bundles"]["cm"]
+    assert selected["path"] == str(config_parent / ".collective-memory") and selected["state"] == "absent"
+    monkeypatch.setenv("COLLECTIVE_MEMORY_ROOT", str(env_parent))
     doctor = runner.invoke(app, [*base, "doctor", "--json"])
     assert doctor.exit_code == 1
     checks = json.loads(doctor.stdout)
@@ -216,6 +230,115 @@ def test_bundle_init_refuses_regular_file_path(kg_cli: tuple[Path, list[str]], t
     assert denied.exit_code == 1
     assert "not a directory" in denied.output
     assert conflict.read_text(encoding="utf-8") == "i'm a file, not a bundle"
+
+
+def test_readiness_reports_bundle_and_graph_independently(kg_cli: tuple[Path, list[str]]) -> None:
+    workspace, base = kg_cli
+    cm = workspace / ".collective-memory"
+    ak = workspace / ".acquired-knowledge"
+    (ak / "notes").mkdir(parents=True)
+    (ak / ".git").mkdir()
+
+    def report() -> dict:
+        result = runner.invoke(app, [*base, "readiness", "--json"])
+        assert result.exit_code == 0, result.output
+        return json.loads(result.stdout)
+
+    current = report()
+    assert (current["schema_version"], current["mode"]) == (1, "native")
+    assert current["bundles"]["cm"]["state"] == "absent"
+    assert current["bundles"]["ak"]["state"] == "incomplete"
+    assert current["bundles"]["ak"]["graph"] is None
+    assert not cm.exists() and set(p.name for p in ak.iterdir()) == {".git", "notes"}
+
+    # The original CM writer left a valid repository and data without diary/ or assets/.
+    legacy_write(cm, COLLECTIVE_MEMORY, WriteRequest(id=A, body="legacy note"))
+    graph = cm / "graphify-out" / "graph.json"
+    assert report()["bundles"]["cm"] == {"state": "ready", "path": str(cm), "graph": "missing", "detail": None}
+    assert runner.invoke(app, [*base, "graph", "rebuild", "cm"]).exit_code == 0
+    assert report()["bundles"]["cm"]["graph"] == "valid"
+    notes_write(cm, note_id=B, body="second note")
+    assert report()["bundles"]["cm"]["graph"] == "stale"
+    graph.write_text("corrupt")
+    assert report()["bundles"]["cm"]["graph"] == "invalid"
+    assert report()["bundles"]["cm"]["state"] == "ready"
+    assert notes_read(cm, A)["body"] == "legacy note"
+    assert not (cm / "assets").exists() and not (cm / "diary").exists()
+
+    config = Path(base[2])
+    for mode, state in (("both", "ready"), ("mcp", "disabled")):
+        config.write_text(json.dumps({"kg": {"mode": mode}}))
+        current = report()
+        assert current["mode"] == mode and current["bundles"]["cm"]["state"] == state
+        if mode == "mcp":
+            assert all(item["path"] is None and item["graph"] is None
+                       for item in current["bundles"].values())
+    config.write_text('{"kg": {"mode": "invalid"}}')
+    broken_cli = runner.invoke(app, [*base, "readiness", "--json"])
+    assert broken_cli.exit_code != 0 and not broken_cli.stdout
+
+
+def test_readiness_diagnoses_forbidden_root_before_inspecting_it(
+    kg_cli: tuple[Path, list[str]], tmp_path: Path,
+) -> None:
+    workspace, base = kg_cli
+    parent = tmp_path / "outside"
+    Path(base[2]).write_text(json.dumps({"kg": {"akRoot": str(parent)},
+                                        "tools": {"restrictToWorkspace": True}}))
+    result = runner.invoke(app, [*base, "readiness", "--json"])
+    assert result.exit_code == 0
+    assert json.loads(result.stdout)["bundles"]["ak"]["state"] == "inaccessible"
+    assert not parent.exists() and not workspace.exists()
+
+
+def test_init_serializes_empty_root_check_under_bundle_lock(
+    kg_cli: tuple[Path, list[str]], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    workspace, _ = kg_cli
+    root = workspace / ".collective-memory"
+    preflight = Barrier(2)
+
+    class RacingLock(BundleLock):
+        def __enter__(self) -> BundleLock:
+            preflight.wait(timeout=5)
+            return super().__enter__()
+
+    monkeypatch.setattr(maintenance, "BundleLock", RacingLock)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first, second = (pool.submit(maintenance.init_bundle, root, "cm") for _ in range(2))
+    assert sum(future.exception() is None for future in (first, second)) == 1
+    failure = next(future.exception() for future in (first, second) if future.exception() is not None)
+    assert isinstance(failure, FileExistsError) and "not empty" in str(failure)
+    assert not (root / INIT_MARKER).exists()
+    assert (root / "notes").is_dir() and (root / ".git" / "HEAD").is_file()
+
+
+def test_interrupted_init_requires_explicit_reconciliation(
+    kg_cli: tuple[Path, list[str]], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    workspace, base = kg_cli
+    root = workspace / ".acquired-knowledge"
+    ensure_repo = GitStore.ensure_repo
+
+    def fail_after_git(self: GitStore) -> None:
+        ensure_repo(self)
+        raise OSError("interrupted after writing Git")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(GitStore, "ensure_repo", fail_after_git)
+        failed = runner.invoke(app, [*base, "bundle", "init", "ak", "--yes"])
+    assert failed.exit_code == 1 and "interrupted after writing Git" in failed.output
+    result = runner.invoke(app, [*base, "readiness", "--json"])
+    assert json.loads(result.stdout)["bundles"]["ak"]["state"] == "incomplete"
+
+    before = {path.relative_to(root): path.read_bytes() for path in root.rglob("*") if path.is_file()}
+    retried = runner.invoke(app, [*base, "bundle", "init", "ak", "--yes"])
+    assert retried.exit_code == 1 and "not empty" in retried.output
+    backup = root.with_name("interrupted-ak")
+    root.rename(backup)
+    assert runner.invoke(app, [*base, "bundle", "init", "ak", "--yes"]).exit_code == 0
+    assert before == {path.relative_to(backup): path.read_bytes()
+                      for path in backup.rglob("*") if path.is_file()}
 
 
 def test_ak_migration_tolerates_partial_cm_sibling_and_unreadable_note(

@@ -22,6 +22,7 @@ from nanobot.agent.kg.ak.core import (
     validate_note_id,
     write_atomic,
 )
+from nanobot.agent.kg.readiness import BundleReadinessError
 from nanobot.agent.kg.vendor.okf_bundle_core.errors import CASMismatchError, ZettelError
 from nanobot.agent.kg.vendor.okf_bundle_core.frontmatter import serialize, split_frontmatter
 from nanobot.agent.kg.vendor.okf_bundle_core.graph import LINKS_SECTION_RE
@@ -234,7 +235,7 @@ def note_batch_link(root: Path, from_ids: list[str], to_ids: list[str],
             result = note_link(root, from_id, to_id, relation)
             item.update(status="applied" if result["applied"] else "skipped",
                         written_to=result["written_to"])
-        except (LockTimeout, PathEscapeError):
+        except (LockTimeout, PathEscapeError, BundleReadinessError):
             raise
         except Exception as exc:
             item.update(status="error", error=str(exc) or type(exc).__name__)

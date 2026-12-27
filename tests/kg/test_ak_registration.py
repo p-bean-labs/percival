@@ -10,6 +10,7 @@ from unittest.mock import AsyncMock, MagicMock
 import httpx
 import pytest
 
+from nanobot.agent.kg.maintenance import init_bundle
 from nanobot.agent.tools.ak_multimodal import AKAudioTranscribeTool, AKImageCaptionTool
 from nanobot.agent.tools.ak_read import AKSourceSearchTool
 from nanobot.agent.tools.context import RequestContext, ToolContext, request_context
@@ -90,7 +91,7 @@ async def test_audio_transcribe_tool_returns_unsupported_without_groq_key(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     bundle = tmp_path / ".acquired-knowledge"
-    (bundle / "sources").mkdir(parents=True)
+    init_bundle(bundle, "ak")
     (bundle / "sources" / "voice.mp3").write_bytes(b"fake")
     runtime_request = RequestContext(
         channel="websocket", chat_id="audio-test",
@@ -121,7 +122,7 @@ async def test_audio_transcribe_tool_succeeds_without_chat_runtime(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     bundle = tmp_path / ".acquired-knowledge"
-    (bundle / "sources").mkdir(parents=True)
+    init_bundle(bundle, "ak")
     (bundle / "sources" / "voice.mp3").write_bytes(b"ID3 test audio")
     monkeypatch.setattr(
         "nanobot.agent.kg.ak.multimodal.resolve_transcription_config",
@@ -141,7 +142,7 @@ async def test_audio_transcribe_tool_posts_groq_multipart(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     bundle = tmp_path / ".acquired-knowledge"
-    (bundle / "sources").mkdir(parents=True)
+    init_bundle(bundle, "ak")
     (bundle / "sources" / "voice.mp3").write_bytes(b"ID3 test audio")
     monkeypatch.setattr(
         "nanobot.agent.kg.ak.multimodal.resolve_transcription_config",
@@ -169,7 +170,7 @@ async def test_audio_transcribe_tool_posts_groq_multipart(
 @pytest.mark.asyncio
 async def test_source_search_tool_reports_no_hits_for_blank_bundle(tmp_path: Path) -> None:
     bundle = tmp_path / ".acquired-knowledge"
-    (bundle / "notes").mkdir(parents=True)
+    init_bundle(bundle, "ak")
     ctx = _ctx(tmp_path, mode="native")
     tool = AKSourceSearchTool.create(ctx)
     payload = json.loads(await tool.execute(query="needle"))

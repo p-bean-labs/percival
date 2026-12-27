@@ -30,12 +30,17 @@ def bundle_root(kind: BundleKind, config: PercivalKgConfig, workspace: Path,
     every request so different WebUI workspaces never share a cached root.
     """
     request = current_request_context() if use_request_context else None
-    active_workspace = (request.workspace if request and request.workspace else workspace).resolve()
+    active_workspace = request.workspace if request and request.workspace else workspace
     parent = os.environ.get(_ENV_ROOTS[kind]) or getattr(config, f"{kind}_root")
     candidate = Path(parent).expanduser() if parent else active_workspace
-    if not candidate.is_absolute():
+    if parent and not candidate.is_absolute():
         candidate = active_workspace / candidate
-    return (candidate / _BUNDLE_NAMES[kind]).resolve()
+    path = candidate / _BUNDLE_NAMES[kind]
+    try:
+        return path.resolve()
+    except RuntimeError as exc:
+        # pathlib raises RuntimeError for symlink loops on Python 3.11–3.12.
+        raise PermissionError(f"cannot resolve bundle root: {path}") from exc
 
 
 def allowed_bundle_root(
@@ -47,16 +52,17 @@ def allowed_bundle_root(
     extra_read_roots: tuple[Path, ...] = (),
     extra_write_roots: tuple[Path, ...] = (),
     write: bool = False,
+    use_request_context: bool = True,
 ) -> Path:
     """Apply the same read/write capability policy as filesystem tools.
 
     A configured external root is *not* implicitly an authorization to escape
     a restricted workspace; the relevant capability must be granted explicitly.
     """
-    root = bundle_root(kind, config, workspace)
+    root = bundle_root(kind, config, workspace, use_request_context=use_request_context)
     if not restrict_to_workspace:
         return root
-    request = current_request_context()
+    request = current_request_context() if use_request_context else None
     active_workspace = request.workspace if request and request.workspace else workspace
     return resolve_allowed_path(
         root,

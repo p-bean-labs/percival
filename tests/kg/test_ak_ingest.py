@@ -17,9 +17,12 @@ import pytest
 
 from nanobot.agent.kg.ak import ingest as ak_ingest
 from nanobot.agent.kg.ak.parsers import ParseResult
+from nanobot.agent.kg.maintenance import init_bundle
+from nanobot.agent.kg.readiness import BundleReadinessError
 from nanobot.agent.kg.vendor.okf_bundle_core.gitstore import GitStore
 from nanobot.agent.kg.vendor.okf_bundle_core.paths import ACQUIRED_KNOWLEDGE
 from nanobot.agent.tools.ak_ingest import AKSourceIngestTool
+from nanobot.agent.tools.ak_read import AKSourceStatsTool
 from nanobot.agent.tools.context import ToolContext
 from nanobot.config.kg import PercivalKgConfig
 from nanobot.config.schema import ToolsConfig
@@ -30,7 +33,7 @@ from nanobot.utils.llm_runtime import LLMRuntime
 
 def _init_bundle(tmp_path: Path) -> Path:
     bundle = tmp_path / ".acquired-knowledge"
-    (bundle / "notes").mkdir(parents=True)
+    init_bundle(bundle, "ak")
     return bundle
 
 
@@ -64,9 +67,11 @@ async def test_source_ingest_writes_note_copies_binary_and_returns_chunks(
 ) -> None:
     _patch_markitdown(monkeypatch, text="Paragraph one.\n\nParagraph two.")
     bundle = _init_bundle(tmp_path)
+    (bundle / "sources").rmdir()  # Older bundles may have only Git and notes until first ingest.
     src = tmp_path / "paper.pdf"
     src.write_bytes(b"PDF content")
-    result = await ak_ingest.source_ingest(bundle, str(src))
+    ctx = ToolContext(config=ToolsConfig(), workspace=str(tmp_path), kg_config=PercivalKgConfig())
+    result = json.loads(await AKSourceIngestTool.create(ctx).execute(src_path=str(src)))
     assert result["reused_existing"] is False
     assert result["chunks_total"] >= 1
     assert result["parsed_chars"] == len("Paragraph one.\n\nParagraph two.")
@@ -79,10 +84,13 @@ async def test_source_ingest_writes_note_copies_binary_and_returns_chunks(
     assert len(history) == 1
     assert "source_ingest" in (bundle / "log.md").read_text(encoding="utf-8")
 
+    gitignore = bundle / ".gitignore"
+    gitignore.unlink()
     chunk = ak_ingest.source_read(bundle, result["source_id"], chunk_index=0)
     assert chunk["source_id"] == result["source_id"]
     assert chunk["chunk_index"] == 0
     assert "Paragraph" in chunk["text"]
+    assert not gitignore.exists()
     with pytest.raises(IndexError):
         ak_ingest.source_read(bundle, result["source_id"], chunk_index=999)
 
@@ -239,6 +247,25 @@ async def test_ingest_tool_rejects_source_outside_restricted_workspace(tmp_path:
     tool = AKSourceIngestTool.create(ctx)
     with pytest.raises(WorkspaceBoundaryError):
         await tool.execute(src_path=str(outside))
+
+
+@pytest.mark.asyncio
+async def test_native_ak_tools_refuse_absent_and_partial_layouts_without_writes(tmp_path: Path) -> None:
+    source = tmp_path / "source.txt"
+    source.write_text("fixture")
+    ctx = ToolContext(config=ToolsConfig(), workspace=str(tmp_path), kg_config=PercivalKgConfig())
+    ingest = AKSourceIngestTool.create(ctx)
+    stats = AKSourceStatsTool.create(ctx)
+    bundle = tmp_path / ".acquired-knowledge"
+    for error in ("bundle_uninitialized", "bundle_incomplete"):
+        with pytest.raises(BundleReadinessError, match=error):
+            await stats.execute()
+        with pytest.raises(BundleReadinessError, match=error):
+            await ingest.execute(src_path=str(source))
+        if error == "bundle_uninitialized":
+            assert not bundle.exists()
+            (bundle / "notes").mkdir(parents=True)
+    assert list(bundle.iterdir()) == [bundle / "notes"]
 
 
 def test_source_read_rejects_non_source_note(tmp_path: Path) -> None:

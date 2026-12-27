@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import stat
 from pathlib import Path
 from typing import Any, cast
 
-from nanobot.agent.kg.ak.core import check_no_symlink_components
+from nanobot.agent.kg.readiness import check_no_symlink_components
 from nanobot.agent.kg.vendor.okf_bundle_core.paths import PathEscapeError
 
 MAX_GRAPH_BYTES = 8 * 1024 * 1024
@@ -22,11 +23,15 @@ def graph_artifact(root: Path, *, data: bool = False) -> dict[str, Any]:
     check_no_symlink_components(root, path)
     if not path.resolve().is_relative_to(root.resolve()):
         raise PathEscapeError(str(path))
-    if not path.is_file():
+    try:
+        metadata = path.stat()
+    except FileNotFoundError:
         if data:
-            raise FileNotFoundError("graph.json is missing; rebuild the graph")
+            raise FileNotFoundError("graph.json is missing; rebuild the graph") from None
         return {"exists": False}
-    size = path.stat().st_size
+    if not stat.S_ISREG(metadata.st_mode):
+        raise ValueError("graph.json must be a regular file")
+    size = metadata.st_size
     if not data:
         return {"exists": True, "path": "graphify-out/graph.json", "size_bytes": size}
     if size > MAX_GRAPH_BYTES:
