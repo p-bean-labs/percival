@@ -16,12 +16,12 @@ anterior. As issues registram as reproduções nessa combinação. Confirmar o
 comportamento no checkout antes de alterar o produto.
 [Identidade dos artefatos da baseline](../../README.md#install)
 
-| Ordem | Plano | Dependência |
-| --- | --- | --- |
-| 1 | 14 · Memória nativa | Primeiro, distinguir ausência de vazio e definir o contrato de diagnóstico do instalador. |
-| 2 | [15 · Broker MCP Docker](15-2026-12-27-percival-diagnostico-broker-mcp-docker.md) | Independente no produto. Na IaC, manter a checagem do token antes da inicialização do estado e usar o mesmo resumo quando a candidata incluir as duas entregas. |
-| 3 | [16 · Dependências e consolidação de skills](16-2026-12-27-percival-dependencias-skills-docker.md) | CLIs e catálogo independentes. Os guias CM/AK descrevem o contrato KG presente na candidata. |
-| 4 | [17 · Projetos de ~/Work na WebUI](17-2026-12-27-percival-descoberta-projetos-webui.md) | Independente. Usa o contrato do bind já entregue pelo Plano 11. |
+| Ordem | Plano                                                                                              | Dependência                                                                                                                                                     |
+| ----- | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | 14 · Memória nativa                                                                                | Primeiro, distinguir ausência de vazio e definir o contrato de diagnóstico do instalador.                                                                       |
+| 2     | [15 · Broker MCP Docker](15-2026-12-27-percival-diagnostico-broker-mcp-docker.md)                  | Independente no produto. Na IaC, manter a checagem do token antes da inicialização do estado e usar o mesmo resumo quando a candidata incluir as duas entregas. |
+| 3     | [16 · Dependências e consolidação de skills](16-2026-12-27-percival-dependencias-skills-docker.md) | CLIs e catálogo independentes. Os guias CM/AK descrevem o contrato KG presente na candidata.                                                                    |
+| 4     | [17 · Projetos de ~/Work na WebUI](17-2026-12-27-percival-descoberta-projetos-webui.md)            | Independente. Usa o contrato do bind já entregue pelo Plano 11.                                                                                                 |
 
 A ordem prioriza alterações que afetam estado persistente e o primeiro uso da instalação. As etapas
 independentes podem avançar enquanto decisões ou integrações estiverem pendentes. Se houver uma
@@ -159,3 +159,28 @@ segue sua própria resolução de raízes. [Guia de migração KG](../kg-migrati
   [Reuso de evidência](../../.agent/workflow.md) ·
   [Stage-2 §8.1](closed/01-2026-10-27-stage-2-remediation-plan.md#81-regras-de-execução-e-fronteiras)
   · [Governança de release](../percival-governance.md#b13-release-authority)
+
+### Evidência da Fase 3 — 2026-12-27
+
+- Produto `d570fc9f1b89382f57cea3150678a57cba09a855`, IaC
+  `57700a41e0445064bf731885dcd5226f52142ee3` e SPA
+  `1583afea2f767247a36592c7e887eb56386fc8e2`. Nove hashes dos assets
+  conferidos. `pytest -q tests/kg` passou (134, dois skips); os testes
+  específicos `test_gateway_f6.py` e `test_cli_kg.py` passaram (15). Ruff passou.
+- A execução combinada de KG e CLI teve 296 testes aprovados, dois skips e
+  quatro falhas: uma envolvendo repositório Git ancestral de `/tmp`, duas
+  por permissão negada ao reconstruir assets WebUI e uma interrompida durante
+  essa reconstrução. Não são evidência de aprovação da suíte combinada.
+- A imagem local `percival-plan14-phase3:local` foi construída de
+  `d570fc9f1b89382f57cea3150678a57cba09a855` como `linux/amd64`; image ID
+  `sha256:97f88704e93be1ccfd437db3179ff68f4d4ab3d3a3f430f6fc383d186c033c2d`.
+  Labels de versão `0.2.3` e revisão conferem. No DinD descartável 27.5.1,
+  `onboard` criou o estado sintético. `readiness --json` observou CM/AK
+  ausentes; `bundle init` inicializou ambos; readiness final reportou ambos
+  `ready` e grafo `missing`. Os endpoints HTTP autenticados têm cobertura
+  nos 15 testes citados; não foram exercitados contra o gateway da imagem.
+- A ativação Compose completa, health check autenticado no container, escrita
+  e leitura sintéticas pela interface HTTP, atualização, adoção e retomada
+  entre CM e AK não foram ensaiadas. Esses cenários da 3.2 e a ficha canônica
+  da 3.3 seguem pendentes. Não há digest de registry porque a imagem não foi
+  publicada. Host Docker 29.10.1 e Compose 5.8.1; Engine do ensaio 27.5.1.
