@@ -97,7 +97,7 @@ candidata permanece na Fase 3.
   [Testes da rota](../../tests/mcp_docker/test_routes.py) ·
   [Testes da WebUI](../../webui/src/tests/mcp-containers.test.tsx) ·
   [Contrato de compatibilidade](../../.agent/review-guide.md)
-- [ ] **3.1 · Cruzar cliente e host de revisões distintas do protocolo suportado.**
+- [x] **3.1 · Cruzar cliente e host de revisões distintas do protocolo suportado.**
 - [x] **3.2 · Ensaiar a etapa protegida da instalação candidata.** Provar ativação do core sem token e orientação
   correspondente no painel. Provar que um token localmente inválido causa recusa antes de
   inicializar o workspace ou KG, preservando bytes e permissões do arquivo. Exercitar
@@ -106,7 +106,11 @@ candidata permanece na Fase 3.
   combinação no registro de candidata do
   [Plano 14](14-2026-12-27-percival-inicializacao-memoria-nativa.md#fase-3--aceite-e-evidência)
   quando o artefato for compartilhado.
-- [ ] **3.2 · Verificar rollback com Engine real e homologar o bootstrap público.**
+- [x] **3.2 · Verificar rollback com Engine real em ambiente descartável.**
+- [ ] **3.3 · Homologar a distribuição após autorização de release.** Por decisão de
+  Bill em 2026-12-27, adiar o bootstrap público completo, o pull anônimo pelo digest
+  de registry e o smoke em ambiente limpo até haver autorização de release, bundle
+  atestado e imagem publicada. Registrar os resultados na ficha canônica da candidata.
 
 ### Evidência local — 2026-12-27
 
@@ -124,8 +128,8 @@ candidata permanece na Fase 3.
   estado salvo, autenticação e autorização das mutações. O painel cobre a
   orientação para ausência esperada, o banner de falha sem a declaração e
   o broker pronto simulado. A cobertura de compatibilidade usa fixtures do
-  protocolo 1 (`webui.core.v1`). O cruzamento de binários cliente/host de
-  revisões distintas segue pendente.
+  protocolo 1 (`webui.core.v1`). O ensaio abaixo cobre também a listagem
+  autenticada entre duas revisões em execução.
 - Ativação: a etapa protegida com a imagem local e Compose 5.8.1 no Engine
   29.10.1 descartável informou `broker-expectation=no-sidecar token=token-missing`.
   A credencial foi provisionada por PTY, a checagem local do instalador reportou
@@ -141,11 +145,26 @@ candidata permanece na Fase 3.
   trabalho foi preparado como previsto antes da checagem.
 - Retomada e rollback: três fixtures da IaC passaram, incluindo retomada após
   interrupção da inicialização e recuperação do deployment anterior após
-  recusa de token durante atualização. O rollback com Engine real segue
-  pendente. A combinação acima é distinta da candidata do Plano 14.
-- O bootstrap público completo, a ficha da distribuição com bundle atestado e
-  o smoke por digest de registry aguardam artefatos de distribuição e decisão
-  de release.
+  recusa de token durante atualização. A combinação acima é distinta da
+  candidata do Plano 14.
+
+### Compatibilidade e rollback em Engine descartável
+
+- Os módulos de API dos clientes `d570fc9f` e `528f3993` foram compilados
+  separadamente e executados em Node contra os gateways das respectivas imagens
+  locais. Ambos os gateways anunciaram protocolo 1 e `webui.core.v1` no
+  bootstrap. A listagem autenticada retornou 200 nas quatro combinações. O
+  cliente novo leu o estado do gateway anterior sem `brokerExpectation`. O
+  cliente anterior leu o estado do gateway novo com o campo adicional. A
+  renderização do painel tem a cobertura de UI registrada acima.
+- No Engine Linux 29.10.1 descartável com Compose 5.8.1, a etapa protegida da
+  IaC `4ff08af` tentou atualizar a instalação sintética do Plano 14
+  (`d570fc9f`, índice OCI local `sha256:97f88704e93be1ccfd437db3179ff68f4d4ab3d3a3f430f6fc383d186c033c2d`)
+  para a candidata do Plano 15. O instalador parou o writer, verificou o backup
+  de 53 arquivos e recusou o token sintético com `token-invalid`. O rollback
+  restaurou o gateway anterior e confirmou sua prontidão. A configuração e
+  os bytes, modo, UID e GID do token foram preservados, e o `deployment.lock`
+  manteve a referência e o digest anteriores.
 
 ## Extensão futura da distribuição
 
