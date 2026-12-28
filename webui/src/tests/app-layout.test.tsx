@@ -1354,6 +1354,7 @@ describe("App layout", () => {
           missing_bins: ["gh"],
           missing_env: [],
         },
+        runtime_package_install_enabled: true,
         install_options: [{
           id: "brew",
           kind: "brew",

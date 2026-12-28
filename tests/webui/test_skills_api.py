@@ -50,12 +50,20 @@ def test_disabled_skills_remain_visible_and_loadable(tmp_path: Path) -> None:
     assert "custom-skill description" in detail["raw_markdown"]
 
 
-def test_skill_detail_exposes_copyable_install_commands(tmp_path: Path) -> None:
+@pytest.mark.parametrize("install_enabled", [True, False])
+def test_skill_detail_respects_gateway_package_policy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, install_enabled: bool,
+) -> None:
+    monkeypatch.delenv("DEMO_TOKEN", raising=False)
+    if install_enabled:
+        monkeypatch.delenv("NANOBOT_RUNTIME_PACKAGE_INSTALL", raising=False)
+    else:
+        monkeypatch.setenv("NANOBOT_RUNTIME_PACKAGE_INSTALL", "0")
     _write_skill(
         tmp_path,
         "custom-skill",
         metadata=(
-            'metadata: {"nanobot":{"requires":{"bins":["demo"]},'
+            'metadata: {"nanobot":{"requires":{"bins":["demo"],"env":["DEMO_TOKEN"]},'
             '"install":[{"id":"brew","kind":"brew","formula":"acme/demo",'
             '"label":"Install demo"}]}}\n'
         ),
@@ -64,14 +72,16 @@ def test_skill_detail_exposes_copyable_install_commands(tmp_path: Path) -> None:
     detail = webui_skill_detail_payload(tmp_path, "custom-skill")
 
     assert detail is not None
-    assert detail["install_options"] == [
+    assert detail["runtime_package_install_enabled"] is install_enabled
+    assert detail["requirements"]["missing_env"] == ["DEMO_TOKEN"]
+    assert detail["install_options"] == ([
         {
             "id": "brew",
             "kind": "brew",
             "label": "Install demo",
             "command": "brew install acme/demo",
         }
-    ]
+    ] if install_enabled else [])
 
 
 def test_set_webui_skill_enabled_persists_and_updates_runtime(

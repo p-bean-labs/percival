@@ -432,6 +432,37 @@ You can search and filter them, inspect their instructions and setup
 requirements, enable or disable them, and delete workspace skills you no longer
 want.
 
+The catalog checks dependencies on the selected gateway. If a fixed-package
+Docker gateway lacks a CLI, use a gateway image that includes that executable.
+Native gateways that allow package installation can show copyable setup
+commands declared by the skill. If the gateway does not report its policy, the
+catalog lists the missing tools and leaves package commands hidden.
+
+The **GitHub** skill checks for the `gh` executable. Authenticated operations
+also need a GitHub credential. For a native installation you can use a `gh`
+login available to the gateway service account. For a container or headless
+gateway, inject a dedicated `GH_TOKEN` into the gateway process through your
+service manager's protected environment configuration. With Docker Compose,
+you can use a service-level `env_file` outside the checkout with access limited to
+the operator. In the selected gateway's runtime settings, add only the variable
+name `GH_TOKEN` to **Allowed environment variables** (`tools.exec.allowedEnvKeys`
+in the gateway config). Recreate or restart the gateway as needed to load the
+environment. This allows the gateway's shell commands to use the token. Scope it
+to the required repositories and operations, and keep its value out of chat,
+configuration stored in Git, image builds, and logs. The catalog does not
+validate the token or its permissions.
+
+For a read-only authentication smoke, use a dedicated short-lived fine-grained
+test token without additional permissions and run
+`gh api --hostname github.com --silent user` through the gateway exec tool.
+Success confirms authentication. Access to any specific repository or operation
+depends on the token's scope. See the [GitHub CLI environment reference](https://cli.github.com/manual/gh_help_environment)
+and [GitHub's authenticated-user endpoint](https://docs.github.com/en/rest/users/users#get-the-authenticated-user).
+
+The standard Percival image omits `summarize`. The experimental image was
+qualified for extraction from text PDFs and existing YouTube captions.
+Provider-backed summaries and provider credentials were outside that qualification.
+
 Open **Skills → Discover** to browse or search skills from skills.sh and
 SkillHub. A marketplace skill is copied into the active agent workspace after
 you confirm the installation. skills.sh installation requires Node.js with

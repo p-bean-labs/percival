@@ -106,7 +106,7 @@ escopo do ensaio.
 
 ## Fase 3 — Catálogo e orientação de credenciais
 
-- [ ] **3.1 · Ajustar a API e a WebUI.** Usar a política efetiva de instalação do gateway
+- [x] **3.1 · Ajustar a API e a WebUI.** Usar a política efetiva de instalação do gateway
   selecionado para sinalizar “requer uma imagem do gateway com este executável” nas instalações
   Docker de dependências fixas. Verificar o reuso do sinal já declarado pela imagem,
   `NANOBOT_RUNTIME_PACKAGE_INSTALL=0`, como fonte da política no gateway. Suprimir os comandos
@@ -121,6 +121,26 @@ escopo do ensaio.
   dedicada com permissões mínimas para o smoke. Habilitar o uso das credenciais pelo mecanismo
   suportado no gateway, com escopo explícito e sem gravar segredos em builds, documentação ou
   logs. Orientar as rotas suportadas em [Skills na WebUI](../use/webui.md#skills).
+
+O detalhe da skill retorna a política efetiva calculada pelo mesmo mecanismo de
+`NANOBOT_RUNTIME_PACKAGE_INSTALL` usado pelo gateway. No perfil fixo, a API omite
+as opções de pacote e a WebUI indica a imagem necessária. No perfil nativo as
+opções declaradas aparecem quando falta um executável. Se um host anterior omitir
+o campo, o catálogo lista as dependências ausentes com a política indeterminada
+e oculta os comandos. O contrato WebUI permanece no protocolo 1. Foram verificados
+o detalhe HTTP autenticado em um gateway real e a apresentação nos três perfis,
+incluindo a exibição separada de variáveis de ambiente ausentes.
+O `basedpyright` no ambiente local reproduziu os mesmos diagnósticos de
+baseline, que incluem integrações opcionais ausentes.
+
+A orientação de `gh` cobre login na conta de serviço nativa e injeção de
+`GH_TOKEN` no processo do gateway com encaminhamento explícito em
+`tools.exec.allowedEnvKeys`. O [smoke](../../scripts/percival-skill-runtime-smoke.py)
+passou offline na imagem de raiz somente leitura da Fase 1. A opção
+`--live-github` exige um token de teste dedicado, permite somente `GH_TOKEN`
+como variável adicional do exec e consulta `GET /user` sem exibir a resposta.
+Sem o token, a opção encerra antes da chamada. O aceite autenticado permanece
+pendente até a disponibilização dessa credencial.
 
 ## Fase 4 — Consolidar as skills de memória e conhecimento
 

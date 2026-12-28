@@ -10,6 +10,7 @@ from typing import Any, cast
 
 from nanobot.agent.skills import SkillsLoader
 from nanobot.config.loader import load_config, save_config
+from nanobot.optional_features import runtime_package_install_enabled
 from nanobot.security.workspace_policy import WorkspaceBoundaryError, require_path_within
 
 
@@ -54,6 +55,7 @@ def webui_skill_detail_payload(
     if entry is None:
         return None
     metadata = loader.get_skill_metadata(name)
+    package_install_allowed = runtime_package_install_enabled()
     return {
         **_skill_payload(
             loader,
@@ -62,7 +64,8 @@ def webui_skill_detail_payload(
             disabled_skills=disabled_skills,
         ),
         "requirements": loader.get_skill_requirements(name),
-        "install_options": _install_options(metadata),
+        "runtime_package_install_enabled": package_install_allowed,
+        "install_options": _install_options(metadata) if package_install_allowed else [],
         "raw_markdown": loader.load_skill(name) or "",
     }
 

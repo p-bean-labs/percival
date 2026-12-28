@@ -8,6 +8,11 @@ metadata: {"nanobot":{"emoji":"🐙","requires":{"bins":["gh"]},"install":[{"id"
 
 Use the `gh` CLI to interact with GitHub. Always specify `--repo owner/repo` when not in a git directory, or use URLs directly.
 
+The skill catalog checks for the `gh` executable. For authenticated GitHub.com
+operations, use a login available to the gateway service account or have the
+operator supply `GH_TOKEN` to the gateway and allow it in the exec environment.
+Use a token scoped to the repositories and operations needed.
+
 ## Pull Requests
 
 Check CI status on a PR:

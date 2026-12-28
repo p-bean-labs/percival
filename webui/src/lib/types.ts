@@ -314,6 +314,7 @@ interface SkillInstallOption {
 
 export interface SkillDetail extends SkillSummary {
   requirements: SkillRequirements;
+  runtime_package_install_enabled?: boolean;
   install_options?: SkillInstallOption[];
   raw_markdown: string;
 }

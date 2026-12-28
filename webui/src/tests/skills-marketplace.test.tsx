@@ -2,9 +2,11 @@ import { act, fireEvent, render, renderHook, screen } from "@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SkillsMarketplace } from "@/components/settings/SkillsMarketplace";
+import { SkillsCatalogSettings } from "@/components/settings/SkillsCatalogSettings";
 import { ThreadComposer } from "@/components/thread/ThreadComposer";
 import {
   fetchSkills,
+  fetchSkillDetail,
   fetchTrendingMarketplaceSkills,
   searchMarketplaceSkills,
 } from "@/lib/api";
@@ -18,12 +20,59 @@ vi.mock("@/lib/api", async (importOriginal) => {
   return {
     ...actual,
     fetchSkills: vi.fn(),
+    fetchSkillDetail: vi.fn(),
     fetchTrendingMarketplaceSkills: vi.fn(),
     searchMarketplaceSkills: vi.fn(),
   };
 });
 
 const client = {} as NanobotClient;
+
+describe("Installed skills setup", () => {
+  it.each([
+    [true, /Install the missing dependency/],
+    [false, /Requires a gateway image/],
+    [undefined, /did not report its package installation policy/],
+  ])("uses the selected gateway policy %s", async (policy, message) => {
+    const skill = { name: "demo", description: "Demo skill", source: "workspace", available: false };
+    vi.mocked(fetchSkillDetail).mockResolvedValue({
+      ...skill,
+      ...(policy === undefined ? {} : { runtime_package_install_enabled: policy }),
+      requirements: {
+        bins: ["demo"], missing_bins: ["demo"], env: ["DEMO_TOKEN"], missing_env: ["DEMO_TOKEN"],
+      },
+      install_options: [{ id: "apt", kind: "apt", label: "Install demo", command: "sudo apt-get install -y demo" }],
+      raw_markdown: "",
+    });
+    render(
+      <ClientProvider client={client} token="gateway-token" session={{
+        sessionId: "fixture",
+        csrfToken: "fixture",
+        elevated: false,
+        elevationRemainingS: 0,
+        elevationTtlS: 0,
+        signIn: vi.fn(),
+        signOut: vi.fn(),
+        elevate: vi.fn(),
+        refreshElevation: vi.fn(),
+      }}>
+        <SkillsCatalogSettings skills={[skill]} />
+      </ClientProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Open details for demo" }));
+
+    expect(await screen.findByText(message)).toBeVisible();
+    expect(fetchSkillDetail).toHaveBeenCalledWith("gateway-token", "demo");
+    expect(screen.getByText("DEMO_TOKEN")).toBeVisible();
+    const command = screen.queryByRole("button", { name: "Copy setup command" });
+    if (policy === true) {
+      expect(command).toBeVisible();
+    } else {
+      expect(command).not.toBeInTheDocument();
+      expect(screen.getByText("Missing command-line tools")).toBeVisible();
+    }
+  });
+});
 
 function marketplace(token: string) {
   return (

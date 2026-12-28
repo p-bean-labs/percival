@@ -33,6 +33,10 @@ def check_requirements(skills: SkillsLoader) -> None:
 async def smoke(workspace: Path) -> None:
     config = Config()
     config.agents.defaults.workspace = str(workspace)
+    live_github = "--live-github" in sys.argv
+    if live_github:
+        assert os.environ.get("GH_TOKEN"), "Set GH_TOKEN to the dedicated test credential"
+        config.tools.exec.allowed_env_keys = ["GH_TOKEN"]
     tools = ToolRegistry()
     provider = Mock()
     provider.get_default_model.return_value = "fixture-model"
@@ -86,6 +90,13 @@ async def smoke(workspace: Path) -> None:
     ):
         result = await execute(["gh", *command, "--help"])
         assert flag in result, result
+
+    if live_github:
+        result = await tools.execute(
+            "exec", {"command": "gh api --hostname github.com --silent user 2>/dev/null"}
+        )
+        assert result.rstrip().endswith("Exit code: 0"), "GitHub authentication smoke failed"
+        print("GitHub authentication smoke passed")
 
 
 if __name__ == "__main__":

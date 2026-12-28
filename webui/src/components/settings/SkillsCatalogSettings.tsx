@@ -604,7 +604,10 @@ function RequirementsSection({
 
   if (!hasMissing) return null;
 
-  const installOptions = detail.install_options ?? [];
+  const packageInstallAllowed = detail.runtime_package_install_enabled;
+  const installOptions = missing_bins.length && packageInstallAllowed === true
+    ? detail.install_options ?? []
+    : [];
   const copyCommand = async (command: string) => {
     try {
       await navigator.clipboard.writeText(command);
@@ -625,12 +628,19 @@ function RequirementsSection({
           <h3 className="text-[13px] font-semibold text-foreground">
             {t("settings.skills.setupRequired", { defaultValue: "Setup required" })}
           </h3>
-          <p className="mt-1 text-[12px] leading-5 text-muted-foreground">
-            {t("settings.skills.setupDescription", {
-              defaultValue:
-                "Install the missing dependency on the machine running Percival, then check again.",
-            })}
-          </p>
+          {missing_bins.length > 0 ? (
+            <p className="mt-1 text-[12px] leading-5 text-muted-foreground">
+              {packageInstallAllowed === false
+                ? t("settings.skills.setupGatewayImage", {
+                    defaultValue: "Requires a gateway image that includes the missing executable.",
+                  })
+                : packageInstallAllowed === true
+                  ? t("settings.skills.setupDescription")
+                  : t("settings.skills.setupGatewayPolicyUnknown", {
+                      defaultValue: "This gateway did not report its package installation policy. Check how dependencies are managed on this gateway.",
+                    })}
+            </p>
+          ) : null}
         </div>
       </div>
 

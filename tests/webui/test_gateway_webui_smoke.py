@@ -52,6 +52,15 @@ async def test_remote_proxy_with_real_gateway_chat_settings_and_renewal(
     ws_port, gateway_port = _free_port(), _free_port()
     workspace = tmp_path / "workspace"
     workspace.mkdir()
+    skill = workspace / "skills" / "smoke-cli" / "SKILL.md"
+    skill.parent.mkdir(parents=True)
+    skill.write_text(
+        '---\nname: smoke-cli\ndescription: Smoke CLI\n'
+        'metadata: {"nanobot":{"requires":{"bins":["percival-smoke-missing-cli"]},'
+        '"install":[{"kind":"apt","package":"percival-smoke-missing-cli"}]}}\n---\n',
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("NANOBOT_RUNTIME_PACKAGE_INSTALL", "0")
     config_path, log_path = tmp_path / "config.json", tmp_path / "gateway.log"
     _write_smoke_config(config_path, workspace=workspace, ws_port=ws_port, gateway_port=gateway_port)
     process = _start_gateway(config_path, log_path)
@@ -89,6 +98,14 @@ async def test_remote_proxy_with_real_gateway_chat_settings_and_renewal(
                 "Authorization": "Bearer " + renewed["api_token"],
             })
             assert f"websocket:{chat_id}" in {row["key"] for row in response.json()["sessions"]}
+            skill_url = f"http://127.0.0.1:{ws_port}/api/webui/skills/smoke-cli"
+            response = await client.get(skill_url, headers={
+                "Authorization": "Bearer " + renewed["api_token"],
+            })
+            detail = response.raise_for_status().json()
+            assert detail["runtime_package_install_enabled"] is False
+            assert detail["requirements"]["missing_bins"] == ["percival-smoke-missing-cli"]
+            assert detail["install_options"] == []
     finally:
         if proxy is not None:
             await proxy.close()
