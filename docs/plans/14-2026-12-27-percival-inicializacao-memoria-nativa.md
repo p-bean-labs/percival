@@ -139,12 +139,21 @@ segue sua própria resolução de raízes. [Guia de migração KG](../kg-migrati
   passaram no SHA candidato. Os testes exercitam CM/AK ausentes, vazios e parciais,
   healthz autenticado, doctor/readiness e grafo pendente. Os nove hashes dos assets
   incorporados conferem.
-- [ ] **3.1 · Cobertura ainda pendente.** Exercitar bundles com dados anteriores,
-  raízes personalizadas, acesso recusado, projeto selecionado com e sem raiz explícita,
-  e healthz autenticado contra a imagem candidata. A execução combinada de KG e CLI
-  teve quatro falhas de ambiente, detalhadas abaixo; ela não conta como aprovação.
+- [x] **3.1 · Cobertura de bundles e healthz na imagem.** Exercitados bundles
+  com dados anteriores, raízes personalizadas, acesso recusado e resolução
+  no projeto selecionado com e sem raiz explícita. Os dois healthz
+  autenticados retornaram HTTP 200 na imagem candidata. Resultados abaixo.
   [Testes HTTP](../../tests/kg/test_gateway_f6.py) ·
   [Testes do CLI](../../tests/kg/test_cli_kg.py)
+- [ ] **3.1 · Diagnosticar o 401 e concluir o aceite HTTP.** Subir o gateway
+  candidato com um volume sintético novo e provisionar a credencial pela CLI.
+  Conferir o volume, o diretório de estado e a configuração efetiva usados
+  pela CLI e pelo gateway, sem registrar segredos. Se a CLI validar a
+  credencial e `/auth/login` continuar retornando 401, isolar a causa e
+  corrigir o fixture ou a integração de autenticação conforme o diagnóstico.
+  Registrar a causa e o resultado no candidato verificado. O aceite exige
+  login bem-sucedido, HTTP 200 nos `healthz` autenticados de CM e AK e uma
+  escrita e uma leitura de dados sintéticos pela interface HTTP.
 - [ ] **3.2 · Ensaiar instalação e retomada.** Em ambiente descartável, usando a combinação
   candidata, verificar a instalação nova do perfil padrão, a atualização com dados
   anteriores, adoção, modos `mcp` e `both`, raízes personalizadas e falha de diagnóstico.
@@ -153,6 +162,12 @@ segue sua própria resolução de raízes. [Guia de migração KG](../kg-migrati
   dos dois bundles antes de ativar, obter HTTP 200 em ambos os `healthz` autenticados e executar
   uma leitura e uma escrita com dados sintéticos. Conferir preservação de configuração,
   caminhos, notas e Git nas variantes de atualização.
+  Rodar o instalador e a ativação Compose completos. O ensaio pode avançar em
+  paralelo ao diagnóstico do 401 até os pontos que exigem autenticação.
+  Usar estados sintéticos separados para atualização, adoção e retomada, e
+  registrar o estado antes e depois de cada cenário. Na adoção, comprovar
+  que os bundles existentes foram preservados. Na retomada, comprovar que
+  AK foi inicializado sem reinicializar o CM já pronto.
 - [x] **3.3 · Registrar evidência local.** SHAs, revisão SPA, image ID, plataforma,
   Engine e resultados locais estão registrados abaixo. O plano 14 contém o vínculo
   desta evidência para a entrega.
@@ -165,6 +180,12 @@ segue sua própria resolução de raízes. [Guia de migração KG](../kg-migrati
   [Reuso de evidência](../../.agent/workflow.md) ·
   [Stage-2 §8.1](closed/01-2026-10-27-stage-2-remediation-plan.md#81-regras-de-execução-e-fronteiras)
   · [Governança de release](../percival-governance.md#b13-release-authority)
+- [ ] **3.3 · Verificar a imagem publicada quando houver autorização de release.**
+  Para o ensaio local, registrar SHA, plataforma e image ID. Após publicação
+  autorizada, registrar na ficha canônica o digest do manifesto no registry,
+  fazer um pull anônimo em ambiente limpo pelo digest e executar o smoke na
+  plataforma candidata. Vincular o resultado ao mesmo digest. O aceite local
+  pode ser registrado antes dessa verificação de distribuição.
 
 ### Evidência da Fase 3 — 2026-12-27
 
@@ -198,3 +219,26 @@ segue sua própria resolução de raízes. [Guia de migração KG](../kg-migrati
   HTTP no gateway candidato seguem sem resultado; os testes de fixture
   `test_gateway_f6.py` e `test_cli_kg.py` passaram (15). Ciclo de vida IaC e
   digest de registry seguem pendentes.
+
+### Complemento da evidência de 3.1
+
+- A repetição de `pytest -q tests/kg tests/cli` no snapshot gravável da
+  candidata, com diretório temporário em `/dev/shm` fora da árvore de
+  `/tmp/.git`, terminou com 784 aprovados e quatro skips.
+- A partir do snapshot de `d570fc9f`, passaram 21 testes direcionados,
+  incluindo dois cenários descartáveis de resolução para CM e AK. Os testes
+  da CLI leram a nota de CM anterior e migraram notas de AK com histórico
+  Git. Para cada bundle, a resolução usou o projeto selecionado sem raiz
+  explícita, respeitou a raiz explícita interna e recusou a raiz externa
+  sem criá-la.
+- No gateway sintético do DinD, a imagem `linux/amd64` carregada do arquivo
+  local tem ID de configuração
+  `sha256:3bcbd3289dc8ae815bf2a8836605984cd1b4ec5a6d46e500eab9e17e8439867c`.
+  O arquivo vincula essa configuração ao índice OCI local
+  `sha256:97f88704e93be1ccfd437db3179ff68f4d4ab3d3a3f430f6fc383d186c033c2d`,
+  referido acima como image ID. Após recuperar a credencial descartável no
+  mesmo volume, healthz sem autenticação retornou 401, login e bootstrap
+  retornaram 200, e os healthz autenticados de CM e AK retornaram 200
+  com `bundle=ready` e `graph=missing`. O resultado supera o bloqueio
+  observado no primeiro ensaio para esses endpoints. A causa do 401 anterior
+  e o aceite HTTP de leitura e escrita continuam no item seguinte de 3.1.
