@@ -1,0 +1,8 @@
+{
+  "name": "percival-summarize-experiment",
+  "version": "0.0.0",
+  "private": true,
+  "dependencies": {
+    "@steipete/summarize": "0.31.2"
+  }
+}

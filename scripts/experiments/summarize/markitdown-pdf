@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+
+# summarize 0.31.2 calls this UVX_PATH with a fixed uvx argument shape.
+if [ "$#" -ne 4 ] || [ "$1" != --from ] || [ "$2" != 'markitdown[all]' ] || [ "$3" != markitdown ]; then
+    echo "Unsupported MarkItDown invocation" >&2
+    exit 2
+fi
+case "$4" in
+    /*.pdf) exec /opt/markitdown/bin/markitdown "$4" ;;
+    *) echo "This experiment supports only PDF conversion" >&2; exit 2 ;;
+esac

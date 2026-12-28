@@ -47,16 +47,62 @@ pendente. A candidata pode avançar com os três CLIs do Debian. O catálogo dev
 indisponibilidade da skill nesse perfil com base na política e nas checagens do gateway.
 A inclusão em uma imagem padrão depende de decisão posterior com os resultados do ensaio.
 
-- [ ] **2.1 · Medir a opção upstream.** Montar artefato experimental com `@steipete/summarize` e a
+- [x] **2.1 · Medir a opção upstream.** Montar artefato experimental com `@steipete/summarize` e a
   árvore de dependências fixados, usando Node.js 24 ou superior conforme a versão selecionada.
   Verificar a versão e começar pela extração de texto de um PDF sintético e de legendas de um
   vídeo de teste que já as disponibilize. Medir o impacto na imagem e levantar avisos de
   licença, SBOM e scan do artefato experimental.
   [Documentação upstream](https://summarize.sh/docs/install.html)
-- [ ] **2.2 · Registrar os resultados e decidir o alcance.** Usar as provas de extração e as
+- [x] **2.2 · Registrar os resultados e decidir o alcance.** Usar as provas de extração e as
   medições para decidir sobre a inclusão com Bill. Qualificar separadamente transcrição de áudio
   e resumo pelo próprio CLI se esses fluxos entrarem no escopo. Para resumo, verificar um
   provedor de teste. Incluir dependências de mídia apenas para os fluxos oferecidos.
+
+O [ensaio reproduzível](../../scripts/experiments/summarize/README.md) usa Node
+`24.24.0`, `@steipete/summarize` e `@steipete/summarize-core` `0.31.2` e
+MarkItDown `0.1.10` com o extra `pdf`. O npm instala a árvore travada sem
+scripts de instalação. O conversor roda em um ambiente separado, a partir de
+wheels com hashes. O CLI normalmente pede `uvx --from markitdown[all]`.
+O adaptador do ensaio usa a interface `UVX_PATH` para executar o conversor
+pré-instalado. Locks SHA-256, na ordem npm e Python:
+`ddf1132119b8be711529fb99ead36c227cd08633f320f53ad9499f69d3cfa838` e
+`5e98c586c873699925e12fdab4af1ff08bbb18857524606ac46aa4c30b6ca1b1`.
+
+O CLI recuperou o texto esperado de um PDF sintético, com a rede desativada,
+e 217 caracteres de legendas do [vídeo de teste](https://www.youtube.com/watch?v=jNQXAC9IVRw)
+via `captionTracks`. Ambos os resultados JSON vieram sem resumo, inferência
+LLM ou transcrição de áudio. O contêiner usou UID/GID 1000, raiz somente leitura
+e `/tmp` gravável. O ensaio cobriu a execução direta do CLI.
+
+No Docker, o tamanho reportado para `linux/amd64` passou de 1.193.735.507 para
+1.866.454.473 bytes, uma diferença de 672.718.966 bytes (+56,4%). Os índices
+locais da base e do experimento são
+`sha256:9424d7aad4c2a687e3fa26190ee8918c56f97c790d78dcc4cdffd836cdfd5921`
+e `sha256:0e4bbeb8ec32cfb998e84a8aba897bb500ae68c533aa38abef957434739ed38b`.
+A imagem experimental preserva o aviso MIT do CLI, o arquivo de licença do
+Node e os avisos fornecidos pelas dependências. O pacote npm de
+`summarize-core` não traz arquivo de licença nem campo `license`. A
+proveniência da licença desse pacote precisa ser confirmada antes de distribuir
+a variante.
+
+O Trivy `0.77.0`, com base de vulnerabilidades de 2026-12-27 19:05 UTC,
+gerou um SBOM CycloneDX 1.7 de 403 componentes e comparou a variante com a
+imagem da Fase 1. Foram 856 achados distintos em cada imagem, dos quais 5
+críticos e 187 altos. O conjunto detectado foi idêntico, incluindo os
+críticos atribuídos a `openssh-client` e `gh` na base. A triagem da
+candidata continua na Fase 5. A varredura de licenças marcou avisos de
+terceiros nas wheels de NumPy e pypdfium2 para revisão, incluindo textos GPL
+com exceções. O SBOM gerado não inventariou o binário Node copiado da imagem
+doadora. O ensaio final adotou o patch LTS 24.24.0 após conferir os
+[avisos de segurança de dezembro do Node.js](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases).
+Os arquivos brutos estão em `/tmp/percival-plan16-summarize-evidence`. SHA-256
+do SBOM `4171f35481f5cbe225657440d0b03c0485a71ebb75c988bc09785582c2594f4f`
+e do scan experimental `85c6e405e42300ebffc5c3c7a6cf0c316a2188ef4375a404a9eaed7bda82a93e`.
+
+Bill decidiu em 2026-12-27 manter `summarize` fora da imagem padrão. O
+experimento qualificou PDF com camada de texto e leitura de legendas
+existentes. Transcrição de áudio, OCR e resumo com provedor ficaram fora do
+escopo do ensaio.
 
 ## Fase 3 — Catálogo e orientação de credenciais
 
