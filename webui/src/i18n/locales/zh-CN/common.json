@@ -2524,7 +2524,15 @@
       "manual": "粘贴路径",
       "manualPlaceholder": "/Users/name/project",
       "usePath": "使用路径",
-      "absolutePathRequired": "请输入这台机器上的绝对文件夹路径。"
+      "absolutePathRequired": "请输入这台机器上的绝对文件夹路径。",
+      "projects": "项目",
+      "projectsEmpty": "此根目录下没有项目文件夹。",
+      "projectsUnavailable": "项目文件夹不可用。",
+      "projectsTruncated": "只显示了部分项目列表。",
+      "projectsLoading": "正在加载项目",
+      "projectsLoadMore": "显示更多项目",
+      "projectsLoadFailed": "无法加载项目列表。",
+      "manualResolvedOnGateway": "路径和 ~ 在网关上解析。"
     }
   }
 }

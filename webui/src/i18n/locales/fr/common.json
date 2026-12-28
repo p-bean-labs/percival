@@ -2324,7 +2324,15 @@
       "manual": "Coller un chemin",
       "manualPlaceholder": "/Users/name/project",
       "usePath": "Utiliser le chemin",
-      "absolutePathRequired": "Saisissez un chemin absolu de dossier sur cette machine."
+      "absolutePathRequired": "Saisissez un chemin absolu de dossier sur cette machine.",
+      "projects": "Projets",
+      "projectsEmpty": "Aucun dossier de projet dans cette racine.",
+      "projectsUnavailable": "Les dossiers de projet sont indisponibles.",
+      "projectsTruncated": "Seule une partie de la liste des projets est affichée.",
+      "projectsLoading": "Chargement des projets",
+      "projectsLoadMore": "Afficher plus de projets",
+      "projectsLoadFailed": "Impossible de charger la liste des projets.",
+      "manualResolvedOnGateway": "Le chemin et ~ sont résolus sur la passerelle."
     }
   }
 }

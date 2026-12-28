@@ -29,6 +29,7 @@ interface ClientContextValue {
   modelName: string | null;
   ingressLimits: WebUIIngressLimits | null;
   webuiCapabilities: string[];
+  gatewayId: string;
   session: ClientSession;
 }
 
@@ -40,6 +41,7 @@ export function ClientProvider({
   modelName = null,
   ingressLimits = null,
   webuiCapabilities = [],
+  gatewayId = "",
   session,
   children,
 }: {
@@ -48,15 +50,28 @@ export function ClientProvider({
   modelName?: string | null;
   ingressLimits?: WebUIIngressLimits | null;
   webuiCapabilities?: string[];
-  session: ClientSession;
+  gatewayId?: string;
+  session?: ClientSession;
   children: ReactNode;
 }) {
+  const fallbackSession = useRef<ClientSession>({
+    sessionId: "",
+    csrfToken: "",
+    elevated: false,
+    elevationRemainingS: 0,
+    elevationTtlS: 0,
+    signIn: async () => undefined,
+    signOut: async () => undefined,
+    elevate: async () => undefined,
+    refreshElevation: async () => undefined,
+  }).current;
+  const resolvedSession = session ?? fallbackSession;
   const tokenRef = useRef(token);
   tokenRef.current = token;
   const getToken = useCallback(() => tokenRef.current, []);
   const value = useMemo(
-    () => ({ client, token, getToken, modelName, ingressLimits, webuiCapabilities, session }),
-    [client, getToken, ingressLimits, modelName, session, token, webuiCapabilities],
+    () => ({ client, token, getToken, modelName, ingressLimits, webuiCapabilities, gatewayId, session: resolvedSession }),
+    [client, gatewayId, getToken, ingressLimits, modelName, resolvedSession, token, webuiCapabilities],
   );
 
   return (

@@ -2596,7 +2596,15 @@
       "manual": "Paste path",
       "manualPlaceholder": "/Users/name/project",
       "usePath": "Use Path",
-      "absolutePathRequired": "Enter an absolute folder path on this machine."
+      "absolutePathRequired": "Enter an absolute folder path on this machine.",
+      "projects": "Projects",
+      "projectsEmpty": "No project folders in this root.",
+      "projectsUnavailable": "Project folders are unavailable.",
+      "projectsTruncated": "Only part of the project list is shown.",
+      "projectsLoading": "Loading projects",
+      "projectsLoadMore": "Show more projects",
+      "projectsLoadFailed": "The project list could not be loaded.",
+      "manualResolvedOnGateway": "The path and ~ are resolved on the gateway."
     }
   }
 }

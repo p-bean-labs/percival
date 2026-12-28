@@ -1,6 +1,6 @@
 # Percival 17 — Descobrir projetos de ~/Work no seletor WebUI
 
-**Data** 2026-12-27 · **Estado** Fase 1 no gateway; Fases 2 e 3 abertas · **Alvo inicial** WebUI com gateway Percival, incluindo a instalação Docker Linux x86-64
+**Data** 2026-12-27 · **Estado** Fases 1 e 2 no código; Fase 3 aberta · **Alvo inicial** WebUI com gateway Percival, incluindo a instalação Docker Linux x86-64
 
 Um subdiretório imediato elegível da raiz de projetos deve aparecer no seletor, mesmo quando foi
 criado no host e ainda não tem sessão. A seleção inicia o chat no escopo escolhido e mantém o
@@ -69,12 +69,12 @@ Fases 2 e 3 permanecem abertas.
 
 ## Fase 2 — Seletor do compositor
 
-- [ ] **2.1 · Buscar ao abrir e exibir o estado.** Reusar o seletor existente. Mostrar os diretórios
+- [x] **2.1 · Buscar ao abrir e exibir o estado.** Reusar o seletor existente. Mostrar os diretórios
   em **Projetos**, distinguindo o estado vazio, indisponível ou truncado. Atualizar ao
   reabrir e descartar resultados de consultas anteriores ao trocar de host, encerrar a sessão
   ou abrir uma consulta mais recente. A seleção deve dar feedback imediato e suportar os
   controles atuais de teclado.
-- [ ] **2.2 · Preservar os caminhos existentes.** Manter **Default workspace**, o campo manual e o
+- [x] **2.2 · Preservar os caminhos existentes.** Manter **Default workspace**, o campo manual e o
   picker nativo quando autorizado. Explicar no campo manual que o caminho e `~` são resolvidos
   no gateway. Documentar o mapeamento Docker de `~/Work`. A primeira mensagem persiste
   `workspace_scope.project_path` pelo fluxo atual e o sidebar agrupa a sessão pelo mesmo valor.
@@ -82,6 +82,20 @@ Fases 2 e 3 permanecem abertas.
   [Compositor](../../webui/src/components/thread/WorkspaceControls.tsx) ·
   [Índice de sessões](../../nanobot/webui/session_list_index.py) ·
   [Uso de workspace](../use/webui.md#workspace-and-access)
+
+O seletor existente busca `GET /api/workspaces/projects` só ao abrir, e de novo a cada reabertura.
+Sem `webui.workspaces.discovery.v1` a lista não aparece. A seção **Projetos** distingue raiz vazia,
+indisponível e lista truncada. Uma consulta mais recente, uma troca de `gatewayId` ou o fim da
+sessão descarta o resultado anterior antes de mostrar nomes. A escolha da lista fecha o seletor na
+hora, atualiza o rótulo e envia `project_path` com `discovery`. O campo manual explica que o
+caminho e `~` são resolvidos no gateway e não carrega o marcador. **Default workspace** e o picker
+nativo, quando autorizado, permanecem. O sidebar continua agrupando por `project_path`. Sessões já
+vinculadas e `create_project` não mudam.
+[Lista](../../webui/src/components/thread/ProjectDiscoverySection.tsx) ·
+[Contrato do cliente](../../webui/src/lib/project-discovery.ts)
+
+O guia de uso registra o mapeamento Docker: `~/Work` no host é `/home/nanobot/Work` no gateway.
+Fase 3 permanece aberta.
 
 ## Fase 3 — Aceite e evidência
 

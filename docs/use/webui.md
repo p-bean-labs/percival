@@ -285,6 +285,25 @@ metadata. A locally hosted WebUI opens the operating system's folder chooser
 when one is available; remote deployments use a manual absolute path on the
 nanobot host. The browser's local filesystem is never used for project selection.
 
+When the gateway announces project discovery, opening the selector lists the
+immediate folders under that gateway's project root. The list is fetched again
+each time the selector opens. An empty root, an unavailable root, and a
+truncated list are separate states. Choosing a listed folder sets
+`workspace_scope.project_path` through the same first-message flow as a manual
+choice, so the sidebar groups the session by that path. A session already bound
+to another path stays on that path. Creating a folder with `create_project` is
+unchanged. Gateways that do not announce discovery keep the default workspace
+and the manual field, and do not show the list.
+
+The manual field accepts an absolute path or a path that starts with `~`. The
+gateway resolves both. The browser does not.
+
+On a Docker install, the host directory `~/Work` is mounted at
+`/home/nanobot/Work` inside the gateway. A folder created on the host as
+`~/Work/exemplo` is `/home/nanobot/Work/exemplo` to the gateway, and that is the
+path the selector shows. The installer prepares this mount; see
+[Plan 11](../plans/closed/11-2026-12-13-percival-broker-token-install.md).
+
 Selecting a project does not replace the configured agent workspace. The two
 paths have different responsibilities:
 

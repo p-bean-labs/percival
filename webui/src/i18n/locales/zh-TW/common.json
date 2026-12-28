@@ -2324,7 +2324,15 @@
       "manual": "貼上路徑",
       "manualPlaceholder": "/Users/name/project",
       "usePath": "使用路徑",
-      "absolutePathRequired": "請輸入這台機器上的絕對資料夾路徑。"
+      "absolutePathRequired": "請輸入這台機器上的絕對資料夾路徑。",
+      "projects": "專案",
+      "projectsEmpty": "此根目錄下沒有專案資料夾。",
+      "projectsUnavailable": "專案資料夾無法使用。",
+      "projectsTruncated": "只顯示部分專案清單。",
+      "projectsLoading": "正在載入專案",
+      "projectsLoadMore": "顯示更多專案",
+      "projectsLoadFailed": "無法載入專案清單。",
+      "manualResolvedOnGateway": "路徑和 ~ 會在網關上解析。"
     }
   }
 }

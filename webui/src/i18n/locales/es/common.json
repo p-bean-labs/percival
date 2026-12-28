@@ -2325,7 +2325,15 @@
       "manual": "Pegar ruta",
       "manualPlaceholder": "/Users/name/project",
       "usePath": "Usar ruta",
-      "absolutePathRequired": "Introduce una ruta absoluta de carpeta en esta máquina."
+      "absolutePathRequired": "Introduce una ruta absoluta de carpeta en esta máquina.",
+      "projects": "Proyectos",
+      "projectsEmpty": "No hay carpetas de proyecto en esta raíz.",
+      "projectsUnavailable": "Las carpetas de proyecto no están disponibles.",
+      "projectsTruncated": "Solo se muestra parte de la lista de proyectos.",
+      "projectsLoading": "Cargando proyectos",
+      "projectsLoadMore": "Mostrar más proyectos",
+      "projectsLoadFailed": "No se pudo cargar la lista de proyectos.",
+      "manualResolvedOnGateway": "La ruta y ~ se resuelven en el gateway."
     }
   }
 }

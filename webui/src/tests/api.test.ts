@@ -31,6 +31,7 @@ import {
   fetchWebuiThread,
   fetchWebuiThreadTraceDetail,
   fetchWorkspaces,
+  fetchWorkspaceProjects,
   importMcpConfig,
   installMarketplaceSkill,
   listSessions,
@@ -1215,6 +1216,24 @@ describe("webui API helpers", () => {
       "/api/workspaces",
       expect.objectContaining({
         headers: { Authorization: "Bearer tok" },
+      }),
+    );
+  });
+
+  it("fetches a project discovery page without putting it in bootstrap", async () => {
+    const payload = { schema_version: 1, status: "ok", projects: [] };
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: true,
+      json: async () => payload,
+    } as Response);
+    const signal = new AbortController().signal;
+
+    await expect(fetchWorkspaceProjects("tok", { offset: 50, signal })).resolves.toEqual(payload);
+    expect(fetch).toHaveBeenCalledWith(
+      "/api/workspaces/projects?offset=50",
+      expect.objectContaining({
+        headers: { Authorization: "Bearer tok" },
+        signal,
       }),
     );
   });

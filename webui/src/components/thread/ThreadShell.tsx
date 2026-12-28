@@ -42,6 +42,7 @@ import {
   fetchMcpPresets,
   fetchSettings,
   fetchWebuiThreadTraceDetail,
+  fetchWorkspaceProjects,
   listSlashCommands,
 } from "@/lib/api";
 import {
@@ -72,6 +73,7 @@ import { projectWebuiThreadMessages } from "@/lib/thread-display-projection";
 import { ThreadMessageCache } from "@/lib/thread-message-cache";
 import { providerDisplayLabel } from "@/lib/provider-brand";
 import { cn } from "@/lib/utils";
+import { projectDiscoverySource } from "@/lib/project-discovery";
 import { useClient } from "@/providers/ClientProvider";
 
 type MessageShape = Pick<UIMessage, "role" | "kind" | "content" | "isStreaming" | "turnId">;
@@ -697,7 +699,25 @@ export function ThreadShell({
     version: historyVersion,
     forkBoundaryMessageCount,
   } = useSessionHistory(historyKey);
-  const { client, getToken, ingressLimits, modelName, token, webuiCapabilities } = useClient();
+  const {
+    client,
+    getToken,
+    gatewayId,
+    ingressLimits,
+    modelName,
+    session: clientSession,
+    token,
+    webuiCapabilities,
+  } = useClient();
+  const projectDiscovery = useMemo(
+    () => projectDiscoverySource({
+      capabilities: webuiCapabilities,
+      hostKey: gatewayId || (typeof window !== "undefined" ? window.location.origin : ""),
+      sessionKey: clientSession?.sessionId ?? "",
+      load: ({ offset, signal }) => fetchWorkspaceProjects(getToken(), { offset, signal }),
+    }),
+    [clientSession?.sessionId, gatewayId, getToken, webuiCapabilities],
+  );
   const pickWorkspaceFolder = useCallback(async (): Promise<string | null> => {
     const response = await client.requestMutation<{ path: unknown }>(
       "workspace.pick_folder",
@@ -1774,6 +1794,7 @@ export function ThreadShell({
             workspaceControls?.can_pick_folder ? pickWorkspaceFolder : undefined
           }
           onWorkspaceScopeChange={onWorkspaceScopeChange}
+          projectDiscovery={projectDiscovery}
           pendingQueueKey={temporary ? null : chatId}
           transcriptionProvider={settingsSnapshot?.transcription?.provider}
           ingressLimits={ingressLimits}
@@ -1828,6 +1849,7 @@ export function ThreadShell({
             workspaceControls?.can_pick_folder ? pickWorkspaceFolder : undefined
           }
           onWorkspaceScopeChange={onWorkspaceScopeChange}
+          projectDiscovery={projectDiscovery}
           transcriptionProvider={settingsSnapshot?.transcription?.provider}
           ingressLimits={ingressLimits}
           quotedContext={quotedContext}

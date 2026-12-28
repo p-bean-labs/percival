@@ -208,6 +208,14 @@ const LOCALIZED_WORKSPACE_COPY_KEYS = [
   "workspace.dialog.defaultProject",
   "workspace.dialog.usePath",
   "workspace.dialog.absolutePathRequired",
+  "workspace.dialog.projects",
+  "workspace.dialog.projectsEmpty",
+  "workspace.dialog.projectsUnavailable",
+  "workspace.dialog.projectsTruncated",
+  "workspace.dialog.projectsLoading",
+  "workspace.dialog.projectsLoadMore",
+  "workspace.dialog.projectsLoadFailed",
+  "workspace.dialog.manualResolvedOnGateway",
 ];
 const LOCALIZED_CHANNEL_SHELL_KEYS = [
   "settings.channels.advanced",

@@ -2324,7 +2324,15 @@
       "manual": "Tempel path",
       "manualPlaceholder": "/Users/name/project",
       "usePath": "Gunakan path",
-      "absolutePathRequired": "Masukkan path folder absolut di mesin ini."
+      "absolutePathRequired": "Masukkan path folder absolut di mesin ini.",
+      "projects": "Proyek",
+      "projectsEmpty": "Tidak ada folder proyek di akar ini.",
+      "projectsUnavailable": "Folder proyek tidak tersedia.",
+      "projectsTruncated": "Hanya sebagian daftar proyek yang ditampilkan.",
+      "projectsLoading": "Memuat proyek",
+      "projectsLoadMore": "Tampilkan lebih banyak proyek",
+      "projectsLoadFailed": "Daftar proyek tidak dapat dimuat.",
+      "manualResolvedOnGateway": "Path dan ~ diselesaikan di gateway."
     }
   }
 }

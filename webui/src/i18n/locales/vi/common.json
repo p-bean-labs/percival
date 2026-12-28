@@ -2324,7 +2324,15 @@
       "manual": "Dán đường dẫn",
       "manualPlaceholder": "/Users/name/project",
       "usePath": "Dùng đường dẫn",
-      "absolutePathRequired": "Nhập đường dẫn thư mục tuyệt đối trên máy này."
+      "absolutePathRequired": "Nhập đường dẫn thư mục tuyệt đối trên máy này.",
+      "projects": "Dự án",
+      "projectsEmpty": "Không có thư mục dự án trong gốc này.",
+      "projectsUnavailable": "Thư mục dự án không khả dụng.",
+      "projectsTruncated": "Chỉ một phần danh sách dự án được hiển thị.",
+      "projectsLoading": "Đang tải dự án",
+      "projectsLoadMore": "Hiện thêm dự án",
+      "projectsLoadFailed": "Không tải được danh sách dự án.",
+      "manualResolvedOnGateway": "Đường dẫn và ~ được phân giải trên gateway."
     }
   }
 }

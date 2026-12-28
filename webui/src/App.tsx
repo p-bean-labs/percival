@@ -116,6 +116,7 @@ type BootState =
       ingressLimits: BootstrapResponse["limits"] | null;
       runtimeSurface: RuntimeSurface;
       webuiCapabilities: string[];
+      gatewayId: string;
       sessionId: string;
       csrfToken: string;
       elevated: boolean;
@@ -126,6 +127,11 @@ type BootState =
 function bootstrapCapabilities(boot: BootstrapResponse): string[] {
   const capabilities = boot.terminal?.webui?.capabilities;
   return Array.isArray(capabilities) ? capabilities.filter((entry) => typeof entry === "string") : [];
+}
+
+function bootstrapGatewayId(boot: BootstrapResponse): string {
+  const gatewayId = boot.terminal?.gatewayId;
+  return typeof gatewayId === "string" ? gatewayId : "";
 }
 
 const SIDEBAR_STORAGE_KEY = "nanobot-webui.sidebar";
@@ -940,6 +946,7 @@ export default function App() {
               ingressLimits: boot.limits ?? current.ingressLimits,
               runtimeSurface,
               webuiCapabilities: bootstrapCapabilities(boot),
+              gatewayId: bootstrapGatewayId(boot),
             }
           : current,
       );
@@ -984,6 +991,7 @@ export default function App() {
           ingressLimits: boot.limits ?? null,
           runtimeSurface,
           webuiCapabilities: bootstrapCapabilities(boot),
+          gatewayId: bootstrapGatewayId(boot),
           sessionId: session.sessionId,
           csrfToken: session.csrfToken,
           elevated: false,
@@ -1070,6 +1078,7 @@ export default function App() {
           ingressLimits: boot.limits ?? null,
           runtimeSurface,
           webuiCapabilities: bootstrapCapabilities(boot),
+          gatewayId: bootstrapGatewayId(boot),
           sessionId: "",
           csrfToken: "",
           elevated: false,
@@ -1173,6 +1182,7 @@ export default function App() {
       modelName={state.modelName}
       ingressLimits={state.ingressLimits}
       webuiCapabilities={state.webuiCapabilities}
+      gatewayId={state.gatewayId}
       session={{
         sessionId: state.sessionId,
         csrfToken: state.csrfToken,

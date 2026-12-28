@@ -937,6 +937,21 @@ export async function fetchWorkspaces(
   );
 }
 
+export async function fetchWorkspaceProjects(
+  token: string,
+  options: { offset?: number; signal?: AbortSignal; base?: string } = {},
+): Promise<unknown> {
+  const params = new URLSearchParams();
+  if (options.offset !== undefined) params.set("offset", String(options.offset));
+  const query = params.toString();
+  return request<unknown>(
+    `${options.base ?? ""}/api/workspaces/projects${query ? `?${query}` : ""}`,
+    token,
+    { signal: options.signal },
+    API_READ_TIMEOUT_MS,
+  );
+}
+
 export async function fetchCliApps(
   token: string,
   base: string = "",

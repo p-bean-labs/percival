@@ -455,6 +455,11 @@ export interface WorkspaceScopePayload {
   project_path: string;
   project_name?: string;
   access_mode: WorkspaceAccessMode;
+  /** List-originated choice. The gateway revalidates this pair before normalizing the path. */
+  discovery?: {
+    root: string;
+    name: string;
+  };
   /** Server generation. A later project selection replaces an older one. */
   revision?: number;
   restrict_to_workspace?: boolean;
@@ -522,6 +527,7 @@ export interface SidebarStatePayload {
 
 export interface BootstrapResponse {
   terminal?: {
+    gatewayId?: string;
     webui?: { capabilities?: string[] };
   };
   token: string;

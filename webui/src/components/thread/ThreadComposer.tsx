@@ -67,6 +67,7 @@ import {
   WorkspaceAccessMenu,
   WorkspaceProjectPicker,
 } from "@/components/thread/WorkspaceControls";
+import type { ProjectDiscoverySource } from "@/lib/project-discovery";
 import {
   ModelPresetBadge,
   type ModelPresetOption,
@@ -231,6 +232,7 @@ interface ThreadComposerProps {
   workspaceError?: string | null;
   onPickWorkspaceFolder?: () => Promise<string | null>;
   onWorkspaceScopeChange?: (scope: WorkspaceScopePayload) => void;
+  projectDiscovery?: ProjectDiscoverySource | null;
   pendingQueueKey?: string | null;
   draftKey?: string;
   draftStore?: ComposerDraftStore;
@@ -941,6 +943,7 @@ export function ThreadComposer({
   workspaceError = null,
   onPickWorkspaceFolder,
   onWorkspaceScopeChange,
+  projectDiscovery = null,
   pendingQueueKey = null,
   draftKey,
   draftStore,
@@ -2754,6 +2757,7 @@ export function ThreadComposer({
                   error={workspaceError}
                   onPickFolder={onPickWorkspaceFolder}
                   onChange={onWorkspaceScopeChange}
+                  projectDiscovery={projectDiscovery}
                 />
               </div>
             </div>

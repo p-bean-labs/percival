@@ -19,11 +19,17 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { ProjectDiscoverySection } from "@/components/thread/ProjectDiscoverySection";
 import type {
   WorkspaceAccessMode,
   WorkspaceScopePayload,
   WorkspacesPayload,
 } from "@/lib/types";
+import {
+  scopeFromDiscoveredProject,
+  scopeWithoutDiscovery,
+  type ProjectDiscoverySource,
+} from "@/lib/project-discovery";
 import { getRuntimeHost } from "@/lib/runtime";
 import { cn } from "@/lib/utils";
 import {
@@ -54,6 +60,7 @@ export function WorkspaceProjectPicker({
   error,
   onPickFolder,
   onChange,
+  projectDiscovery = null,
 }: {
   isHero: boolean;
   compact?: boolean;
@@ -65,6 +72,7 @@ export function WorkspaceProjectPicker({
   error?: string | null;
   onPickFolder?: () => Promise<string | null>;
   onChange?: (scope: WorkspaceScopePayload) => void;
+  projectDiscovery?: ProjectDiscoverySource | null;
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -74,6 +82,7 @@ export function WorkspaceProjectPicker({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const pathInputRef = useRef<HTMLInputElement>(null);
   const pathErrorId = useId();
+  const manualHintId = useId();
   const currentProjectScope = selectedProjectScope(scope, defaultScope);
   const projectLabel = currentProjectScope
     ? currentProjectScope.project_name || projectNameFromPath(currentProjectScope.project_path)
@@ -124,7 +133,7 @@ export function WorkspaceProjectPicker({
           ? "restricted"
           : base.access_mode;
       onChange({
-        ...base,
+        ...scopeWithoutDiscovery(base),
         project_path: trimmed,
         project_name: projectName || projectNameFromPath(trimmed),
         access_mode: accessMode,
@@ -244,6 +253,28 @@ export function WorkspaceProjectPicker({
             {!currentProjectScope ? <Check className="h-4 w-4 text-foreground/80" /> : null}
           </button>
           <div className="my-1 h-px bg-border/45" />
+          {projectDiscovery?.enabled ? (
+            <ProjectDiscoverySection
+              open={open}
+              disabled={disabled}
+              hostKey={projectDiscovery.hostKey}
+              sessionKey={projectDiscovery.sessionKey}
+              load={projectDiscovery.load}
+              selectedPath={currentProjectScope?.project_path}
+              onSelect={(project, root) => {
+                const base = scope ?? defaultScope;
+                if (!onChange) return;
+                onChange(scopeFromDiscoveredProject(
+                  base,
+                  project,
+                  root,
+                  controls?.can_use_full_access !== false,
+                ));
+                setPathError(null);
+                setOpen(false);
+              }}
+            />
+          ) : null}
           <div className="space-y-1.5 px-1.5 py-1.5">
             <form
               className="flex items-center gap-2"
@@ -266,7 +297,7 @@ export function WorkspaceProjectPicker({
                 )}
                 aria-label={t("workspace.dialog.manual")}
                 aria-invalid={pathError || error ? true : undefined}
-                aria-describedby={pathError || error ? pathErrorId : undefined}
+                aria-describedby={[manualHintId, pathError || error ? pathErrorId : null].filter(Boolean).join(" ")}
                 className="h-9 rounded-full border-border/55 bg-background/80 px-3 text-[12.5px]"
               />
               <Button
@@ -277,6 +308,9 @@ export function WorkspaceProjectPicker({
                 {t("workspace.dialog.usePath")}
               </Button>
             </form>
+            <p id={manualHintId} className="px-1 text-[11.5px] text-muted-foreground">
+              {t("workspace.dialog.manualResolvedOnGateway")}
+            </p>
             {pathError || error ? (
               <p
                 id={pathErrorId}

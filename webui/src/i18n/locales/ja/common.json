@@ -2324,7 +2324,15 @@
       "manual": "パスを貼り付け",
       "manualPlaceholder": "/Users/name/project",
       "usePath": "パスを使用",
-      "absolutePathRequired": "このマシン上の絶対フォルダーパスを入力してください。"
+      "absolutePathRequired": "このマシン上の絶対フォルダーパスを入力してください。",
+      "projects": "プロジェクト",
+      "projectsEmpty": "このルートにプロジェクトフォルダはありません。",
+      "projectsUnavailable": "プロジェクトフォルダは利用できません。",
+      "projectsTruncated": "プロジェクト一覧の一部だけを表示しています。",
+      "projectsLoading": "プロジェクトを読み込み中",
+      "projectsLoadMore": "他のプロジェクトを表示",
+      "projectsLoadFailed": "プロジェクト一覧を読み込めませんでした。",
+      "manualResolvedOnGateway": "パスと ~ はゲートウェイで解決されます。"
     }
   }
 }

@@ -2410,7 +2410,15 @@
       "manual": "Colar caminho",
       "manualPlaceholder": "/Users/nome/projeto",
       "usePath": "Usar caminho",
-      "absolutePathRequired": "Informe um caminho absoluto de pasta nesta máquina."
+      "absolutePathRequired": "Informe um caminho absoluto de pasta nesta máquina.",
+      "projects": "Projetos",
+      "projectsEmpty": "Nenhuma pasta de projeto nesta raiz.",
+      "projectsUnavailable": "As pastas de projeto estão indisponíveis.",
+      "projectsTruncated": "Só parte da lista de projetos é mostrada.",
+      "projectsLoading": "Carregando projetos",
+      "projectsLoadMore": "Mostrar mais projetos",
+      "projectsLoadFailed": "Não foi possível carregar a lista de projetos.",
+      "manualResolvedOnGateway": "O caminho e ~ são resolvidos no gateway."
     }
   }
 }
