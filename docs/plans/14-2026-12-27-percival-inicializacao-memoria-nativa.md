@@ -1,4 +1,4 @@
-# Percival 14 — Inicializar e diagnosticar a memória nativa
+a # Percival 14 — Inicializar e diagnosticar a memória nativa
 
 **Data** 2026-12-27 · **Estado** Fases 1 e 2 concluídas localmente · **Alvo inicial** instalação Docker Linux x86-64
 
