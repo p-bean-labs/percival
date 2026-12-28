@@ -1,6 +1,6 @@
 # Percival 15 — Diagnosticar a ausência do broker MCP Docker
 
-**Data** 2026-12-27 · **Estado** proposto · **Alvo inicial** distribuição Docker Linux x86-64
+**Data** 2026-12-27 · **Estado** aceite local registrado · **Alvo inicial** distribuição Docker Linux x86-64
 
 O perfil publicado permite ativar o gateway sem broker. Nesse caso, a WebUI exibe o mesmo banner
 acionado em falhas de implantação. Esta entrega torna a ausência prevista reconhecível, mantém
@@ -67,24 +67,85 @@ candidata permanece na Fase 3.
 
 ## Fase 3 — Aceite e evidência
 
-- [ ] **3.1 · Validar API e UI.** Testar distribuição padrão sem token, perfil sem expectativa
+### Ajustes de execução após o Plano 14
+
+- Rodar os testes em checkout gravável e usar diretório temporário fora da árvore de um
+  repositório Git ancestral. O Plano 14 encontrou interferência de `/tmp/.git` e falhas de
+  reconstrução da WebUI no checkout sem permissão de escrita.
+- Usar um Engine Linux descartável 28 ou superior para a etapa protegida do instalador.
+  O Engine 27.5.1 usado primeiro no Plano 14 falhou no pré-requisito do core. O ensaio
+  posterior usou Engine 29.10.1 e Compose 5.8.1. Os casos de broker são cobertos por
+  fixtures de API e WebUI, sem depender da qualificação do sidecar nesse Engine.
+- Usar estados sintéticos separados para ativação e recusa. Provisionar a senha por PTY
+  no mesmo estado efetivo do gateway e conferir a credencial local antes do login HTTP.
+  No caso recusado, distinguir a preparação dos binds pelo instalador da inicialização
+  do workspace pelo produto. Verificar ausência de inicialização, KG e gateway.
+- Registrar a combinação exata e os resultados por camada. A etapa protegida após
+  aquisição admite imagem OCI local, com ID de configuração e referência OCI
+  identificados. O bootstrap público completo exige o bundle atestado e a imagem
+  no registry. A ficha de distribuição e o smoke por digest ficam para essa combinação,
+  após autorização de release. Reusar evidência do Plano 14 apenas quando as entradas
+  e o contrato verificado coincidirem.
+
+- [x] **3.1 · Validar API e UI com fixtures.** Testar distribuição padrão sem token, perfil sem expectativa
   declarada, perfil com sidecar previsto e token ausente, validação local recusada, recusa
   pelo broker, transporte indisponível, resposta sem prontidão e resposta autenticada de broker
   pronto, inclusive em receita sem sidecar.
   Preservar a visibilidade dos servidores salvos e os controles de autenticação e autorização.
-  Exercitar clientes e hosts de versões suportadas entre si. Uma fixture de broker pronto prova
+  Uma fixture de broker pronto prova
   a reação da UI e da API. [Testes do token](../../tests/mcp_docker/test_broker_token.py) ·
   [Testes da rota](../../tests/mcp_docker/test_routes.py) ·
   [Testes da WebUI](../../webui/src/tests/mcp-containers.test.tsx) ·
   [Contrato de compatibilidade](../../.agent/review-guide.md)
-- [ ] **3.2 · Ensaiar a instalação candidata.** Provar ativação do core sem token e orientação
+- [ ] **3.1 · Cruzar cliente e host de revisões distintas do protocolo suportado.**
+- [x] **3.2 · Ensaiar a etapa protegida da instalação candidata.** Provar ativação do core sem token e orientação
   correspondente no painel. Provar que um token localmente inválido causa recusa antes de
-  preparar o workspace ou inicializar KG, preservando bytes e permissões do arquivo. Exercitar
-  retomada ou rollback conforme o caminho que tiver mudado. Reusar os resultados
+  inicializar o workspace ou KG, preservando bytes e permissões do arquivo. Exercitar
+  retomada ou rollback em fixture. Reusar os resultados
   anteriores das regras de UID/GID onde a regra e as entradas forem as mesmas. Identificar a
   combinação no registro de candidata do
   [Plano 14](14-2026-12-27-percival-inicializacao-memoria-nativa.md#fase-3--aceite-e-evidência)
   quando o artefato for compartilhado.
+- [ ] **3.2 · Verificar rollback com Engine real e homologar o bootstrap público.**
+
+### Evidência local — 2026-12-27
+
+- Produto `528f3993a0499c7dc81ad5ce93682f40ca6e2306`, IaC
+  `4ff08afee8ceeccdab6296813731be7dc1662626` e SPA KG
+  `1583afea2f767247a36592c7e887eb56386fc8e2`. A imagem local 0.2.3
+  `linux/amd64` foi construída do SHA do produto. Configuração OCI
+  `sha256:17d0a2315eee041081b7ae6f8851c47c577432e3433b1c235743402de3a416d0`,
+  índice OCI local
+  `sha256:cc7bad5f1c54be5448da230f2abf2106a38286492695a639aaa27b05d1ccb4b2`.
+  O manifesto dos assets da WebUI servido pela candidata tem SHA-256
+  `aff117378bb9858c6380c3876444d4e46ceccc5460161dbc7861732273fa455f`.
+- API e UI: 187 testes MCP Docker, 16 de contrato WebUI e 49 de painel e
+  compatibilidade passaram. A rota cobre os estados de 3.1, visibilidade do
+  estado salvo, autenticação e autorização das mutações. O painel cobre a
+  orientação para ausência esperada, o banner de falha sem a declaração e
+  o broker pronto simulado. A cobertura de compatibilidade usa fixtures do
+  protocolo 1 (`webui.core.v1`). O cruzamento de binários cliente/host de
+  revisões distintas segue pendente.
+- Ativação: a etapa protegida com a imagem local e Compose 5.8.1 no Engine
+  29.10.1 descartável informou `broker-expectation=no-sidecar token=token-missing`.
+  A credencial foi provisionada por PTY, a checagem local do instalador reportou
+  `credential=usable` e o registro terminou em `activated`. A listagem sem
+  autenticação e a senha incorreta retornaram 401. Login, bootstrap e listagem
+  autenticada retornaram 200. A listagem informou `no-sidecar` e `token-missing`.
+  A orientação visual correspondente foi verificada no teste do painel.
+- Recusa: a mesma combinação, em outro Engine descartável para respeitar a
+  identidade de instalação por daemon, terminou em `refused` no estágio
+  `state`, com `token=check-failed` e motivo `token-invalid`. Bytes, modo, UID
+  e GID do token permaneceram iguais. Configuração, workspace interno do
+  produto e container do gateway continuaram ausentes. O bind externo de
+  trabalho foi preparado como previsto antes da checagem.
+- Retomada e rollback: três fixtures da IaC passaram, incluindo retomada após
+  interrupção da inicialização e recuperação do deployment anterior após
+  recusa de token durante atualização. O rollback com Engine real segue
+  pendente. A combinação acima é distinta da candidata do Plano 14.
+- O bootstrap público completo, a ficha da distribuição com bundle atestado e
+  o smoke por digest de registry aguardam artefatos de distribuição e decisão
+  de release.
 
 ## Extensão futura da distribuição
 
