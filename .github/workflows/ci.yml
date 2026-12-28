@@ -108,7 +108,7 @@ jobs:
                   python_required=true
                   docker_required=true
                   ;;
-                tests/test_docker.sh|tests/test_check_compose_contract.py|scripts/check_compose_contract.py|scripts/percival-f5-*|scripts/write_docker_ci_manifest.py|scripts/percival-remote-ssh-regression.py)
+                tests/test_docker.sh|tests/test_check_compose_contract.py|scripts/check_compose_contract.py|scripts/percival-f5-*|scripts/write_docker_ci_manifest.py|scripts/percival-remote-ssh-regression.py|scripts/percival-skill-runtime-smoke.py)
                   docker_required=true
                   ;;
                 pyproject.toml|hatch_build.py|scripts/install_channel_dependencies.py)
@@ -355,6 +355,21 @@ jobs:
 
       - name: Verify default WhatsApp dependencies
         run: docker run --rm --entrypoint python percival-gateway:ci -c "import neonize, segno"
+
+      - name: Verify bundled CLI skills in the immutable gateway
+        run: |
+          smoke=(docker run --rm -i --network none --user 1000:1000 --read-only
+                 --tmpfs /home/nanobot/.percival:rw,uid=1000,gid=1000
+                 --tmpfs /tmp:rw,noexec,nosuid,nodev,mode=1777 --cap-drop ALL
+                 --security-opt no-new-privileges:true --entrypoint python)
+          "${smoke[@]}" percival-gateway:ci - < scripts/percival-skill-runtime-smoke.py
+          if output=$("${smoke[@]}" --mount type=bind,src=/dev/null,dst=/usr/bin/tmux,readonly \
+            percival-gateway:ci - < scripts/percival-skill-runtime-smoke.py 2>&1); then
+            echo "Skill smoke accepted an image without executable tmux" >&2
+            exit 1
+          fi
+          echo "$output"
+          grep -F 'Required skill tmux unavailable' <<< "$output"
 
       - name: Regression of Percival Remote SSH inside the gateway image
         run: >

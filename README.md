@@ -188,6 +188,10 @@ Two lists. The first is what the installer checks before it downloads anything. 
 | Docker Engine 28.0.0 or newer, with `docker compose` v2 or newer | Pulls and runs the published `linux/amd64` image. On Linux this is Docker Engine. On macOS and Windows this is Docker Desktop with a Linux container backend. See [Install Docker](#install-docker). |
 | Your own user | The account that will own `~/.percival` and `~/Work`. The daemon must accept `docker` from that user. |
 
+Docker images built from this source include `curl`, `tmux`, and `gh` for
+the bundled weather, tmux, and GitHub skills. The installer runs attestation
+verification with the host's `gh`.
+
 | Needed to run the agent | What it is for |
 | --- | --- |
 | The Docker daemon, still running | The gateway is the container `percival-nanobot-gateway-1`. Closing the terminal does not stop it. Stopping the daemon does. |

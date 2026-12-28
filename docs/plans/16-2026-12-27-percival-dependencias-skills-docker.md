@@ -12,20 +12,33 @@ quatro skills, com meta de reduzir o catálogo de fábrica de 24 para 16 entrada
 
 ## Fase 1 — Dependências da imagem e verificação
 
-- [ ] **1.1 · Provisionar os três CLIs do Debian.** Confirmar `curl`, `tmux` e `gh` no snapshot que
+- [x] **1.1 · Provisionar os três CLIs do Debian.** Confirmar `curl`, `tmux` e `gh` no snapshot que
   o stage `runtime` usa. Instalar no stage final e provar os comandos realmente usados nas
   skills. Somente incluir dependências adicionais que os fluxos executem. Se a versão Debian de
   um CLI não atender a um fluxo suportado, registrar o comando incompatível e qualificar uma
   origem pinada com a revisão de proveniência aplicável. O `gh` do host continua verificando
   a atestação do instalador. [Dockerfile](../../Dockerfile) ·
   [Pré-requisitos da instalação](../../README.md#dependencies)
-- [ ] **1.2 · Verificar o contrato no runtime.** Usar o carregador para verificar os requisitos
+- [x] **1.2 · Verificar o contrato no runtime.** Usar o carregador para verificar os requisitos
   declarados das skills que a imagem anuncia como suportadas. Aplicar a checagem na imagem final
   com o usuário, `PATH` e dependências efetivos. Checar também a execução pelo caminho normal
   das skills no gateway, com a política de execução efetiva. Modelar as indisponibilidades
   previstas no perfil. Demonstrar que a remoção de um executável suportado reprova a checagem.
   Preservar execução sem root, raiz somente leitura e `/tmp` gravável para uso temporário.
   [Carregador de skills](../../nanobot/agent/skills.py) · [Compose](../../docker-compose.yml)
+
+O build local `linux/amd64` resolveu `curl 8.14.1-2+deb13u7` de
+`trixie-security` e `tmux 3.5a-3` e `gh 2.46.0-3` de `trixie`, todos do
+snapshot `20261030T000000Z`. O [smoke de CI](../../scripts/percival-skill-runtime-smoke.py)
+usa UID/GID 1000, raiz somente leitura, estado descartável e `/tmp` gravável.
+Passaram a descoberta, a invocação explícita e os comandos via ferramenta
+`exec` do gateway com a política padrão. O ensaio local consultou o Open-Meteo
+e abriu, operou e encerrou uma sessão tmux em socket privado. Para `gh`, o
+smoke verificou os subcomandos e as opções documentadas via `--help`. A chamada
+autenticada permanece na Fase 5. O carregador classificou `summarize` como
+indisponível e o smoke falhou pelo motivo esperado quando o executável
+`tmux` foi ocultado. O ensaio usou a imagem local
+`sha256:8b049b96ffa305bc9fda7a66644a41fa5338d5f67790b3669f3f2752f0396453`.
 
 ## Fase 2 — Qualificar summarize no Linux
 
