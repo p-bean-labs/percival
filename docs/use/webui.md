@@ -411,6 +411,20 @@ After a CLI App or MCP server is available, mention it from the composer with
 `@` to attach that tool to the next message. Plugin-provided skills participate
 in normal skill discovery and can be invoked with `$skill-name`.
 
+## MCP containers
+
+Open **MCP containers** from the sidebar to view Docker-managed MCP servers.
+The published installation starts without a broker sidecar. When the recipe
+declares that profile and the token is absent, the panel explains the expected
+absence. Older gateways may show the missing token as a broker warning.
+
+Saved server definitions and tool names remain visible. Docker state and MCP
+connectivity come from observations, and actions that require the broker are
+disabled while it is unavailable. A compatible external broker that passes
+the authenticated readiness check appears as ready. When the recipe expects
+a sidecar, use the panel's token, transport, or readiness diagnostic to
+investigate the failure. See the [local development profile](../operate/deployment.md#docker-mcp-profiles).
+
 ## Skills
 
 Open **Skills → Installed** to review built-in and workspace-provided skills.

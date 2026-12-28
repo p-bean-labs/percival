@@ -6,8 +6,9 @@ longer in this checkout; section 5 of that contract keeps the historical baselin
 and the 2026-12 review of the current tree. Stage-2 still defers VPS deployment
 and real-data cutover. The recipes below are inherited operating notes, not a
 Percival production rollout.
-Compose gateway + broker is canonical; API is an alternative opt-in runtime (`api`
-profile). Do not start another gateway/API/service writer on the same instance state.
+The published Compose starts the core gateway. The MCP Docker sidecar is an
+[opt-in development overlay](#docker-mcp-profiles). The `api` profile is an
+alternative runtime. Use a single gateway, API, or service writer per instance state.
 The Render entrypoint was exercised locally; this is not a Render deployment certification.
 
 Use this page after `nanobot agent -m "Hello!"` works locally. Deployment keeps long-running surfaces online: WebUI, chat apps, heartbeat, Dream, cron jobs, and channel connections.
@@ -49,7 +50,7 @@ Do not deploy Percival from the inherited Render button. That button published `
 > If you get **Permission denied**, fix ownership on the host first: `sudo chown -R 1000:1000 ~/.percival`, or pass `--user $(id -u):$(id -g)` to match your host UID. Podman users can use `--userns=keep-id` instead.
 >
 > [!IMPORTANT]
-> There is no published Percival image. Build from this checkout with the included `Dockerfile`. The image target is `linux/amd64` on Debian stable slim. A local build is not a registry digest and is not a release. Do not mount API keys or bot tokens into an image you did not build from this tree.
+> For the published image and installer, follow the [distribution instructions](../../README.md#install). The local development examples below build from the included `Dockerfile` for `linux/amd64` on Debian stable slim. Verify the image identity before mounting credentials.
 
 > [!IMPORTANT]
 > The gateway and WebSocket channel default to `host: "127.0.0.1"` in config. Docker `-p` cannot reach container loopback. Compose sets `PERCIVAL_DOCKER_GATEWAY_HOST=0.0.0.0` for both listeners at runtime, while publishing to host loopback. For plain Docker without that override, configure both binds explicitly:
@@ -214,6 +215,31 @@ docker run \
 docker run -v ~/.percival:/home/nanobot/.percival --rm nanobot agent -m "Hello!"
 docker run -v ~/.percival:/home/nanobot/.percival --rm nanobot status
 ```
+
+### Docker MCP profiles
+
+The distribution binds the host's `~/.percival` to `/home/nanobot/.percival`
+and starts the gateway without a broker sidecar. A missing token is expected.
+See [MCP containers](../use/webui.md#mcp-containers) for the gateway's observed status.
+
+For development with a compatible Docker Engine, explicitly add
+[`docker-compose.mcp-broker.yml`](../../docker-compose.mcp-broker.yml) after
+`docker-compose.yml`. Set the overlay's required paths and GIDs and prepare
+the shared token before starting the pair. Follow the
+[local operations runbook](../operations/mcp-docker-local-runbook.md#perfis-e-diagnóstico).
+Only the broker mounts the Docker socket.
+
+Run the diagnostics in the gateway's runtime context, using the same user,
+network namespace and config path:
+
+```sh
+nanobot mcp-docker check-token --config /home/nanobot/.percival/config.json --json
+nanobot mcp-docker doctor --config /home/nanobot/.percival/config.json
+```
+
+`check-token` validates the local file and reports a missing token separately.
+`doctor` contacts the broker with that credential and checks authenticated
+readiness. Verify an MCP server through its owning manager.
 
 ## Linux Service
 

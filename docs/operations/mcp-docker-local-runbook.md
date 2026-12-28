@@ -1,7 +1,7 @@
 # Manual de operação e manutenção — MCP Docker Percival
 
-- **Revisado em:** 2026-10-24 UTC; revisão 0.2 (D9). O corpo abaixo é esse registro. Uma frase no presente, como aquisição por catálogo ainda não implementada ou um par ainda não elegível, vale para essa data. Este arquivo não é o estado de release em 2026-12-03.
-- **Escopo:** procedimentos de operação, atualização, rollback, incidente, revisão e retenção para os servidores MCP Docker que o Percival consome (Notes, AgentMail, Weather, Khan Calendar, OSM e Deep Research) e para o gateway/broker. O estado de runtime permanece `~/.nanobot`. O rascunho que copiava esse estado para `~/.percival` foi removido. Essa migração não está aprovada.
+- **Revisado em:** 2026-10-24 UTC; revisão 0.2 (D9). Os inventários de imagens e ensaios abaixo registram esse período. As instruções de estado e perfis seguem a configuração atual.
+- **Escopo:** procedimentos de operação, atualização, rollback, incidente, revisão e retenção para os servidores MCP Docker que o Percival consome (Notes, AgentMail, Weather, Khan Calendar, OSM e Deep Research) e para o gateway/broker. O estado atual usa `~/.percival` no host e `/home/nanobot/.percival` no container. Dados anteriores em `~/.nanobot` ficam no local original até uma migração explícita.
 - **Autoridade:** qualquer mutação real (instalar/atualizar/rollback/parar/remover) exige a interface suportada do gestor correspondente e a aprovação específica do operador. Nada aqui é executado implicitamente.
 - **Planos:** os arquivos de product-readiness, qualificação e operação de outubro de 2026 saíram deste checkout. O tracker vigente é [Stage-2](../plans/closed/01-2026-10-27-stage-2-remediation-plan.md). Deploy/VPS, cutover e promoção em gestores reais continuam diferidos. Este manual não autoriza publicação nem migração de estado.
 
@@ -19,13 +19,31 @@
 
 | Posição | Função | Bind/estado | Escrita e exposição |
 | --- | --- | --- | --- |
-| Gateway Compose | Gateway/WebUI e manager | Health em `127.0.0.1:18790/health`; estado em `~/.nanobot` | Um writer do estado; loopback por padrão, exposição exige decisão própria |
-| API (`--profile api`) | API alternativa ao gateway | Health em `127.0.0.1:8900/health`; mesma raiz `~/.nanobot` | Iniciar em lugar do gateway, nunca como segundo writer simultâneo; requests protegidos exigem bearer API distinto da senha da instância |
+| Gateway Compose | Gateway/WebUI e manager | Health em `127.0.0.1:18790/health`; estado em `~/.percival` | Um writer do estado; loopback por padrão, exposição exige decisão própria |
+| API (`--profile api`) | API alternativa ao gateway | Health em `127.0.0.1:8900/health`; mesma raiz `~/.percival` | Iniciar em lugar do gateway, nunca como segundo writer simultâneo; requests protegidos exigem bearer API distinto da senha da instância |
 | Broker MCP (sidecar) | Único cliente do Docker Engine | `127.0.0.1:18081` no namespace do gateway (`network_mode: service:nanobot-gateway`) | Token privado; sem porta publicada no host |
 | Containers `percival-mcp-*` | MCPs gerenciados pelo Percival | Stdio sob demanda; sem porta publicada | Um init fornecido pelo gestor; nenhum healthcheck HTTP para stdio |
 | Containers Positronic (sem label Percival) | MCPs gerenciados pelo Positronic | Conforme o runtime do Positronic | São outro owner; não operar pela configuração Percival |
 
-CLI, gateway e API usam o bind de estado inventariado do mesmo deploy. **Somente um processo escritor** (gateway ou API) pode operar por vez. A API é um modo alternativo, não um segundo serviço a iniciar ao lado do gateway. `docker.sock` está montado apenas no broker. `nanobot auth init` cria o verificador em `~/.nanobot/auth/`; isso permite autenticação humana da WebUI, mas não configura provider nem prova readiness do modelo. A API exige sua própria chave para rotas protegidas; não reutilizar a senha humana. O antigo `PERCIVAL_DOCKER_GATEWAY_TOKEN_ISSUE_SECRET_FILE` foi removido.
+CLI, gateway e API usam o bind de estado inventariado do mesmo deploy. **Somente um processo escritor** (gateway ou API) pode operar por vez. A API é um modo alternativo, não um segundo serviço a iniciar ao lado do gateway. `docker.sock` está montado apenas no broker. `nanobot auth init` cria o verificador em `~/.percival/auth/`; isso permite autenticação humana da WebUI, mas não configura provider nem prova readiness do modelo. A API exige sua própria chave para rotas protegidas; não reutilizar a senha humana. O antigo `PERCIVAL_DOCKER_GATEWAY_TOKEN_ISSUE_SECRET_FILE` foi removido.
+
+### Perfis e diagnóstico
+
+O perfil publicado inicia o gateway sem sidecar. A ausência do token é prevista
+e o painel **MCP containers** conserva as definições salvas. Para desenvolvimento
+com broker, combine `-f docker-compose.yml -f docker-compose.mcp-broker.yml`.
+Use um Engine compatível com o broker e forneça os caminhos e GIDs exigidos pelo
+[overlay](../../docker-compose.mcp-broker.yml). Prepare o token compartilhado
+com permissão `0640`, UID do gateway e GID dedicado do broker. A montagem do
+socket fica no sidecar.
+
+No ambiente e com o usuário do gateway, execute
+`nanobot mcp-docker check-token --config /home/nanobot/.percival/config.json --json`
+para validar o arquivo local. Execute
+`nanobot mcp-docker doctor --config /home/nanobot/.percival/config.json`
+para testar autenticação e prontidão do broker a partir do namespace do gateway.
+Use a sequência `initialize`, `tools/list` e uma chamada segura pelo gestor
+para confirmar o funcionamento do MCP.
 
 ## 3. Procedimentos por cenário
 
@@ -37,7 +55,7 @@ CLI, gateway e API usam o bind de estado inventariado do mesmo deploy. **Somente
   `percival.mcp-docker.*` e `io.positronic.*`; `io.positronic.run` identifica a
   encarnação Positronic. Labels de build distinguem worktrees dirty; overrides
   Compose são referências declaradas, não prova de qual imagem está em execução.
-- Ler `~/.nanobot/config.json` para o estado Percival e `~/.positronic/mcp/registry.json` + `~/.positronic/mcp/servers/<id>.json` para Positronic.
+- Ler `~/.percival/config.json` para o estado Percival e `~/.positronic/mcp/registry.json` + `~/.positronic/mcp/servers/<id>.json` para Positronic.
 - Executar `docker ps --no-trunc --format '{{.ID}} {{.Names}} {{.Image}} {{.CreatedAt}}'` e cruzar com a lista de servidores do registry/config. Containers sem pai vivo ou sem label são órfãos (ver §3.7).
 - `docker image inspect <id> --format '{{ index .Config.Labels "org.opencontainers.image.revision" }} | {{ index .Config.Labels "io.percival.build.source-diff-sha256" }}'` para confirmar a fonte da imagem.
 - `git -C <repo> rev-parse HEAD; git -C <repo> status --short` em todos os repos de runtime envolvidos. Anotar a divergência.
@@ -118,10 +136,10 @@ mount are both required.
 
 ### 3.4 Atualização de servidor em Percival
 
-- Confirmar que há exatamente um writer Percival para `~/.nanobot`: gateway Compose ou API alternativa. Não iniciar a API ao lado do gateway. `nanobot auth init` e `nanobot mcp-docker doctor` são passos de autenticação/diagnóstico, não autorização para mutar nem prova de MCP pronto.
+- Confirmar que há exatamente um writer Percival para `~/.percival`: gateway Compose ou API alternativa. Não iniciar a API ao lado do gateway. `nanobot auth init` e `nanobot mcp-docker doctor` são passos de autenticação/diagnóstico, não autorização para mutar nem prova de MCP pronto.
 - Pela UI/API autenticada suportada, abrir o detalhe do servidor e reler a revisão global, a revisão do servidor, o image ID e a configuração. Interromper se o CAS/configuração mudou desde a janela aprovada.
 - Solicitar `update-image` com o image ID imutável e a revisão esperada. O gateway serializa a intenção; o broker executa a ação tipada e registra `preparing`→`committed`/`failed` em `transitions/<id>.json`. Não escrever `config.json`, transitions ou audit à mão.
-- Verificar `initialize`→`tools/list` e uma chamada MCP de leitura segura pela mesma interface gestora. Ler `~/.nanobot/mcp-docker/audit.jsonl` (modo 0600), sem imprimir env/tokens, e reconciliar o resultado.
+- Verificar `initialize`→`tools/list` e uma chamada MCP de leitura segura pela mesma interface gestora. Ler `~/.percival/mcp-docker/audit.jsonl` (modo 0600), sem imprimir env/tokens, e reconciliar o resultado.
 - Em falha, não inferir sucesso de health Docker. Preserve o pin A e use `update-image` para voltar ao ID A ou restore suportado de backup (com revisão/checksum/confirmação exigidos); depois repita handshake e chamada segura.
 
 ### 3.5 Rollback A→B→A
@@ -175,7 +193,7 @@ mount are both required.
 - **Dependências Python/Node.** Reexecutar `uv lock --upgrade` (ou equivalente) por repo, validando testes. Releases de patch Python e Node têm fluxo semanal; LTS Python tem cadência específica.
 - **Trivy e SBOM.** Reexecutar scans com DB atualizado. A base citada em 2026-10-24 era o relatório F3 remediation/triage, removido deste checkout em 2026-10-29. Severidades bloqueadoras não recebem waiver implícito.
 - **Inventário de imagens intermediárias.** Listar tags `:dev`, `:f3`, `:f7`, `:smoke`, etc. e decidir retenção. IDs sem container referenciando e sem expectativa de rollback são candidatos a remoção aprovada (lista explícita por image ID).
-- **Capacidade do host.** Verificar `docker system df`, volumes órfãos, espaço em `~/.nanobot`, `~/.positronic`. Sem `docker system prune` em lote; somente itens com lista aprovada.
+- **Capacidade do host.** Verificar `docker system df`, volumes órfãos, espaço em `~/.percival`, `~/.positronic`. Sem `docker system prune` em lote; somente itens com lista aprovada.
 - **Saída e assinatura:** preencher a tabela abaixo, registrar decisão/owner/data e obter aprovação do operador antes de qualquer mutação. Revisar também a retenção §5; sem aprovação, nada muda.
 
 | Repo/serviço | base/dependência | digest/versão atual | proposta | impacto/scan/SBOM | owner/janela | decisão do operador |

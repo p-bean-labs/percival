@@ -37,11 +37,11 @@ acionáveis as falhas reais e conserva o acesso às definições já salvas.
 
 O Compose base do produto declara `PERCIVAL_BROKER_EXPECTATION=no-sidecar` e o overlay local
 declara `sidecar`. A lista autenticada expõe essa declaração em `brokerExpectation` e mantém
-a observação em `brokerStatus`. A receita gerada pelo instalador recebe a declaração na etapa 2.1.
+a observação em `brokerStatus`. A etapa 2.1 aplica a mesma declaração à receita gerada pelo instalador.
 
 ## Fase 2 — Alinhar instalador e documentação
 
-- [ ] **2.1 · Ajustar a fonte da receita.** Em `positronic-bean-IaC`, declarar a expectativa do
+- [x] **2.1 · Ajustar a fonte da receita.** Em `positronic-bean-IaC`, declarar a expectativa do
   perfil na receita do gateway e aproveitar o resultado do `check-token` da etapa protegida,
   antes da inicialização do estado. No resumo do instalador, informar a expectativa da receita
   e o resultado da validação local do arquivo. A prontidão observada vem do diagnóstico do
@@ -50,13 +50,20 @@ a observação em `brokerStatus`. A receita gerada pelo instalador recebe a decl
   Reusar a apresentação do
   [Plano 14](14-2026-12-27-percival-inicializacao-memoria-nativa.md#fase-2--instalação-e-p-brain)
   se ambas as entregas alterarem o resumo da instalação.
-- [ ] **2.2 · Ensinar os perfis suportados.** Atualizar as instruções da distribuição e o guia da
+- [x] **2.2 · Ensinar os perfis suportados.** Atualizar as instruções da distribuição e o guia da
   WebUI para o perfil publicado. Alinhar o guia de implantação e o runbook local ao diretório
   `~/.percival` e ao overlay opt-in de desenvolvimento. Descrever `check-token` como verificação
   local e `doctor` como diagnóstico do broker. Regenerar os artefatos de instalação pela fonte
   IaC no fluxo de candidata. [Guia de implantação](../operate/deployment.md) ·
   [Runbook local](../operations/mcp-docker-local-runbook.md) ·
   [Histórico do fluxo de distribuição](closed/10-2026-12-11-percival-user-machine-install.md)
+
+A IaC `4ff08af` declara `no-sidecar` na receita e apresenta o resultado normalizado do
+`check-token` na etapa protegida, antes de inicializar o estado. Os dois instaladores foram
+regenerados pelo gerador da IaC e passaram em `--check`. O Compose renderizado confirmou
+o perfil com e sem o serviço CLI habilitado. Os testes afetados da IaC tiveram 153 aprovações,
+11 skips e três testes de Engine real fora desta execução. O ensaio de instalação da
+candidata permanece na Fase 3.
 
 ## Fase 3 — Aceite e evidência
 

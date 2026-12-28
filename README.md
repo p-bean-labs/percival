@@ -162,7 +162,17 @@ The new bytes are the installer, packed from IaC revision `213c6c7da4609bedd1eb7
 
 The installer asks for an instance password in the terminal, pulls the pinned image, and starts the gateway on `127.0.0.1:18790` and the workbench on `http://127.0.0.1:8765`. State stays in `~/.percival` on the host. New projects go in `~/Work`, which the gateway sees at `/home/nanobot/Work`. The image already contains the agent. The installer does not install Docker, Python, the GitHub CLI, or a model provider. It stops when Python, Docker, Compose, or `gh` is missing, and it changes nothing until those checks pass.
 
-An upgrade from `v0.2.2` to `v0.2.3` is a compatible image swap. Releases 0.2.4 and 0.2.5 use that same image digest, so neither step swaps the image. An upgrade prepares `~/Work` when that directory is absent and leaves an existing `Work` directory in place. On a machine that already has an installation, `--installation-id` must be the id already recorded, and the run is `--operation update`. The commands below use `percival`, which is the id for a first install. A missing MCP Docker broker token is not an install failure. The published Compose starts the gateway and does not start MCP Docker servers. A token file mode `0600`, readable by its owner, is accepted. A token whose owner, group, or mode does not match the gateway is refused and is left unchanged.
+An upgrade from `v0.2.2` to `v0.2.3` is a compatible image swap. Releases 0.2.4 and 0.2.5 use that same image digest, so neither step swaps the image. An upgrade prepares `~/Work` when that directory is absent and leaves an existing `Work` directory in place. On a machine that already has an installation, `--installation-id` must be the id already recorded, and the run is `--operation update`. The commands below use `percival`, which is the id for a first install.
+
+The published Compose starts the gateway without an MCP Docker broker sidecar.
+Installation can continue when the token file is absent. The installer's
+`check-token` step validates the local file before state initialization and
+refuses an invalid file while preserving it. A gateway-owned, readable token
+with mode `0600` is accepted if its contents pass validation. To see whether
+a broker is reachable after startup, open **MCP containers** in the WebUI. A
+missing-token warning on older gateways is expected for this profile. See the
+[WebUI guide](docs/use/webui.md#mcp-containers) for the saved configuration and
+broker status shown in the panel.
 
 Do this in two steps. First install the dependencies below. Then download the installer, check its SHA-256, and run it.
 
