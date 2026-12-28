@@ -177,6 +177,7 @@ segue sua própria resolução de raízes. [Guia de migração KG](../kg-migrati
   imagem, hash do bundle, Engine/Compose, testes e resultados por mudança. Vincular a ficha
   nos planos cobertos. Reusar evidência conforme o contrato e a combinação testados. O ensaio
   local usa dados sintéticos. B6/B7, publicação e operações em VPS seguem decisões próprias de Bill.
+  [Ficha da candidata na IaC](../../../positronic-bean-IaC/docs/plans/02-percival-instalacao-maquina-usuario.md#candidata-do-plano-14--2026-12-27) ·
   [Fluxo e ficha da distribuição](recurring-tasks/ATUALIZAR_INSTALADOR_PERCIVAL.md#contrato-da-distribuição) ·
   [Reuso de evidência](../../.agent/workflow.md) ·
   [Stage-2 §8.1](closed/01-2026-10-27-stage-2-remediation-plan.md#81-regras-de-execução-e-fronteiras)
@@ -186,7 +187,9 @@ segue sua própria resolução de raízes. [Guia de migração KG](../kg-migrati
   autorizada, registrar na ficha canônica o digest do manifesto no registry,
   fazer um pull anônimo em ambiente limpo pelo digest e executar o smoke na
   plataforma candidata. Vincular o resultado ao mesmo digest. O aceite local
-  pode ser registrado antes dessa verificação de distribuição.
+  pode ser registrado antes dessa verificação de distribuição. A ficha já
+  reúne a evidência local. A revisão candidata aguarda autorização B13,
+  publicação e homologação pelo digest de registry.
 
 ### Evidência da Fase 3 — 2026-12-27
 
@@ -263,3 +266,36 @@ segue sua própria resolução de raízes. [Guia de migração KG](../kg-migrati
   uma nota sintética de CM por WebSocket. O GET autenticado retornou 200
   com o novo conteúdo e o mesmo hash retornado pela mutação. A API HTTP
   do KG atende leituras. As mutações usam WebSocket.
+
+### Ensaio parcial de 3.2
+
+- Combinação local: produto `d570fc9f`, IaC `57700a41e`, imagem candidata
+  `linux/amd64` com ID de configuração já registrado acima. O Docker
+  Compose 5.8.1 validou a receita renderizada para gateway e CLI. O
+  pré-requisito do instalador recusou o Engine descartável 27.5.1 antes da
+  ativação: para o core, a IaC exige Engine Linux 28.0.0 ou superior.
+- Os testes da IaC para o registro de instalação, KG e receita Compose
+  somaram 102 aprovações e três skips. O ensaio com Docker chamou
+  `prepare_kg` da mesma revisão sobre a CLI da imagem candidata, com
+  binds descartáveis separados. Ele verifica a etapa de KG, sem passar
+  pelo bootstrap nem pelo registro de instalação.
+
+| Cenário da etapa de KG | Antes → depois |
+| --- | --- |
+| Instalação nova padrão | CM e AK ausentes → ambos prontos, com diagnóstico final após o provisionamento. |
+| Atualização e adoção | Em fixtures separados, ambos os bundles prontos antes e depois. Configuração, caminhos, hashes das notas e commits Git de CM e AK preservados. Nenhum comando de provisionamento. |
+| Modos `mcp` e `both` | Em `mcp`, ambos desabilitados. Em `both`, ambos ausentes. Os estados permaneceram iguais após o diagnóstico, sem provisionamento. |
+| Raiz personalizada | O diagnóstico resolveu a raiz explícita de CM dentro do workspace. Ambos os bundles continuaram ausentes e a configuração foi preservada. |
+| Retomada entre CM e AK | A interrupção foi injetada antes do comando de AK, após CM ficar pronto. Na segunda passagem pelo mesmo estado sintético, só AK foi inicializado. CM manteve caminho e identidade no filesystem, e ambos ficaram prontos. |
+| Raiz parcial | CM ausente e AK incompleto antes e depois. A etapa recusou o estado antes de iniciar qualquer bundle. |
+| Diagnóstico inválido | Com `kg.mode` inválido, a etapa recusou o caminho elegível para provisionamento. No caminho inelegível, registrou o erro e retornou sem provisionar. A configuração e o estado dos bundles permaneceram iguais. |
+
+- Em Linux descartável com Engine 29.10.1 e Compose 5.8.1, a etapa
+  protegida do instalador após aquisição ativou o Compose no perfil padrão.
+  CM e AK ficaram prontos antes da ativação. O registro terminou em
+  `activated` e o `deployment.lock` registrou o digest OCI local.
+  Após ativar, login e ambos os healthz autenticados retornaram 200.
+  A mutação por WebSocket e o GET HTTP confirmaram o conteúdo e o hash.
+- O percurso completo pelo bootstrap público depende da imagem no registry
+  e do bundle atestado. Atualização, adoção e retomada têm evidência da
+  etapa de KG acima. O ciclo completo dessas variantes segue pendente.
