@@ -180,13 +180,13 @@ Do this in two steps. First install the dependencies below. Then download the in
 
 Two lists. The first is what the installer checks before it downloads anything. The second is what a running installation needs before the agent can answer.
 
-| Needed to install | What it is for |
-| --- | --- |
-| Python 3.11 or newer | Runs the installer. On Linux and macOS the command is `python3`. On Windows the installer looks for `py -3.12`, then `py -3`, then `python`. Set `PERCIVAL_PYTHON` to choose another interpreter. |
-| GitHub CLI (`gh`) | Must provide `gh attestation verify` with `--bundle` and `--signer-workflow`. The installer uses it to verify the bundle before pulling the image. Install it from [cli.github.com](https://cli.github.com/). |
-| `curl` on Linux and macOS, or PowerShell on Windows | Downloads the installer. PowerShell is already on Windows. |
-| Docker Engine 28.0.0 or newer, with `docker compose` v2 or newer | Pulls and runs the published `linux/amd64` image. On Linux this is Docker Engine. On macOS and Windows this is Docker Desktop with a Linux container backend. See [Install Docker](#install-docker). |
-| Your own user | The account that will own `~/.percival` and `~/Work`. The daemon must accept `docker` from that user. |
+| Needed to install                                                | What it is for                                                                                                                                                                                                |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Python 3.11 or newer                                             | Runs the installer. On Linux and macOS the command is `python3`. On Windows the installer looks for `py -3.12`, then `py -3`, then `python`. Set `PERCIVAL_PYTHON` to choose another interpreter.             |
+| GitHub CLI (`gh`)                                                | Must provide `gh attestation verify` with `--bundle` and `--signer-workflow`. The installer uses it to verify the bundle before pulling the image. Install it from [cli.github.com](https://cli.github.com/). |
+| `curl` on Linux and macOS, or PowerShell on Windows              | Downloads the installer. PowerShell is already on Windows.                                                                                                                                                    |
+| Docker Engine 28.0.0 or newer, with `docker compose` v2 or newer | Pulls and runs the published `linux/amd64` image. On Linux this is Docker Engine. On macOS and Windows this is Docker Desktop with a Linux container backend. See [Install Docker](#install-docker).          |
+| Your own user                                                    | The account that will own `~/.percival` and `~/Work`. The daemon must accept `docker` from that user.                                                                                                         |
 
 Docker images built from this source include `curl`, `tmux`, and `gh` for
 the bundled weather, tmux, and GitHub skills. The installer runs attestation
