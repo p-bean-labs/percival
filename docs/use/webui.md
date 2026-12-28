@@ -432,6 +432,15 @@ You can search and filter them, inspect their instructions and setup
 requirements, enable or disable them, and delete workspace skills you no longer
 want.
 
+The built-in knowledge guides appear as `cm-notes`, `ak-sources`, `kg-link`,
+and `kg-maintenance`. Existing invocations such as `$cm-notes-write` still
+select their original workflow inside the new guide. A workspace skill or
+an enabled plugin with the same name takes precedence. The catalog switch
+controls the whole built-in guide. To keep an individual workflow disabled,
+retain its original name in `agents.defaults.disabledSkills`. For example,
+`cm-notes-write` omits the writing workflow while keeping session capture
+available.
+
 The catalog checks dependencies on the selected gateway. If a fixed-package
 Docker gateway lacks a CLI, use a gateway image that includes that executable.
 Native gateways that allow package installation can show copyable setup

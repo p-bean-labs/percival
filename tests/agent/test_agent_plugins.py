@@ -115,6 +115,34 @@ def test_plugin_skills_are_direct_valid_and_contained(tmp_path: Path) -> None:
     assert _loaded_skills(tmp_path) == ["direct"]
 
 
+def test_legacy_kg_skill_precedence_survives_consolidation(tmp_path: Path) -> None:
+    plugin = _plugin(tmp_path)
+    _skill(plugin / "skills", "cm-link", body="Plugin link instructions.")
+    local = _skill(tmp_path / "skills", "cm-link", body="Workspace link instructions.")
+    set_agent_plugin_enabled(tmp_path, "demo", True)
+    loader = SkillsLoader(tmp_path)
+
+    context = loader.build_explicit_skill_runtime_context("$cm-link $kg-link")
+    assert context is not None
+    assert "Workspace link instructions." in context.content
+    assert "Plugin link instructions." not in context.content
+    assert "## Collective Memory" not in context.content
+    assert "## Acquired Knowledge" in context.content
+
+    shutil.rmtree(local)
+    context = loader.build_explicit_skill_runtime_context("$cm-link")
+    assert context is not None and "Plugin link instructions." in context.content
+    set_agent_plugin_enabled(tmp_path, "demo", False)
+    context = loader.build_explicit_skill_runtime_context("$cm-link")
+    assert context is not None and "## Collective Memory" in context.content
+
+    _skill(tmp_path / "skills", "kg-link", body="Workspace consolidated link instructions.")
+    context = loader.build_explicit_skill_runtime_context("$kg-link $cm-link")
+    assert context is not None
+    assert "Workspace consolidated link instructions." in context.content
+    assert "## Collective Memory" in context.content
+
+
 @pytest.mark.parametrize(
     ("manifest", "valid"),
     [

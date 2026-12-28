@@ -2385,6 +2385,11 @@ nanobot ships with built-in skills, and your workspace can also define custom sk
 
 Disabled skills are excluded from the main agent's skill summary, from always-on skill injection, and from subagent skill summaries. This is useful when some bundled skills are unnecessary for your deployment or should not be exposed to end users.
 
+Existing knowledge workflow names still work in this list. For example,
+`cm-notes-write` omits the native writing guide from `cm-notes`, and
+`cm-notes` disables the full built-in guide. See [Skills](../use/webui.md#skills)
+for invocation and precedence.
+
 | Option | Default | Description |
 |--------|---------|-------------|
 | `agents.defaults.disabledSkills` | `[]` | List of skill directory names to exclude from loading. Applies to both built-in skills and workspace skills. |

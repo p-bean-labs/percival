@@ -9,27 +9,22 @@ this session. A legacy MCP-only memory setup uses the tools of its configured
 server. Use one writer per bundle.
 
 - **CM (Collective Memory)** holds working knowledge such as validated project
-  decisions, lessons, and notes worth revisiting. Start with `cm-overview`.
-  Search with `cm_notes_search` and read relevant notes with `cm_notes_read`.
-  Follow `cm-notes-write` for duplicate checks, hash-checked updates, and
-  conflict reconciliation. Use
-  `cm-capture-session` when asked to capture a session.
+  decisions, lessons, and notes worth revisiting. Follow `cm-notes` for
+  search, hash-checked updates and session capture.
 - **AK (Acquired Knowledge)** holds sources and evidence traceable to source
   chunks. Search with `ak_source_search`, inspect source metadata with
   `ak_source_list`, and read the relevant chunk with `ak_source_read`.
-  For authorized ingestion and extraction, follow `ak-onboard-source` and
-  `ak-atomize`. Keep source and chunk references when citing evidence. Use
-  `ak-commit-policy` when changing or migrating a bundle.
+  Follow `ak-sources` for authorized ingestion, extraction, and bundle backups.
+  Keep source and chunk references when citing evidence.
 
-Read the relevant skill from the Skills list before changing notes, links or
-graphs. Use the audit skills to check bundle health. Graph queries use the
-existing derived graph. Follow the rebuild skills when a fresh graph is
-needed. By default, `.collective-memory/` and `.acquired-knowledge/` live
-under the effective tool workspace. Configured
-roots can redirect either bundle. Check the active scope before persisting.
-If a search returns nothing and you expected an existing bundle, verify its
-root and availability before writing. Report unavailable tools or bundles and
-continue with available evidence. Keep initialization, migration, archive, and
+Follow `kg-link` for relations and `kg-maintenance` for readiness, health,
+and authorized graph rebuilds. Use the applicable guidance from the Skills
+list. Graph queries read existing derived data. By default,
+`.collective-memory/` and `.acquired-knowledge/` live under the effective tool
+workspace. Environment and config can redirect either bundle. Confirm the
+active root and bundle readiness before writing. A ready bundle can be empty
+or have a missing graph. Report unavailable tools or bundles and continue
+with available evidence. Keep initialization, migration, archive, and
 maintenance within the user's authorized scope. Keep credentials and
 unnecessary personal data out of memory.
 

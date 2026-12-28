@@ -198,9 +198,9 @@ async def test_git_write_finishes_if_budget_expires_after_start(
     assert json.loads(await read.execute(id=NOTE))["frontmatter"]["summary"] == proposal().summary
 
 
-def test_six_cm_guides_are_discoverable(tmp_path: Path) -> None:
+def test_cm_guides_are_discoverable(tmp_path: Path) -> None:
     loader = SkillsLoader(tmp_path)
-    names = {"cm-overview", "cm-notes-write", "cm-link", "cm-capture-session", "cm-audit-health", "cm-rebuild-graph"}
+    names = {"cm-notes", "kg-link", "kg-maintenance"}
     assert names <= {entry["name"] for entry in loader.list_skills()}
     for name in names:
         assert valid_skill_metadata(loader.get_skill_metadata(name) or {}, name)

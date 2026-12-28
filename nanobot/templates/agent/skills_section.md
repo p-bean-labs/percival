@@ -1,5 +1,7 @@
 # Skills
 
-The following skills extend your capabilities. Each group lists one root and relative SKILL.md paths; join them when using `read_file`.
+For skills listed with a file path, join the group root and relative path
+when using `read_file`. Follow the instructions shown below for skills with
+guidance included here.
 
 {{ skills_summary }}

@@ -139,8 +139,10 @@ A orientação de `gh` cobre login na conta de serviço nativa e injeção de
 passou offline na imagem de raiz somente leitura da Fase 1. A opção
 `--live-github` exige um token de teste dedicado, permite somente `GH_TOKEN`
 como variável adicional do exec e consulta `GET /user` sem exibir a resposta.
-Sem o token, a opção encerra antes da chamada. O aceite autenticado permanece
-pendente até a disponibilização dessa credencial.
+Sem o token, a opção encerra antes da chamada. Bill confirmou que não existe um
+token de teste dedicado para este ensaio. O smoke autenticado não foi executado.
+O item 3.2 e o aceite autenticado da Fase 5 permanecem pendentes até que exista
+uma credencial dedicada com as permissões mínimas.
 
 ## Fase 4 — Consolidar as skills de memória e conhecimento
 
@@ -156,7 +158,7 @@ independente, documentar o comportamento da revisão que será empacotada.
 | `ak-sources` | `ak-onboard-source`, `ak-atomize`, `ak-commit-policy` | Ingestão de fontes novas, retomada de extração e cuidados com armazenamento e backup. |
 | `kg-maintenance` | `cm-audit-health`, `ak-audit-health`, `cm-rebuild-graph`, `ak-rebuild-graph` | Diagnóstico por bundle e reconstrução autorizada do grafo quando necessária. |
 
-- [ ] **4.1 · Levantar o contrato dos nomes atuais.** Inventariar referências em documentação,
+- [x] **4.1 · Levantar o contrato dos nomes atuais.** Inventariar referências em documentação,
   instruções, testes e superfícies do catálogo. Verificar a resolução de `$skill-name`, as
   preferências de desativação por nome e a precedência das skills do workspace e dos plugins.
   Definir a transição dos nomes antigos a partir desse levantamento. Os aliases de CLI Apps do
@@ -166,7 +168,7 @@ independente, documentar o comportamento da revisão que será empacotada.
   transição ainda não preservar esses contratos, adiar a remoção das entradas afetadas.
   [Carregador de skills](../../nanobot/agent/skills.py) ·
   [Testes de descoberta KG](../../tests/kg/test_f9_skills.py)
-- [ ] **4.2 · Consolidar os guias em sequência.** Começar por `kg-link`, centralizando a precedência
+- [x] **4.2 · Consolidar os guias em sequência.** Começar por `kg-link`, centralizando a precedência
   das relações e preservando as restrições de cada bundle. Em seguida, consolidar `cm-notes` e
   `ak-sources`, preservando a proteção contra sobrescrita em CM, a deduplicação e a retomada
   por trecho em AK e as instruções de backup dos binários. Fechar com `kg-maintenance`,
@@ -176,6 +178,42 @@ independente, documentar o comportamento da revisão que será empacotada.
   compatível para referências antigas. O escopo é a orientação empacotada. As ferramentas
   nativas, os formatos dos bundles e a skill `memory` de busca no histórico de conversas
   conservam seus contratos. [Prompt de capacidades](../../nanobot/templates/agent/capabilities.md)
+
+O inventário encontrou as referências empacotadas nos próprios guias, no
+prompt de capacidades e nos testes de descoberta e CM. O catálogo da WebUI,
+o comando `/skill` e a lista de skills no prompt usam a descoberta do
+carregador. A invocação explícita usa a mesma precedência de nomes da
+descoberta. Os guias novos descrevem a prontidão de CM e AK entregue no
+produto pelo Plano 14, inclusive o estado do grafo separado do estado do bundle.
+
+Os doze nomes anteriores continuam aceitos por `$skill-name` e carregam
+somente o fluxo correspondente do guia consolidado. Para um nome com
+override, o workspace tem precedência sobre o plugin habilitado, seguido
+pela orientação empacotada. Esse fluxo deixa de fazer parte da orientação
+consolidada mostrada ao agente. Os nomes em `agents.defaults.disabledSkills`
+continuam valendo. Um nome antigo desativa apenas seu fluxo. O nome
+consolidado desativa o guia empacotado inteiro. Com desativação parcial, o
+prompt inclui diretamente os fluxos habilitados. Os aliases dos CLI Apps
+mantêm o vínculo de desativação com o nome canônico. A configuração e as
+instruções do workspace são reaproveitadas sem migração.
+[Skills na WebUI](../use/webui.md#skills) ·
+[Preferências de desativação](../configure/configuration.md#disabled-skills)
+
+Passaram 232 testes de KG, descoberta, plugins, comando, CLI Apps e API,
+com dois skips opcionais. Passaram também `ruff check .` e
+`git diff --check`. O `basedpyright` no carregador terminou sem erros
+e reproduziu o aviso da baseline sobre a resolução de `yaml`.
+
+Na imagem local `linux/amd64`, de índice
+`sha256:cc36508ce5c91d5038c22c56f61f971729b6c4cf6a802febf102b36d4c4f363d`,
+o ensaio com UID/GID 1000, raiz somente leitura e sem rede confirmou as 16
+entradas em um workspace limpo, os guias no pacote e as referências do
+prompt. Em bundles descartáveis, passaram a escrita de CM com CAS,
+a deduplicação de uma fonte AK existente, a retomada por trecho, as
+relações nos dois bundles e o diagnóstico antes e depois da reconstrução.
+O ensaio usou uma fonte AK previamente extraída. A extração de documentos
+novos requer o `markitdown` no gateway. O aceite da candidata permanece
+na Fase 5.
 
 ## Fase 5 — Aceite e evidência
 

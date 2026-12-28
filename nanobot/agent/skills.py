@@ -4,6 +4,7 @@ import json
 import os
 import re
 import shutil
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, cast
 
@@ -21,6 +22,33 @@ _STRIP_SKILL_FRONTMATTER = re.compile(
 )
 _SKILL_NAME = re.compile(r"^(?!.*--)[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$")
 _SKILL_REFERENCE = re.compile(r"(?<![\w$])\$([A-Za-z0-9_-]+)")
+_WORKFLOW_MARKER = re.compile(r"^<!-- skill: ([a-z0-9-]+) -->\n", re.MULTILINE)
+_KG_WORKFLOWS = {
+    "kg-link": ("cm-link", "ak-link"),
+    "cm-notes": ("cm-overview", "cm-notes-write", "cm-capture-session"),
+    "ak-sources": ("ak-onboard-source", "ak-atomize", "ak-commit-policy"),
+    "kg-maintenance": ("cm-audit-health", "ak-audit-health", "cm-rebuild-graph", "ak-rebuild-graph"),
+}
+
+
+@dataclass(frozen=True)
+class _Skill:
+    name: str
+    path: Path
+    source: str
+    listed: bool = True
+    workflows: tuple[str, ...] | None = None
+
+    def read(self) -> str:
+        markdown = self.path.read_text(encoding="utf-8")
+        if self.workflows is None:
+            return markdown
+        intro, *sections = _WORKFLOW_MARKER.split(markdown)
+        return intro + "\n\n".join(
+            body.strip()
+            for name, body in zip(sections[::2], sections[1::2], strict=True)
+            if name in self.workflows
+        ) + "\n"
 
 
 def parse_skill_metadata(content: str) -> dict[str, object] | None:
@@ -71,21 +99,50 @@ class SkillsLoader:
         except OSError:
             return {}
 
-    def _skill_entries_from_dir(self, base: Path, source: str, *, skip_names: set[str] | None = None) -> list[dict[str, str]]:
+    def _skill_entries_from_dir(self, base: Path, source: str) -> list[_Skill]:
         if not base.exists():
             return []
-        entries: list[dict[str, str]] = []
-        for skill_dir in base.iterdir():
-            if not skill_dir.is_dir():
-                continue
-            skill_file = skill_dir / "SKILL.md"
-            if not skill_file.exists():
-                continue
-            name = skill_dir.name
-            if skip_names is not None and name in skip_names:
-                continue
-            entries.append({"name": name, "path": str(skill_file), "source": source})
-        return entries
+        return [
+            _Skill(directory.name, directory / "SKILL.md", source)
+            for directory in base.iterdir()
+            if directory.is_dir() and (directory / "SKILL.md").exists()
+        ]
+
+    def _skills(self, aliases: dict[str, str]) -> dict[str, _Skill]:
+        from nanobot.agent.plugins import enabled_agent_plugin_skills
+
+        entries = {
+            skill.name: skill
+            for skill in self._skill_entries_from_dir(self.workspace_skills, "workspace")
+        }
+        for name, path in enabled_agent_plugin_skills(self.workspace):
+            entries.setdefault(name, _Skill(name, path, "plugin"))
+        builtins = self._skill_entries_from_dir(self.builtin_skills, "builtin")
+        for skill in builtins:
+            entries.setdefault(skill.name, skill)
+
+        disabled = set(self.disabled_skills)
+        for legacy, canonical in aliases.items():
+            if legacy in disabled or canonical in disabled:
+                disabled.update((legacy, canonical))
+
+        # Keep the old names addressable without exposing duplicate catalog entries.
+        # Exact-name overrides and disables apply before assembling a bundled guide.
+        if self.builtin_skills == BUILTIN_SKILLS_DIR:
+            for skill in builtins:
+                workflows = _KG_WORKFLOWS.get(skill.name)
+                if workflows is None or skill.name in disabled:
+                    continue
+                enabled = tuple(name for name in workflows if name not in entries and name not in disabled)
+                if entries[skill.name] is skill:
+                    if not enabled:
+                        del entries[skill.name]
+                    elif enabled != workflows:
+                        entries[skill.name] = replace(skill, workflows=enabled)
+                for name in enabled:
+                    entries[name] = replace(skill, name=name, listed=False, workflows=(name,))
+
+        return {name: skill for name, skill in entries.items() if name not in disabled}
 
     def list_skills(self, filter_unavailable: bool = True) -> list[dict[str, str]]:
         """
@@ -97,37 +154,15 @@ class SkillsLoader:
         Returns:
             List of skill info dicts with 'name', 'path', 'source'.
         """
-        from nanobot.agent.plugins import enabled_agent_plugin_skills
+        return [
+            {"name": skill.name, "path": str(skill.path), "source": skill.source}
+            for skill in self._skills(self._skill_aliases() if self.disabled_skills else {}).values()
+            if skill.listed and (not filter_unavailable or self._skill_is_available(skill))
+        ]
 
-        plugin_skills = enabled_agent_plugin_skills(self.workspace)
-        skills = self._skill_entries_from_dir(self.workspace_skills, "workspace")
-        seen_names = {entry["name"] for entry in skills}
-        for name, path in plugin_skills:
-            if name in seen_names:
-                continue
-            skills.append(
-                {
-                    "name": name,
-                    "path": str(path),
-                    "source": "plugin",
-                }
-            )
-            seen_names.add(name)
-        if self.builtin_skills and self.builtin_skills.exists():
-            skills.extend(
-                self._skill_entries_from_dir(self.builtin_skills, "builtin", skip_names=seen_names)
-            )
-
-        if self.disabled_skills:
-            disabled = set(self.disabled_skills)
-            for legacy, canonical in self._skill_aliases().items():
-                if legacy in disabled or canonical in disabled:
-                    disabled.update((legacy, canonical))
-            skills = [s for s in skills if s["name"] not in disabled]
-
-        if filter_unavailable:
-            return [skill for skill in skills if self._check_requirements(self._get_skill_meta(skill["name"]))]
-        return skills
+    def _skill_is_available(self, skill: _Skill) -> bool:
+        metadata = parse_skill_metadata(skill.read()) or {}
+        return self._check_requirements(self._parse_nanobot_metadata(metadata.get("metadata")))
 
     def load_skill(self, name: str) -> str | None:
         """
@@ -139,11 +174,10 @@ class SkillsLoader:
         Returns:
             Skill content or None if not found.
         """
-        skills = self.list_skills(filter_unavailable=False)
-        available = {skill["name"] for skill in skills}
-        resolved = name if name in available else self._skill_aliases().get(name, name)
-        entry = next((skill for skill in skills if skill["name"] == resolved), None)
-        return Path(entry["path"]).read_text(encoding="utf-8") if entry else None
+        aliases = self._skill_aliases()
+        skills = self._skills(aliases)
+        skill = skills.get(name) or skills.get(aliases.get(name, ""))
+        return skill.read() if skill else None
 
     def load_skills_for_context(self, skill_names: list[str]) -> str:
         """
@@ -166,17 +200,16 @@ class SkillsLoader:
         """Resolve ``$skill-name`` references to enabled, available skills."""
         if not text:
             return []
-        available = {
-            entry["name"]
-            for entry in self.list_skills(filter_unavailable=True)
-        }
         aliases = self._skill_aliases()
+        skills = self._skills(aliases)
         invoked: list[str] = []
         for match in _SKILL_REFERENCE.finditer(text):
             requested = match.group(1)
-            name = requested if requested in available else aliases.get(requested, requested)
-            if name in available and name not in invoked:
-                invoked.append(name)
+            for name in (requested, aliases.get(requested, "")):
+                if (skill := skills.get(name)) and self._skill_is_available(skill):
+                    if name not in invoked:
+                        invoked.append(name)
+                    break
         return invoked
 
     def build_explicit_skill_runtime_context(
@@ -220,7 +253,7 @@ class SkillsLoader:
         Returns:
             Markdown-formatted skills summary.
         """
-        all_skills = self.list_skills(filter_unavailable=False)
+        all_skills = self._skills(self._skill_aliases() if self.disabled_skills else {}).values()
         if not all_skills:
             return ""
 
@@ -228,6 +261,7 @@ class SkillsLoader:
         project_workspace = (workspace or self.workspace).expanduser().resolve()
         use_relative_roots = project_workspace == agent_workspace
         sections: list[str] = []
+        workflow_guidance: list[str] = []
         groups = (
             ("Workspace skills", "workspace", self.workspace_skills),
             ("Agent Plugin skills", "plugin", self.workspace / "plugins"),
@@ -237,7 +271,7 @@ class SkillsLoader:
             entries = [
                 entry
                 for entry in all_skills
-                if entry["source"] == source and (not exclude or entry["name"] not in exclude)
+                if entry.listed and entry.source == source and (not exclude or entry.name not in exclude)
             ]
             if not entries:
                 continue
@@ -249,18 +283,26 @@ class SkillsLoader:
                 display_root = resolved_root
             lines = [f"### {label} (`{display_root}`)"]
             for entry in entries:
-                skill_name = entry["name"]
-                meta = self._get_skill_meta(skill_name)
+                skill_name = entry.name
+                markdown = entry.read()
+                metadata = parse_skill_metadata(markdown) or {}
+                meta = self._parse_nanobot_metadata(metadata.get("metadata"))
                 available = self._check_requirements(meta)
-                desc = self.get_skill_description(skill_name)
+                description = metadata.get("description")
+                desc = description if isinstance(description, str) and description else skill_name
                 suffix = ""
                 if not available:
                     missing = self._get_missing_requirements(meta)
                     suffix = f" (unavailable: {missing})" if missing else " (unavailable)"
-                relative_path = Path(entry["path"]).relative_to(root).as_posix()
+                if entry.workflows is not None:
+                    # Reading the entire on-disk guide would reintroduce omitted workflows.
+                    lines.append(f"- **{skill_name}** — {desc} (guidance below)")
+                    workflow_guidance.append(f"### Skill: {skill_name}\n\n{self._strip_frontmatter(markdown)}")
+                    continue
+                relative_path = entry.path.relative_to(root).as_posix()
                 lines.append(f"- **{skill_name}** — {desc}{suffix}  `{relative_path}`")
             sections.append("\n".join(lines))
-        return "\n\n".join(sections)
+        return "\n\n".join([*sections, *workflow_guidance])
 
     @staticmethod
     def _requirement_lists(skill_meta: dict[str, Any]) -> tuple[list[str], list[str]]:
