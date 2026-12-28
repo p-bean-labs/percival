@@ -1,0 +1,351 @@
+# Percival 19 — Instalar o agente e os MCPs em um único fluxo
+
+**Data** 2026-12-28 · **Estado** planejado · **Alvos** Linux x86-64 primeiro, macOS Apple Silicon e Windows 11 x64 com Docker Desktop
+
+O comando oficial instala o agente, o broker, Notes, Khan Calendar, AgentMail e Deep Research.
+A mesma operação baixa e verifica as seis imagens no Docker Hub e provisiona as integrações
+no Percival. O cliente pode começar sem credenciais de terceiros. Ao final, Notes e Khan estão
+prontos, e AgentMail e Deep Research estão instalados e aguardam configuração. A configuração
+posterior acontece no fluxo do [Plano 20](20-2026-12-28-percival-skill-configuracao-mcps.md).
+
+Este plano amplia o instalador do Plano 10 e o Plano 02 da IaC. O Plano 18 confere primeiro
+a execução dos quatro planos individuais e entrega os pins validados, a matriz compatível do
+Engine e o contrato do gestor. A IaC mantém scripts, bundle, Compose e lifecycle do deployment.
+O Percival mantém estado e operações dos MCPs. Linux x86-64 é a referência inicial.
+A IaC gera os assets e `positronic-apps` hospeda e atesta o bundle. Os assets Bash e PowerShell
+seguem o mesmo contrato de preparação de dependências. Os quatro MCPs da release são instalados
+pelo conjunto fixado no bundle. A descoberta pelo catálogo segue o fluxo próprio do Plano 3
+da IaC. A candidata para macOS e Windows será ensaiada do host limpo até o primeiro acesso e a gestão dos MCPs na
+mesma rodada de homologação de cada sistema. Suporte é registrado por perfil comprovado.
+[Conferência inicial do Plano 18](18-2026-12-28-percival-runtime-mcps-incluidos.md#fase-1--verificar-a-execução-e-o-alinhamento-dos-planos-individuais)
+· [Plano 10](closed/10-2026-12-11-percival-user-machine-install.md) · [Plano 02 da IaC](../../../positronic-bean-IaC/docs/plans/02-percival-instalacao-maquina-usuario.md)
+· [Tarefa recorrente do instalador](recurring-tasks/ATUALIZAR_INSTALADOR_PERCIVAL.md)
+· [Relatório da implementação atual](../reports/2026-12-28-instalador-percival.md)
+
+## Fase 1 — Bundle e aquisição
+
+- [ ] **1.1 · Versionar o contrato da composição.** Estender o bundle atestado com o conjunto
+  exato da release. Registrar versão da distribuição, revisões, referência OCI e plataforma do
+  core e do broker, e ID estável, repositório, versão, digest OCI e plataforma de cada MCP
+  com base nas fichas validadas na fase 1 do Plano 18. Incluir o perfil operacional exato
+  de cada app e a referência à matriz de host/daemon vinculada à release.
+  Identificar a composição inteira por seu manifesto verificado. Validar IDs únicos, conjunto
+  completo, referências fixadas, plataformas, arquivos e revisão da receita. Manter a leitura
+  e a recuperação de bundles e registros anteriores compatíveis. As imagens do gateway e da CLI
+  continuam compartilhando a mesma referência de core. [Contrato atual do bundle](../../../positronic-bean-IaC/docs/deployment-bundle-v2.md)
+- [ ] **1.2 · Reusar o bootstrap de confiança.** Conferir o hash do script e a atestação do bundle
+  pelo fluxo atual. Validar a composição e a compatibilidade do Engine antes do pull e de
+  alterar o estado do Percival. A preparação do host segue a fase 5. Python e `gh` permitem
+  executar a verificação e o Docker é preparado após o bundle ser autenticado, antes do pull.
+  O instalador declara os quatro MCPs incluídos no mesmo fluxo de autorização da
+  instalação. O gerador e `--inspect` devem usar esse contrato, com `--inspect` permanecendo
+  somente leitura. [Bootstrap](../../../positronic-bean-IaC/scripts/install_bootstrap.py) ·
+  [Preflight](../../../positronic-bean-IaC/scripts/preflight.py)
+- [ ] **1.3 · Baixar os artefatos no Engine selecionado.** Aplicar o pull anônimo por digest e
+  plataforma do core ao broker e aos quatro apps. Conferir identidade e plataforma também se o
+  artefato já estiver presente. Mostrar o progresso por imagem. Interromper antes de alterar a
+  geração ativa se houver digest divergente, imagem ausente ou falha de acesso persistente.
+  Registrar o erro acionável e permitir que a reexecução reaproveite imagens já conferidas.
+  [Aquisição atual](../../../positronic-bean-IaC/scripts/distribution_compose.py:587)
+
+## Fase 2 — Ativação e resultado da instalação
+
+- [ ] **2.1 · Renderizar o Compose.** Incluir gateway e broker com referências imutáveis, socket
+  exclusivo do broker, canal autenticado em loopback e mounts mínimos. Provisionar e verificar
+  o token no contexto efetivo de UID/GID dos dois serviços. Vincular a identidade do broker,
+  o projeto e o Engine ao registro da instalação. Preservar os contratos atuais de WebUI, TUI,
+  `Work`, autenticação e KG. Os containers dos quatro apps são criados pelo gestor.
+  [Receita atual](../../../positronic-bean-IaC/scripts/distribution_compose.py) ·
+  [Diagnóstico do token](15-2026-12-27-percival-diagnostico-broker-mcp-docker.md)
+- [ ] **2.2 · Integrar a operação do gestor.** Entregar a composição verificada em entrada somente
+  leitura e protegida contra escrita da sessão do agente. Vincular o pedido à instalação e à
+  autorização do bootstrap. Reusar a exclusão de escritores da etapa protegida e a operação
+  tipada do Plano 18. O gateway permanece escritor da configuração quando ativo. Preparar
+  dados novos de Notes e Khan somente para instalações elegíveis, em caminhos dedicados e com
+  acesso para os UIDs esperados. Criar a raiz dedicada de relatórios do Deep Research quando
+  o gestor preparar a primeira ativação. Em upgrade, respeitar instâncias e escolhas existentes e
+  apresentar conflitos de ID ou de ownership para resolução explícita. Em upgrade de schema 1,
+  consultar o estado e pedir autorização para a migração na confirmação da instalação quando
+  já for possível identificar a revisão. Caso a revisão só seja conhecida depois, pedir a
+  confirmação no passo de migração, antes de alterar o estado. Uma confirmação aplicável pode
+  ser reusada na retomada. Sem autorização, preservar a geração anterior.
+- [ ] **2.3 · Consolidar a geração e informar o estado.** Exigir gateway e broker operacionais,
+  as quatro imagens verificadas e um resultado do gestor para os quatro IDs. Em instalação
+  limpa, Notes e Khan só aparecem **Pronto** após teste de protocolo e chamada segura.
+  AgentMail e Deep Research sem credenciais devem aparecer **Aguardando configuração**.
+  Um servidor instalado que falhe em ativação aparece **Com problema**, com motivo e próxima
+  ação. Imagem ausente, registro incompleto ou falha de prontidão de Notes ou Khan quando
+  deveriam iniciar impedem marcar a geração como concluída. Reusar a recuperação da fase 3.
+  Na atualização, respeitar desativações e pendências existentes. Se um serviço antes pronto
+  falhar na troca, distinguir uma regressão do candidato de indisponibilidade externa e
+  registrar a condição real. Aplicar a política de recuperação antes de substituir o último
+  registro saudável quando a troca falhar. A saída guiada e a saída estruturada mostram o
+  resultado da operação e os estados dos MCPs, com acesso à configuração do Plano 20. [Etapa protegida](../../../positronic-bean-IaC/scripts/installation_record.py)
+
+## Fase 3 — Reexecução, atualização e recuperação
+
+- [ ] **3.1 · Reconciliar pela composição completa.** Adotar a identidade da composição em
+  seleção da geração, registro saudável, tentativa e decisões de atualização e recuperação.
+  Reconhecer uma composição que muda apenas o broker ou um MCP, mesmo com o digest do core
+  idêntico. Registrar o hash do asset do instalador separadamente para que uma troca apenas
+  de bootstrap continue rastreável sem recriar uma geração de runtime idêntica. A reexecução do mesmo comando retoma uma falha parcial sem duplicar
+  containers ou apagar dados. Uma composição já aplicada preserva digests ativos, credenciais,
+  diretórios escolhidos e desativações. O `deployment.lock` identifica a composição de release;
+  o gestor mantém a configuração ativa de cada MCP e gera sua projeção de capacidades.
+  [Registro de deployment](../../../positronic-bean-IaC/scripts/deployment_lock.py) ·
+  [Reconciliação atual](../../../positronic-bean-IaC/scripts/installation_record.py:1757)
+- [ ] **3.2 · Coordenar os escritores no upgrade.** Classificar a troca por componente e por
+  contrato de dados. Usar o gestor para interromper e retomar seus MCPs e a IaC para a troca do
+  gateway e do broker. Se houver mudança de dados, parar os escritores envolvidos e verificar
+  o backup correspondente antes da migração. Exercitar interrupção entre o commit de um app e
+  a consolidação da geração. Reconciliar o journal antes de retomar. Exigir preservação do vault,
+  do calendário, dos relatórios e dos arquivos privados em cada ação aplicável.
+- [ ] **3.3 · Recuperar com a geração preservada.** Manter receita, composição e imagens anteriores
+  para recuperação sem novo pull. Separar retorno de imagem e restauração de dados por app.
+  Exercitar retorno ao último conjunto aceito, incluindo o upgrade a partir do perfil público
+  anterior sem sidecar. Tratar versão de estado incompatível ou identidade ambígua como recusa
+  diagnosticável com os dados preservados. [Recuperação atual](../../../positronic-bean-IaC/scripts/recovery.py)
+
+## Fase 4 — Experiência guiada no terminal e primeiro acesso
+
+### O que a sessão atual mostrou
+
+A sessão da `v0.2.5` fornecida por Bill é uma **retomada**, identificada por `outcome=resume`
+e `verdict=resumable`. O instalador confirmou a operação, encontrou os dados, configurou a senha
+e iniciou o gateway. Na apresentação, `stage=state` aparece duas vezes e os eventos da reconciliação
+ocupam mais espaço que a informação de que a instalação foi retomada. O bootstrap imprime a
+narrativa e os eventos `percival-install:` no mesmo fluxo, e a etapa protegida e o launcher
+também emitem suas próprias linhas. O cabeçalho mostra a versão de distribuição `0.2.5`, enquanto
+`product_version=0.2.3` vem do contrato da imagem da sessão. Os dois números respondem a perguntas
+diferentes e aparecem sem essa explicação. [Asset v0.2.5](../../../positronic-apps/releases/v0.2.5/install-percival.sh)
+· [Bootstrap](../../../positronic-bean-IaC/scripts/install_bootstrap.py:407)
+· [Reconciliação](../../../positronic-bean-IaC/scripts/installation_record.py:1795)
+
+A senha muda para inglês porque o produto conduz `auth init`. A orientação de `PATH` aparece em
+inglês no launcher e em português no resumo. A quebra automática de texto do resumo divide o
+próprio caminho que o usuário deve copiar. A mensagem final do cliente para reconectar e usar
+`/sessions` é emitida ao sair ou se desconectar da TUI instalada. A sessão fornecida mostra essa
+mensagem e a volta ao shell. O trecho disponível é insuficiente para determinar como a TUI foi
+encerrada ou comprovar uma falha de inicialização. [Senha](../../nanobot/cli/auth.py:54)
+· [Launcher](../../../positronic-bean-IaC/scripts/installed_client.py:265)
+· [Quebra de linhas](../../../positronic-bean-IaC/scripts/install_bootstrap.py:318)
+· [Saída da TUI](../../tui/src/index.ts:92)
+
+### Implementação
+
+- [ ] **4.1 · Mostrar o que será instalado em uma confirmação.** Abrir com o nome Percival,
+  operação em linguagem natural, versão da distribuição e caminhos efetivos de dados e projetos
+  em linhas próprias. Acrescentar o resumo das dependências detectadas na fase 5. Nomear as
+  quatro integrações e explicar que a instalação baixa o agente,
+  o serviço auxiliar do Docker e as quatro imagens pelo Docker Hub. Avisar que a senha da instância
+  pode ser solicitada no terminal e que credenciais dos serviços externos serão configuradas
+  depois, pela WebUI. Manter uma única confirmação guiada, com Enter para cancelar, sem prompts
+  por MCP. Mostrar **Retomando instalação** só após confirmar a reconciliação. Usar a identidade
+  da composição e as versões internas para diagnóstico. [Confirmação atual](../../../positronic-bean-IaC/scripts/install_bootstrap.py:454)
+- [ ] **4.2 · Dar ritmo e hierarquia à saída.** Usar um cabeçalho, espaço entre blocos e quatro
+  etapas com nome e resultado visível. A ordem de leitura é **Preparar dependências e verificar o pacote**,
+  **Obter imagens do Docker Hub**, **Preparar dados e acesso** e **Iniciar e verificar o Percival**.
+  Mostrar uma linha por imagem, com nome e resultado do download ou do reaproveitamento verificado.
+  Durante operações longas, indicar o item em andamento e o tempo decorrido ou a contagem de
+  imagens verificadas. Usar animação discreta apenas em terminal compatível e pausá-la durante
+  a leitura da senha. Manter linhas estáticas e marcadores textuais em `TERM=dumb`, sem cor em
+  `NO_COLOR` e apresentação legível em terminal estreito, sem depender de Unicode. Marcar etapas
+  concluídas a partir do resultado real, inclusive quando uma etapa foi retomada. Reusar o
+  bootstrap Python dos dois assets e a biblioteca padrão para as etapas após selecionar o
+  interpretador. A apresentação anterior ao Python fica nos pontos de entrada da fase 5,
+  com idioma, confirmação e formato compartilhados. [Bootstrap compartilhado](../../../positronic-bean-IaC/docs/install-entry-assets.md)
+  · [Aquisição por digest](../../../positronic-bean-IaC/scripts/distribution_compose.py:587)
+- [ ] **4.3 · Apresentar retomadas e falhas pelo que o usuário pode fazer.** Alimentar a saída
+  guiada com eventos tipados da aquisição, da etapa protegida e do launcher. Resumir a decisão da
+  reconciliação uma vez, com o ponto de retomada e os dados preservados quando comprovados. Em
+  falha, informar a etapa, o componente afetado, o que chegou a ser ativado e a ação aplicável.
+  Quando a retomada for segura, mostrar o comando do asset de entrada, com argumentos públicos
+  reusáveis e escapados para o shell. Expor os detalhes por uma opção explícita de diagnóstico
+  e reusar o log privado onde já existir. Aplicar redação em ambas as saídas. Conservar o contrato
+  de campos, canais e códigos de saída de `--non-interactive` e `--inspect`, testar consumidores
+  de saída estruturada e manter a inspeção somente leitura. Publicar os resultados dos MCPs pela extensão compatível
+  definida na fase 2, com cobertura dos consumidores atuais. [Resultados atuais](../../../positronic-bean-IaC/scripts/install_bootstrap.py:411)
+  · [Log privado](../../../positronic-bean-IaC/scripts/deployment_lock.py:675)
+- [ ] **4.4 · Manter a senha e o primeiro acesso no mesmo idioma.** Propagar o idioma selecionado
+  pelo instalador à apresentação de `auth init` e do cliente instalado, cobrindo português,
+  inglês e espanhol. Explicar no momento do prompt que é a senha usada no navegador e no terminal
+  e que a digitação fica oculta. Manter a leitura no componente de autenticação com TTY, sem
+  transferir a senha ao bootstrap. Se o verificador estiver utilizável, informar que a senha existente
+  foi mantida e seguir sem pedi-la nessa etapa. Se faltar TTY ou a credencial estiver inutilizável,
+  apresentar a ação correspondente à condição. Na abertura da TUI, distinguir erro de login, conexão
+  indisponível, falha de inicialização e saída normal. Mencionar `/sessions` como orientação para
+  retomar uma conversa ao reabrir a TUI. [Etapa de credencial](../../../positronic-bean-IaC/scripts/credential.py)
+  · [Login da TUI](../../tui/src/client/instance-login.ts:54)
+- [ ] **4.5 · Encerrar com um resumo acionável.** Exibir o estado do Percival e uma linha por MCP,
+  a partir do resultado do gestor na fase 2. Informar que os serviços pendentes podem ser configurados
+  no gerenciador da WebUI mesmo antes de escolher um provedor de modelo. Apresentar o comando de
+  terminal e o endereço do navegador em linhas copiáveis. Oferecer `percival` quando o `PATH`
+  resolver o launcher desta instalação, e o caminho integral escapado quando estiver fora do `PATH`
+  ou houver outro executável com o mesmo nome. Dar a orientação de `PATH` uma vez, sem editar
+  o perfil do shell. Se o launcher estiver indisponível, apontar o acesso pela WebUI e como tentar
+  concluir a instalação do cliente. Explicar que o endereço abre na máquina que executa o serviço
+  e orientar túnel SSH quando o navegador estiver em outra máquina. Vincular o próximo passo ao
+  [Plano 20](20-2026-12-28-percival-skill-configuracao-mcps.md#fase-1--estado-e-configuração-na-webui).
+
+Exemplo do rodapé em uma instalação limpa com o launcher fora do `PATH`.
+
+```text
+[OK] Percival em execução
+
+Integrações incluídas
+  Notes            Pronto
+  Khan Calendar    Pronto
+  AgentMail        Aguardando configuração
+  Deep Research    Aguardando configuração
+
+Abrir no navegador da máquina onde o Percival foi instalado
+  http://127.0.0.1:8765
+  Para configurar as integrações pendentes, abra a área MCP na WebUI.
+
+Abrir no terminal
+  "$HOME/.local/bin/percival"
+  Para usar só percival, adicione "$HOME/.local/bin" ao PATH do seu shell.
+```
+
+- [ ] **4.6 · Exercitar a experiência no terminal real.** Usar os testes dos assets, da etapa de
+  credencial, do launcher e da TUI com PTY. Cobrir instalação limpa, cancelamento antes do download,
+  reaproveitamento das imagens, retomada após falha no pull de um MCP, falha de ativação, senha nova
+  e preservada, terminal estreito, idioma PT/EN/ES, modo sem cor e execução sem TTY. Verificar que
+  comandos com espaços e URLs continuam copiáveis, que a tela não mostra marcadores de diagnóstico
+  no modo guiado padrão e que a saída de automação continua consumível. No caso de primeiro acesso,
+  verificar a abertura da TUI após o login e o retorno esperado ao shell nos alvos com cliente
+  publicado. Em cada alvo, verificar o acesso à área MCP na WebUI sem provedor de modelo. Usar a
+  transcrição redigida da sessão da fase 9 como evidência do fluxo completo.
+  [Testes da IaC](../../../positronic-bean-IaC/tests/test_install_assets.py)
+  · [Testes PTY da TUI](../../nanobot/channels/websocket/tests/test_installed_tui_pty.py)
+
+## Fase 5 — Preparação de dependências no instalador
+
+- [ ] **5.1 · Preparar o ponto de entrada que funciona sem Python.** Alterar os templates Bash
+  e PowerShell e regenerar os assets pela IaC. Detectar SO, arquitetura, Python utilizável,
+  capacidade do `gh` e presença de Docker e Compose antes de propor alterações. Se o script
+  tiver sido baixado pelo navegador, aceitar o mesmo fluxo a partir do arquivo local. Documentar
+  no guia como baixar e conferir o hash do asset antes de executá-lo, incluindo a alternativa
+  ao `curl`. Antes de propor alterações, validar `PERCIVAL_PYTHON` quando definido e orientar
+  a correção de um override inválido. Revalidar e selecionar o interpretador depois da
+  preparação. O ponto de entrada transfere ao bootstrap a decisão daquela execução e evita
+  pedir a mesma confirmação outra vez. [Templates](../../../positronic-bean-IaC/scripts/templates)
+  · [Gerador](../../../positronic-bean-IaC/scripts/build_install_assets.py)
+- [ ] **5.2 · Apresentar e aplicar a preparação em ordem.** Na confirmação da fase 4, mostrar
+  o que já atende, os componentes que serão instalados, a origem dos pacotes e onde pode haver
+  elevação. Após o consentimento, preparar Python e `gh` para executar o verificador. Em seguida,
+  verificar a atestação e a composição da release. Só então instalar ou iniciar o Docker quando
+  necessário, usando a matriz do Plano 18, e revalidar acesso com o usuário do Percival. Dividir
+  o preflight atual para que a verificação de procedência possa rodar antes da preparação do
+  Engine. Usar repositórios de pacotes assinados ou artefatos oficiais de versão fixada com
+  assinatura ou digest esperado obtido de fonte confiável. Conferir no `gh` a capacidade de
+  executar `gh attestation verify` com `--bundle` e `--signer-workflow`, preservando o
+  fluxo atual de verificação do bundle público e a política para repositório e signatário.
+  [Política de procedência](../../../positronic-bean-IaC/docs/decisions/2026-10-30-iac-a011-bundle-provenance.md)
+  · [Verificação no GitHub CLI](https://cli.github.com/manual/gh_attestation_verify)
+- [ ] **5.3 · Manter a preparação retomável e limitada.** Elevar apenas as operações nativas que
+  precisarem de privilégio. Caso o usuário cancele a elevação, haja conflito de pacotes, falte
+  permissão ou seja necessário reiniciar ou abrir nova sessão, indicar o que já foi preparado
+  e exibir o comando do mesmo asset para retomar. Na reexecução, redetectar o estado do host e
+  reaproveitar componentes válidos. Preservar instalações existentes, contextos Docker e dados.
+  Manter `--inspect` somente leitura e o contrato de `--non-interactive` sem instalações ou
+  solicitações de elevação implícitas. Testar essas invariantes com gerenciadores de pacotes
+  simulados antes de ensaiar a mutação em hosts descartáveis.
+
+## Fase 6 — Dependências no Linux x86-64
+
+- [ ] **6.1 · Implementar a preparação por APT.** Usar Ubuntu 24.04 LTS x86-64 como primeiro
+  candidato para o provisionamento automático. Detectar distribuição e versão por `/etc/os-release`
+  e arquitetura pelo host. Instalar Python compatível e `gh` por fontes assinadas aplicáveis.
+  Para o Docker ausente, habilitar a fonte oficial com chave vinculada àquela origem e instalar
+  Engine, CLI e plugin Compose na combinação qualificada. Resolver conflitos de pacotes e
+  versões incompatíveis como diagnóstico antes de executar alterações. Em distribuições fora
+  da matriz de provisionamento, preservar a instalação do Percival com dependências já válidas
+  ou indicar o preparo manual. [Instalação do Engine por APT](https://docs.docker.com/engine/install/ubuntu/)
+  · [Pacotes do GitHub CLI](https://github.com/cli/cli/blob/trunk/docs/install_linux.md)
+- [ ] **6.2 · Validar acesso ao daemon como usuário do Percival.** Distinguir serviço parado,
+  contexto incompatível e falta de permissão. Obter consentimento explícito se for necessário
+  adicionar a conta ao grupo `docker`, que concede privilégios equivalentes a root. Ensaiar a
+  retomada em nova sessão quando a associação de grupo exigir. Fazer `docker info`, a validação
+  do Compose e a instalação do Percival sob a conta original, incluindo a escrita efetiva em
+  `~/.percival`, `~/Work` e nos diretórios dos MCPs. Exercitar host limpo, Engine já válido e
+  a recusa de substituir um Engine em uso fora da matriz. [Acesso ao socket no Linux](https://docs.docker.com/engine/install/linux-postinstall/)
+
+## Fase 7 — Dependências no macOS Apple Silicon
+
+- [ ] **7.1 · Implementar a preparação no asset Bash.** Detectar Apple Silicon e a versão do
+  macOS, resolver Python compatível e `gh` no host e tratar o caso de `python3` resolver para um
+  shim incapaz de rodar. Quando faltarem, preparar o instalador oficial do Python e um artefato
+  oficial e verificado do `gh` para o host. Disponibilizar esse percurso em um Mac sem Homebrew.
+  Revalidar os executáveis mesmo quando ainda estiverem fora do `PATH` da sessão atual.
+  [Python no macOS](https://docs.python.org/3/using/mac.html) · [Distribuição do GitHub CLI](https://github.com/cli/cli#installation)
+- [ ] **7.2 · Integrar a instalação e a abertura do Docker Desktop.** Ao detectar que o Desktop
+  está ausente, baixar o instalador oficial da arquitetura e versão qualificadas, verificá-lo
+  e iniciar a instalação suportada pela Docker. Preservar o aceite de termos e as decisões de
+  compartilhamento para o usuário no próprio Docker Desktop. Se já estiver instalado e parado,
+  iniciar o aplicativo com o consentimento do fluxo. Aguardar prontidão por tempo limitado ou
+  orientar a retomada, sem trocar o contexto global para forçar a seleção. Provar o bind dos
+  caminhos reais do perfil do usuário, inclusive com espaços, e o suporte às seis imagens pelo
+  perfil de execução escolhido no Plano 18. [Docker Desktop no macOS](https://docs.docker.com/desktop/setup/install/mac-install/)
+  · [Runtime em Docker Desktop](18-2026-12-28-percival-runtime-mcps-incluidos.md#fase-5--qualificar-o-runtime-em-docker-desktop)
+
+## Fase 8 — Dependências no Windows 11 x64
+
+- [ ] **8.1 · Implementar a preparação no asset PowerShell.** Usar o ponto de entrada nativo
+  com as versões de PowerShell declaradas na matriz e preservar as políticas locais de
+  execução. Obter Python e `gh` por instaladores oficiais verificados, usando os modos por
+  usuário quando o fornecedor os suportar. Redetectar `py` e `python` no perfil original após
+  a instalação e distinguir alias da Microsoft Store de um interpretador válido. Exercitar
+  o acesso sem gerenciador de pacotes adicional, perfis com espaços no caminho e a orientação
+  quando a política do host impedir a execução do asset baixado.
+  [Python no Windows](https://docs.python.org/3/using/windows.html) · [Distribuição do GitHub CLI](https://github.com/cli/cli#installation)
+- [ ] **8.2 · Preparar o backend e o Docker Desktop.** Detectar disponibilidade de virtualização
+  e do WSL 2 no host. Quando o backend precisar de habilitação ou atualização, executar o
+  percurso suportado com autorização e indicar eventual reinício. Retomar pelo mesmo asset
+  após o login. Baixar, verificar e iniciar o instalador oficial do Docker Desktop quando
+  ausente, com o aceite de termos pelo usuário. Aguardar o Engine local com containers Linux
+  e distinguir daemon indisponível, backend inadequado e permissão insuficiente. O script
+  continua no PowerShell do Windows. Exercitar o named pipe, o compartilhamento dos caminhos
+  do host, a ACL dos temporários e o loopback do gateway.
+  [WSL 2 no Windows](https://learn.microsoft.com/en-us/windows/wsl/install)
+  · [Docker Desktop no Windows](https://docs.docker.com/desktop/setup/install/windows-install/)
+
+## Fase 9 — Homologação por sistema
+
+- [ ] Gerar os instaladores pelos scripts da IaC. Validar bundle/atestação, `--inspect`, receita,
+  pull e integridade das seis imagens. Exercitar bundle alterado, falha de pull parcial, Engine
+  incompatível e ausência de broker válido. Confirmar que a instalação pode ser retomada e que
+  o estado anterior permanece utilizável quando a falha ocorre antes da ativação.
+- [ ] **Percurso de host limpo nos três sistemas.** Na mesma rodada por alvo, registrar o hash
+  do asset daquela plataforma e o hash do bundle da candidata usados desde o download até o
+  primeiro acesso. Identificar as duas gerações usadas na atualização e recuperação. Começar fora dos
+  checkouts, com conta comum, sem Docker Desktop ou Engine preparado e com Python e `gh`
+  ausentes ou incompatíveis segundo as condições da plataforma. Exercitar a ação nativa e a
+  retomada se houver troca de sessão ou reinício. Confirmar que uma reexecução reaproveita as
+  dependências sem reinstalá-las. Registrar a fronteira entre a preparação nativa do Docker
+  e a primeira operação de pull do Percival para comprovar que o bundle já estava verificado.
+  Para macOS e Windows, exigir Docker Desktop local do perfil
+  ensaiado. Usar fixtures de CI para recusas e caminhos que elas conseguem reproduzir, mantendo
+  o aceite de Desktop ligado à sessão real do host.
+  [Matriz de referência da IaC](../../../positronic-bean-IaC/docs/plans/02-percival-instalacao-maquina-usuario.md#matriz-de-qualificação-e-acesso)
+- [ ] **Percurso de uso na mesma candidata.** Após preparar o host, verificar a atestação, o pull
+  anônimo das seis imagens e o startup do gateway e do broker. Fazer login, usar a WebUI sem
+  provedor de modelo e abrir o launcher quando a candidata fornecer cliente para o alvo. Confirmar
+  Notes e Khan prontos, AgentMail e Deep Research pendentes sem credenciais e a skill disponível.
+  Com fixtures e credenciais de teste aplicáveis, verificar configuração, chamadas seguras,
+  desativação e reativação. Reiniciar o daemon ou Desktop, reexecutar o instalador e provar
+  persistência e a desativação mantida após reexecução/upgrade. Exercitar atualização e
+  recuperação na mesma rodada, com a última geração compatível disponível para o alvo.
+  Cobrir também uma alteração isolada de digest MCP para demonstrar a identidade da
+  composição. Reusar essa prova em outros alvos quando ela independer do host e as
+  revisões e o contrato forem os mesmos. No primeiro suporte sem
+  release anterior daquele perfil, usar duas gerações compatíveis identificadas para o ensaio
+  de troca e recuperação. [Runtime do Plano 18](18-2026-12-28-percival-runtime-mcps-incluidos.md#fase-5--qualificar-o-runtime-em-docker-desktop)
+  · [Aceite do Plano 20](20-2026-12-28-percival-skill-configuracao-mcps.md#fase-3--aceite-pelo-fluxo-real-do-cliente)
+- [ ] Na versão autorizada por Bill, verificar os assets públicos, a atestação e o pull anônimo
+  dos digests publicados. Exercitar o comando público e reusar a prova da sessão quando a
+  identidade dos bytes e do perfil estiver preservada. Registrar na ficha canônica da IaC os
+  resultados por sistema, versão do SO, shell, arquitetura, dependências, Engine, Compose,
+  versão e backend do Desktop, digests, transcrição redigida e limites observados. Compartilhar
+  a evidência com os Planos 18 e 20. Atualizar README, instruções geradas e tarefa recorrente
+  conforme o estado de cada alvo. [Ficha da IaC](../../../positronic-bean-IaC/docs/plans/02-percival-instalacao-maquina-usuario.md#aceite-e-registro-por-release)
