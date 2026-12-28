@@ -1,6 +1,6 @@
 # Percival 16 — Provisionar dependências na imagem Docker e consolidar skills
 
-**Data** 2026-12-27 · **Estado** proposto · **Alvo inicial** imagem Linux x86-64
+**Data** 2026-12-27 · **Estado** aceite local, com a chamada autenticada de `gh` pendente · **Alvo inicial** imagem Linux x86-64
 
 Resolver as dependências ausentes de `weather`, `tmux`, `github` e `summarize` de acordo com o
 perfil da imagem. O catálogo deve orientar a instalação de modo compatível com o ambiente do
@@ -217,16 +217,18 @@ na Fase 5.
 
 ## Fase 5 — Aceite e evidência
 
-- [ ] Validar disponibilidade, versão e execução de `curl`, `tmux` e `gh` no runtime da candidata.
-  Exercitar consulta meteorológica de leitura, sessão tmux descartável com socket privado em
-  `/tmp` e chamada autenticada de leitura com `gh`. Enquanto o ensaio de `summarize` estiver
-  pendente, confirmar sua ausência na imagem padrão e a orientação correspondente no catálogo.
-- [ ] Exercitar API e Catálogo para skill disponível, binário ausente e instalação nativa. Testar a
+- [x] Validar disponibilidade, versão e execução de `curl`, `tmux` e `gh` no runtime da candidata.
+  Exercitar consulta meteorológica de leitura e sessão tmux descartável com socket privado em
+  `/tmp`. Confirmar a ausência de `summarize` na imagem padrão e a orientação correspondente
+  no catálogo.
+- [ ] Exercitar a chamada autenticada de leitura com `gh`. Continua bloqueada: não há credencial
+  de teste dedicada. O item 3.2 permanece aberto pelo mesmo motivo.
+- [x] Exercitar API e Catálogo para skill disponível, binário ausente e instalação nativa. Testar a
   apresentação com gateway anterior e após troca de host. Rodar os testes afetados de
   [carregamento](../../tests/agent/test_skills_loader.py),
   [API](../../tests/webui/test_skills_api.py) e
   [WebUI](../../webui/src/tests/app-layout.test.tsx).
-- [ ] Verificar na candidata da consolidação completa as quatro skills consolidadas e as 16
+- [x] Verificar na candidata da consolidação completa as quatro skills consolidadas e as 16
   entradas visíveis de fábrica com workspace limpo, sem plugins e contando também as
   indisponíveis. Conferir a transição definida em 4.1, incluindo descoberta, invocação
   explícita, desativação parcial e precedência. Ajustar as expectativas de
@@ -234,9 +236,98 @@ na Fase 5.
   Em bundles descartáveis, verificar os comandos documentados e os fluxos de escrita de nota,
   retomada por trecho, linkagem e diagnóstico com reconstrução quando autorizada. Conferir a
   presença dos guias e de suas referências na imagem final durante o mesmo ensaio da candidata.
-- [ ] Registrar os pacotes e as versões resolvidas, SHA, digest, plataforma, SBOM e triagem
+- [x] Registrar os pacotes e as versões resolvidas, SHA, digest, plataforma, SBOM e triagem
   do scan da imagem.
   Se a candidata for integrada às outras entregas, anexar a evidência ao registro compartilhado
   e repetir apenas os checks afetados.
   [Evidência da candidata](14-2026-12-27-percival-inicializacao-memoria-nativa.md#fase-3--aceite-e-evidência)
   · [Governança de release](../percival-governance.md#b13-release-authority)
+
+### Evidência da Fase 5 — 2026-12-28
+
+A candidata local é o produto `3bd071563788f6fa2bf5b5072a7d60de16fb1212`,
+`percival-ai` 0.2.3, construída como `linux/amd64` com `VERSION` e `GIT_SHA`
+explícitos. O índice OCI local é
+`sha256:47123abbe3457769b80db3f6e10b183453cc4f3c45b951d7ecdee55ec3e550ed`.
+A exportação do build registrou o manifesto da plataforma
+`sha256:05507e6a135e0e674ee0baa4760b098b565aa569d1108107df411877553d452d`
+e a configuração
+`sha256:12a6d7fe98e6872fb192df6bec8e0740de0c64b01c227693b68d977ca4351301`.
+Não há digest de registry: a imagem não foi publicada. O tamanho reportado
+foi 1.193.636.108 bytes. Host Docker 29.10.1. Os ensaios de runtime usaram
+UID/GID 1000, raiz somente leitura, estado descartável e `/tmp` gravável.
+
+O snapshot Debian continua `20261030T000000Z`. O runtime resolveu
+`curl 8.14.1-2+deb13u7`, `tmux 3.5a-3` e `gh 2.46.0-3`. O cliente OpenSSH
+local permanece `10.6p1`. Pela ferramenta `exec` do gateway, passaram as
+versões, a consulta de leitura ao Open-Meteo
+(`latitude=51.5`, `longitude=-0.12`, `current_weather=true`) e uma sessão
+tmux descartável em socket privado sob `/tmp`. Os subcomandos documentados
+de `gh` passaram por `--help`. Ocultar `tmux` fez o carregador reprovar a
+skill suportada. `summarize` não está no `PATH`; o catálogo da imagem a
+lista como indisponível.
+
+A chamada `gh api --hostname github.com --silent user` não foi executada.
+Não existe `GH_TOKEN` de teste dedicado neste ambiente, como já registrado
+na Fase 3. O item 3.2 e este aceite autenticado continuam pendentes.
+
+No gateway da candidata, o detalhe autenticado de `weather`, `tmux` e
+`github` veio disponível, com política de instalação desligada e sem opções
+de pacote. `summarize` veio ausente, com `missing_bins=["summarize"]` e sem
+comando. A leitura sem autenticação retornou 401. O mesmo código, em
+processo nativo com a instalação de pacotes habilitada, manteve `summarize`
+ausente e expôs a opção `brew`; a WebUI só mostra o comando quando falta o
+executável. A imagem anterior do Plano 15, índice local
+`sha256:cc7bad5f1c54be5448da230f2abf2106a38286492695a639aaa27b05d1ccb4b2`,
+omitiu o campo de política, anunciou 24 skills e ainda devolveu opções de
+pacote. O teste de apresentação cobre os três perfis: imagem necessária,
+comando nativo e política indeterminada sem comando. A troca de host usa
+uma vista isolada por origem; o catálogo visível consulta o gateway
+selecionado. Não houve clique de browser entre dois gateways vivos.
+
+Passaram 62 testes de carregamento, API, descoberta KG e CM, e 43 de
+plugins e carregamento. A WebUI passou 97 testes em `app-layout.test.tsx`
+e `skills-marketplace.test.tsx`. As expectativas desses arquivos já
+correspondiam ao contrato; não houve ajuste.
+
+Na mesma imagem, um workspace limpo listou 16 entradas de fábrica, incluindo
+as quatro skills consolidadas e `summarize` indisponível. Os doze nomes
+antigos não aparecem no catálogo. `$cm-notes-write` carregou só o fluxo de
+escrita. A desativação desse nome omitiu o fluxo e manteve a captura.
+Um plugin habilitado teve precedência sobre o guia empacotado, e o
+workspace teve precedência sobre o plugin. O prompt empacotado referencia
+`cm-notes`, `ak-sources`, `kg-link` e `kg-maintenance`. Em bundles
+descartáveis, a escrita CM rejeitou hash obsoleto, a fonte AK já extraída
+foi reutilizada, a retomada do trecho não duplicou a nota, a linkagem
+ocorreu nos dois bundles e o diagnóstico passou de grafo `missing` para
+`valid` depois da reconstrução autorizada. A extração de um documento novo
+falhou por ausência de `markitdown`, sem criar outra nota de fonte.
+
+O Trivy `0.77.0`, com base de vulnerabilidades atualizada em 2026-12-28
+07:15 UTC, gerou um SBOM CycloneDX 1.7 de 238 componentes e um scan de
+856 achados: 5 críticos, 187 altos, 327 médios, 308 baixos e 29 sem
+severidade, em 460 identificadores. SHA-256 do SBOM
+`9af5ee6d24f24c17a40c89230a5fa3616ae518eee8ead5a0138319f540e90e07` e do
+scan `d92b26a820830a473594332fbb1f7f38ea1016b71bec3d9d2b08e210424cd462`.
+Os arquivos brutos ficam fora do repositório, em
+`/tmp/percival-plan16-phase5-evidence`.
+
+A triagem não dispensa achado. Os cinco críticos atribuídos pelo scanner
+são `CVE-2016-1908`, `CVE-2023-28531` e `CVE-2023-38408` em
+`openssh-client`, `CVE-2026-60002` também em `openssh-client`, e
+`CVE-2026-48501` em `gh`. O upstream registra `CVE-2026-60002` como
+corrigido antes do OpenSSH 10.4; a imagem compila 10.6p1, então esse
+identificador está fora da faixa upstream afetada. Isso não reclassifica
+os outros achados do pacote. `CVE-2026-48501` afeta o GitHub CLI anterior
+a 2.93.0 nos comandos `gh attestation`, `gh release verify` e
+`gh release verify-asset`; o pacote instalado é 2.46.0-3 e este aceite
+não confirmou backport Debian. Os três críticos históricos de OpenSSH
+não foram requalificados um a um contra o fonte 10.6p1.
+[Aviso GHSA-8xvp-7hj6-mcj9](https://github.com/cli/cli/security/advisories/GHSA-8xvp-7hj6-mcj9)
+· [CVE-2026-60002](https://www.cve.org/CVERecord?id=CVE-2026-60002)
+
+Esta candidata não fecha a ficha de distribuição do Plano 14 nem a
+homologação de release do Plano 15. O registro compartilhado continua
+naquelas entregas. Aqui só foram repetidos os checks cujo contrato a
+imagem e as skills alteram. Publicação, digest de registry e pull anônimo
+seguem decisão B13 própria.
