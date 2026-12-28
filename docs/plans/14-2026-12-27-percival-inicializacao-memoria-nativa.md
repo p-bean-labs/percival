@@ -135,11 +135,15 @@ segue sua própria resolução de raízes. [Guia de migração KG](../kg-migrati
 
 ## Fase 3 — Aceite e evidência
 
-- [ ] **3.1 · Testar o produto.** Exercitar CM e AK ausentes, vazios, parciais, com dados
-  anteriores, raízes personalizadas e acesso recusado. Cobrir o workspace padrão e um projeto
-  selecionado, com e sem raiz explícita. Verificar os `healthz` autenticados, o `doctor` e a
-  diferença entre erro de bundle e aviso de grafo. Rodar os gates KG afetados no SHA candidato e
-  validar os assets se a SPA mudar. [Testes HTTP](../../tests/kg/test_gateway_f6.py) ·
+- [x] **3.1 · Testar o produto — gates locais executados.** Os gates KG afetados
+  passaram no SHA candidato. Os testes exercitam CM/AK ausentes, vazios e parciais,
+  healthz autenticado, doctor/readiness e grafo pendente. Os nove hashes dos assets
+  incorporados conferem.
+- [ ] **3.1 · Cobertura ainda pendente.** Exercitar bundles com dados anteriores,
+  raízes personalizadas, acesso recusado, projeto selecionado com e sem raiz explícita,
+  e healthz autenticado contra a imagem candidata. A execução combinada de KG e CLI
+  teve quatro falhas de ambiente, detalhadas abaixo; ela não conta como aprovação.
+  [Testes HTTP](../../tests/kg/test_gateway_f6.py) ·
   [Testes do CLI](../../tests/kg/test_cli_kg.py)
 - [ ] **3.2 · Ensaiar instalação e retomada.** Em ambiente descartável, usando a combinação
   candidata, verificar a instalação nova do perfil padrão, a atualização com dados
@@ -149,9 +153,11 @@ segue sua própria resolução de raízes. [Guia de migração KG](../kg-migrati
   dos dois bundles antes de ativar, obter HTTP 200 em ambos os `healthz` autenticados e executar
   uma leitura e uma escrita com dados sintéticos. Conferir preservação de configuração,
   caminhos, notas e Git nas variantes de atualização.
-- [ ] **3.3 · Registrar a evidência.** Usar as issues como referência da baseline. Na candidata
-  de distribuição, usar a ficha canônica da IaC indicada na tarefa recorrente do instalador.
-  Identificar SHAs do produto e da IaC, revisão da SPA quando aplicável, digest e plataforma da
+- [x] **3.3 · Registrar evidência local.** SHAs, revisão SPA, image ID, plataforma,
+  Engine e resultados locais estão registrados abaixo. O plano 14 contém o vínculo
+  desta evidência para a entrega.
+- [ ] **3.3 · Ficha canônica da candidata de distribuição.** Usar as issues como referência
+  da baseline. Na candidata de distribuição, usar a ficha canônica da IaC indicada na tarefa recorrente do instalador. Identificar SHAs do produto e da IaC, revisão da SPA quando aplicável, digest e plataforma da
   imagem, hash do bundle, Engine/Compose, testes e resultados por mudança. Vincular a ficha
   nos planos cobertos. Reusar evidência conforme o contrato e a combinação testados. O ensaio
   local usa dados sintéticos. B6/B7, publicação e operações em VPS seguem decisões próprias de Bill.
@@ -178,7 +184,7 @@ segue sua própria resolução de raízes. [Guia de migração KG](../kg-migrati
   `onboard` criou o estado sintético. `readiness --json` observou CM/AK
   ausentes; `bundle init` inicializou ambos; readiness final reportou ambos
   `ready` e grafo `missing`. Os endpoints HTTP autenticados têm cobertura
-  nos 15 testes citados; não foram exercitados contra o gateway da imagem.
+  nos 15 testes citados.
 - A ativação Compose completa, health check autenticado no container, escrita
   e leitura sintéticas pela interface HTTP, atualização, adoção e retomada
   entre CM e AK não foram ensaiadas. Esses cenários da 3.2 e a ficha canônica
