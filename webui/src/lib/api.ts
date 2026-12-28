@@ -723,6 +723,7 @@ export interface McpDockerSnapshot {
   supportedNetworks?: string[];
   appMountsSupported?: boolean;
   catalogAcquisitionSupported?: boolean;
+  brokerExpectation?: "no-sidecar" | "sidecar" | "unknown";
   brokerStatus?: { status: "ready" | "unavailable"; reason?: string; message?: string };
   catalogs?: Array<{
     catalogId: string;

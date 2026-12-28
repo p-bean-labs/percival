@@ -58,6 +58,7 @@ services:
     # ports can reach it. The host bind remains 127.0.0.1 by default.
     environment:
       PERCIVAL_DOCKER_GATEWAY_HOST: 0.0.0.0
+      PERCIVAL_BROKER_EXPECTATION: "no-sidecar"
     init: true
     stop_grace_period: 60s
     restart: unless-stopped

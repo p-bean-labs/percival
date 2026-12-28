@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import io
 import json
+import urllib.error
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -189,8 +191,20 @@ async def test_restore_requires_server_confirmation_and_maps_broker_rejection(tm
     assert json.loads(restored.body)["mcp_runtime"]["requires_restart"] is True
 
 
+@pytest.mark.parametrize(("expectation", "reported"), [
+    (None, "unknown"),
+    ("unexpected-value", "unknown"),
+    ("no-sidecar", "no-sidecar"),
+    ("sidecar", "sidecar"),
+])
 @pytest.mark.asyncio
-async def test_observational_list_is_webui_authenticated_and_fails_closed_when_broker_is_offline(tmp_path: Path) -> None:
+async def test_observational_list_is_webui_authenticated_and_keeps_saved_intent_without_token(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, expectation: str | None, reported: str,
+) -> None:
+    if expectation is None:
+        monkeypatch.delenv("PERCIVAL_BROKER_EXPECTATION", raising=False)
+    else:
+        monkeypatch.setenv("PERCIVAL_BROKER_EXPECTATION", expectation)
     path = tmp_path / "config.json"
     config = load_config(path)
     config.tools.mcp_docker.servers["weather"] = DockerServer(
@@ -212,6 +226,7 @@ async def test_observational_list_is_webui_authenticated_and_fails_closed_when_b
     observed = payload["servers"]["weather"]
     assert observed["dockerObservation"] == "unknown"
     assert observed["mcpConnectivity"] == "unknown"
+    assert payload["brokerExpectation"] == reported
     assert payload["brokerStatus"] == {
         "status": "unavailable", "reason": "token-missing",
         "message": "Broker token is missing from this gateway instance.",
@@ -219,6 +234,48 @@ async def test_observational_list_is_webui_authenticated_and_fails_closed_when_b
     assert "observationError" not in observed
     assert "not-for-the-response" not in response.body.decode()
     assert (await router(path, authorized=False).dispatch(local, request("list"), route)).status_code == 401
+
+
+@pytest.mark.parametrize(("outcome", "reason"), [
+    ("invalid-token", "token-invalid"),
+    ("rejected", "authentication"),
+    ("transport", "transport"),
+    ("not-ready", "not-ready"),
+    ("ready", None),
+])
+@pytest.mark.asyncio
+async def test_list_probes_a_valid_token_in_the_no_sidecar_profile(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, outcome: str, reason: str | None,
+) -> None:
+    path = tmp_path / "config.json"
+    save_config(load_config(path), path)
+    monkeypatch.setenv("PERCIVAL_BROKER_EXPECTATION", "no-sidecar")
+    token_file = tmp_path / "mcp-docker" / "broker-token"
+    token_file.parent.mkdir()
+    token = "a" * 32
+    token_file.write_text("short" if outcome == "invalid-token" else token, encoding="utf-8")
+    token_file.chmod(0o600)
+    calls = []
+
+    def open_probe(req, *, timeout):
+        calls.append(req.full_url)
+        assert req.get_header("Authorization") == f"Bearer {token}"
+        if outcome == "rejected":
+            raise urllib.error.HTTPError(req.full_url, 401, "unauthorized", {}, None)
+        if outcome == "transport":
+            raise urllib.error.URLError("connection failed")
+        return io.BytesIO(json.dumps({"ready": outcome == "ready"}).encode())
+
+    monkeypatch.setattr("urllib.request.build_opener", lambda *_: SimpleNamespace(open=open_probe))
+    local = SimpleNamespace(remote_address=("127.0.0.1", 4567))
+    route = "/api/settings/mcp-docker/list"
+    response = await router(path).dispatch(local, request("list"), route)
+    assert response.status_code == 200
+    payload = json.loads(response.body)
+    assert payload["brokerExpectation"] == "no-sidecar"
+    assert payload["brokerStatus"]["status"] == ("ready" if reason is None else "unavailable")
+    assert payload["brokerStatus"].get("reason") == reason
+    assert calls == ([] if outcome == "invalid-token" else ["http://127.0.0.1:18081/v1/health"])
 
 
 @pytest.mark.asyncio

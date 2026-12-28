@@ -11,14 +11,14 @@ acionáveis as falhas reais e conserva o acesso às definições já salvas.
 
 ## Fase 1 — Sinalizar o perfil efetivo no gateway
 
-- [ ] **1.1 · Definir a origem da expectativa do broker.** Usar informação explícita da receita do
+- [x] **1.1 · Definir a origem da expectativa do broker.** Usar informação explícita da receita do
   gateway para reconhecer o perfil publicado sem sidecar e o overlay local que espera um broker.
   Declarar a expectativa nas respectivas fontes da receita. Sem a declaração, a expectativa é
   desconhecida e a interface ainda mostra o resultado observado. Servidores salvos seguem
   visíveis como configuração. Mesmo em receita sem sidecar, um token válido na checagem local
   permite o probe existente. A resposta autenticada com prontidão confirmada prevalece na
   apresentação e pode indicar uma integração externa em funcionamento.
-- [ ] **1.2 · Expor estados compatíveis.** Acrescentar informação ao payload da listagem sem
+- [x] **1.2 · Expor estados compatíveis.** Acrescentar informação ao payload da listagem sem
   invalidar os estados existentes. Aplicar o rótulo de ausência esperada ao caso
   `token-missing` da receita que declara ausência de sidecar. Distinguir token ausente quando
   o broker é esperado, erro na validação local do arquivo, recusa da credencial pelo broker,
@@ -28,12 +28,16 @@ acionáveis as falhas reais e conserva o acesso às definições já salvas.
   [Cliente do broker](../../nanobot/mcp_docker/client.py) ·
   [Serviço](../../nanobot/mcp_docker/service.py) ·
   [Rotas](../../nanobot/webui/settings_routes.py)
-- [ ] **1.3 · Ajustar MCP containers.** Apresentar o estado do perfil padrão e uma explicação de uso
+- [x] **1.3 · Ajustar MCP containers.** Apresentar o estado do perfil padrão e uma explicação de uso
   junto da configuração salva. Usar o erro acionável quando o sidecar é esperado e o token,
   transporte ou probe falha. Identificar o que é intenção salva e o que foi observado.
   Desabilitar ações dependentes de prontidão enquanto o broker estiver inacessível e preservar
   as permissões de cada sessão.
   [Página MCP containers](../../webui/src/components/McpContainersPage.tsx)
+
+O Compose base do produto declara `PERCIVAL_BROKER_EXPECTATION=no-sidecar` e o overlay local
+declara `sidecar`. A lista autenticada expõe essa declaração em `brokerExpectation` e mantém
+a observação em `brokerStatus`. A receita gerada pelo instalador recebe a declaração na etapa 2.1.
 
 ## Fase 2 — Alinhar instalador e documentação
 

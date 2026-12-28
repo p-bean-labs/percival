@@ -13,6 +13,7 @@ services:
         bind:
           create_host_path: false
     environment:
+      PERCIVAL_BROKER_EXPECTATION: "sidecar"
       PERCIVAL_BROKER_TOKEN_GID: ${PERCIVAL_BROKER_TOKEN_GID:?Set dedicated token file group GID}
 
   # One-shot setup and the optional API must see the same instance as the gateway.

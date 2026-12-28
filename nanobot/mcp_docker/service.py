@@ -79,6 +79,7 @@ def broker_problem(exc: BrokerUnavailableError | BrokerRejectedError | BrokerErr
             "token-unreadable": "Broker token cannot be read by this gateway.",
             "transport": "Docker MCP broker is not reachable from this gateway.",
             "broker-error": "Docker MCP broker is not ready; inspect its health and Docker access.",
+            "not-ready": "Docker MCP broker responded without readiness; inspect its health and Docker access.",
             "invalid-response": "Docker MCP broker returned an invalid response.",
         }
         return {"reason": exc.reason if exc.reason in messages else "unavailable",
@@ -97,9 +98,14 @@ class DockerMcpService:
     def list(self) -> dict[str, Any]:
         pending_transitions = self.recover_pending()
         section = self.config.load().tools.mcp_docker
+        broker_expectation = os.environ.get("PERCIVAL_BROKER_EXPECTATION")
+        if broker_expectation not in {"no-sidecar", "sidecar"}:
+            broker_expectation = "unknown"
         broker_capabilities: dict[str, Any] = {}
         try:
             health = self.broker.action("health", "broker", {})
+            if health.get("ready") is False:
+                raise BrokerUnavailableError("broker health probe reported not ready", reason="not-ready")
             if health.get("ready") is not True:
                 raise BrokerUnavailableError("broker health response invalid", reason="invalid-response")
             broker_status: dict[str, str] = {"status": "ready"}
@@ -172,6 +178,7 @@ class DockerMcpService:
             "allowRemoteAdmin": section.allow_remote_admin,
             **broker_capabilities,
             "brokerStatus": broker_status,
+            "brokerExpectation": broker_expectation,
             "servers": servers,
             "history": self._history(),
             "pendingTransitions": pending_transitions,

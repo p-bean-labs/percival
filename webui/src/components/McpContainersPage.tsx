@@ -124,7 +124,13 @@ export function McpContainersPage() {
 
   const entries = Object.entries(snapshot?.servers ?? {});
   const selected = selectedId ? snapshot?.servers[selectedId] : undefined;
-  const brokerUnavailable = snapshot?.brokerStatus?.status === "unavailable";
+  const brokerStatus = snapshot?.brokerStatus;
+  const brokerUnavailable = brokerStatus?.status === "unavailable";
+  const expectedAbsence = brokerUnavailable && brokerStatus.reason === "token-missing"
+    && snapshot?.brokerExpectation === "no-sidecar";
+  const savedIntent = t("mcpDocker.savedIntent", {
+    defaultValue: "The server definitions and tools shown below are saved configuration. Docker and MCP state is unverified.",
+  });
   // A failed refresh and a per-server stale observation both mean the values
   // on screen are the last known ones, never the current state.
   const isServerStale = (server: Server): boolean => Boolean(error) || server.observationStale === true;
@@ -164,10 +170,24 @@ export function McpContainersPage() {
           </div>
         )}
 
-        {snapshot?.brokerStatus?.status === "unavailable" && !error && (
+        {!error && brokerStatus?.status === "ready" && (
+          <p role="status" className="text-sm text-muted-foreground">
+            {t("mcpDocker.brokerReady", { defaultValue: "MCP Docker broker is ready." })}
+          </p>
+        )}
+
+        {!error && expectedAbsence && (
+          <div role="status" className="rounded-lg border bg-muted/50 p-4 text-sm">
+            <strong>{t("mcpDocker.noSidecarTitle", { defaultValue: "This gateway profile runs without an MCP Docker sidecar" })}</strong>
+            <p className="mt-1">{t("mcpDocker.noSidecarHelp", { defaultValue: "To manage Docker MCP containers, use a gateway deployment with a compatible broker and a shared instance token." })}</p>
+            <p className="mt-1">{savedIntent}</p>
+          </div>
+        )}
+
+        {brokerUnavailable && !expectedAbsence && !error && (
           <div role="status" className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-800 dark:text-amber-300">
             <CircleAlert aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
-            <div><strong>{t("mcpDocker.brokerUnavailableTitle", { defaultValue: "MCP Docker broker unavailable" })}</strong><p className="mt-1">{snapshot.brokerStatus.message}</p><p className="mt-1">{t("mcpDocker.savedIntentOnly", { defaultValue: "Server intent and saved tools below are not proof that containers are running. Check the gateway–broker deployment before reconciling servers." })}</p></div>
+            <div><strong>{t("mcpDocker.brokerUnavailableTitle", { defaultValue: "MCP Docker broker unavailable" })}</strong><p className="mt-1">{brokerStatus.message}</p><p className="mt-1">{savedIntent}</p><p className="mt-1">{t("mcpDocker.checkBrokerDeployment", { defaultValue: "Check the gateway and broker deployment, then refresh this page." })}</p></div>
           </div>
         )}
 

@@ -228,6 +228,7 @@ export function McpDockerManagement({
   const elevated = session.elevated;
   const selectedAppRelease = selectedId ? snapshot.appReleases?.[selectedId] : undefined;
   const enabled = elevated && !busy && snapshot.pendingTransitions.length === 0 && !snapshotStale && (awaitingRevision === null || snapshot.revision >= awaitingRevision);
+  const brokerUnavailable = snapshot.brokerStatus?.status === "unavailable";
   const mounts = mountMode === "full" ? null : mountMode === "minimum" ? [] : mountsText.split(/\r?\n/).map((path) => path.trim()).filter(Boolean);
   const needsBroaderConfirm = useMemo(() => broaderMountAccess(
     selected?.configuration.mounts,
@@ -252,7 +253,7 @@ export function McpDockerManagement({
   ) ?? false;
   const catalogBrokerReady = snapshot.minimumMountsSupported === true && snapshot.appMountsSupported === true && snapshot.catalogAcquisitionSupported === true;
   const catalogInstallReady = Boolean(
-    enabled && snapshot.schemaVersion === 2 && catalogBrokerReady && selectedCatalogChoice &&
+    enabled && !brokerUnavailable && snapshot.schemaVersion === 2 && catalogBrokerReady && selectedCatalogChoice &&
     /^[a-z][a-z0-9-]{0,39}$/.test(catalogServerId.trim()) && !catalogRequiredMountMissing &&
     !catalogInvalidMount && !catalogMissingEnvironment && catalogInstallConfirmation === catalogInstallPhrase,
   );
@@ -616,7 +617,7 @@ export function McpDockerManagement({
         {(installMountError || installErrors.length > 0) && <p role="alert" className="text-sm text-destructive">{[installMountError, ...installErrors].filter(Boolean).join("; ")}</p>}
         <Label>Type the server ID to confirm this installation<Input value={installConfirmId} onChange={(event) => setInstallConfirmId(event.target.value)} /></Label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={installReviewed} onChange={(event) => setInstallReviewed(event.target.checked)} />I reviewed the installation scope and configuration preview.</label>
-        <Button disabled={busy || !/^[a-z][a-z0-9-]{0,39}$/.test(installId.trim()) || !validImageReference(installType, installReference.trim()) || Boolean(installMountError) || installErrors.length > 0 || !installReviewed || !installConfirmSatisfied} onClick={() => void submitInstall()}>Install and activate</Button>
+        <Button disabled={brokerUnavailable || busy || !/^[a-z][a-z0-9-]{0,39}$/.test(installId.trim()) || !validImageReference(installType, installReference.trim()) || Boolean(installMountError) || installErrors.length > 0 || !installReviewed || !installConfirmSatisfied} onClick={() => void submitInstall()}>Install and activate</Button>
       </div>}</section>}
 
       {enabled && (
@@ -627,17 +628,17 @@ export function McpDockerManagement({
             {snapshot.backups.filter((backup) => backup.action !== "migrate-schema").map((backup) => <div key={backup.backupId} className="grid gap-2 rounded-md border p-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
               <div><code>{backup.serverId}</code><p className="text-xs text-muted-foreground">{backup.backupId} · revision {backup.sourceRevision}{backup.action ? ` · before ${backup.action}` : " · legacy backup (origin not recorded)"}</p>{snapshot.servers[backup.serverId] && <p className="text-xs">Server exists; this backup cannot overwrite it.</p>}</div>
               <Label>Type the server ID to restore<Input value={restoreConfirmId[backup.backupId] ?? ""} onChange={(event) => setRestoreConfirmId((current) => ({ ...current, [backup.backupId]: event.target.value }))} /></Label>
-              <Button variant="outline" disabled={busy || Boolean(snapshot.servers[backup.serverId]) || restoreConfirmId[backup.backupId] !== backup.serverId} onClick={() => void invoke("restore", { backup_id: backup.backupId, expected_revision: snapshot.revision, expected_confirmation: restoreConfirmId[backup.backupId] }, { success: "Server restored from backup and reconciled." })}>Restore</Button>
+              <Button variant="outline" disabled={brokerUnavailable || busy || Boolean(snapshot.servers[backup.serverId]) || restoreConfirmId[backup.backupId] !== backup.serverId} onClick={() => void invoke("restore", { backup_id: backup.backupId, expected_revision: snapshot.revision, expected_confirmation: restoreConfirmId[backup.backupId] }, { success: "Server restored from backup and reconciled." })}>Restore</Button>
             </div>)}
           </section></details>}
 
           {selected && selectedId && <section className="space-y-4 rounded-xl border p-4">
             <h2 className="font-semibold">{t("mcpDocker.manageServer", { defaultValue: "Manage {{server}}", server: selectedId })}</h2>
             <div className="flex flex-wrap gap-2">
-              <Button variant="outline" disabled={busy || !selected.active} onClick={() => void serverAction("restart", {}, { success: t("mcpDocker.restartComplete", { defaultValue: "Server restarted; its current observed state is shown below." }) })}>{t("mcpDocker.restart", { defaultValue: "Restart" })}</Button>
-              {selected.active ? <Button variant="outline" disabled={busy} onClick={() => void serverAction("deactivate", {}, { success: t("mcpDocker.deactivateComplete", { defaultValue: "Server deactivated; tools remain in the registry but are no longer exposed." }) })}>{t("mcpDocker.deactivate", { defaultValue: "Deactivate" })}</Button> : <Button variant="outline" disabled={busy} onClick={() => void serverAction("activate", {}, { success: t("mcpDocker.activateComplete", { defaultValue: "Server reactivated; tools are exposed again." }) })}>{t("mcpDocker.activate", { defaultValue: "Activate" })}</Button>}
-              {selected.configuration.persistent && selected.active && (selected.dockerObservation === "stopped" ? <Button variant="outline" disabled={busy} onClick={() => void serverAction("start", {}, { success: t("mcpDocker.startComplete", { defaultValue: "Persistent container started." }) })}>{t("mcpDocker.start", { defaultValue: "Start" })}</Button> : <Button variant="outline" disabled={busy || selected.dockerObservation !== "running"} onClick={() => void serverAction("stop", {}, { success: t("mcpDocker.stopComplete", { defaultValue: "Persistent container stopped." }) })}>{t("mcpDocker.stop", { defaultValue: "Stop" })}</Button>)}
-              <Button variant="outline" disabled={selected.state === "stopped-persistent" || Boolean(selectedAppRelease)} title={selectedAppRelease ? "Catalog-managed image identity is immutable; exclude and reinstall from a newer trusted catalog release." : selected.state === "stopped-persistent" ? "Start the persistent server before updating its image" : undefined} onClick={() => setUpdateOpen(true)}>Update image</Button>
+              <Button variant="outline" disabled={brokerUnavailable || busy || !selected.active} onClick={() => void serverAction("restart", {}, { success: t("mcpDocker.restartComplete", { defaultValue: "Server restarted; its current observed state is shown below." }) })}>{t("mcpDocker.restart", { defaultValue: "Restart" })}</Button>
+              {selected.active ? <Button variant="outline" disabled={brokerUnavailable || busy} onClick={() => void serverAction("deactivate", {}, { success: t("mcpDocker.deactivateComplete", { defaultValue: "Server deactivated; tools remain in the registry but are no longer exposed." }) })}>{t("mcpDocker.deactivate", { defaultValue: "Deactivate" })}</Button> : <Button variant="outline" disabled={brokerUnavailable || busy} onClick={() => void serverAction("activate", {}, { success: t("mcpDocker.activateComplete", { defaultValue: "Server reactivated; tools are exposed again." }) })}>{t("mcpDocker.activate", { defaultValue: "Activate" })}</Button>}
+              {selected.configuration.persistent && selected.active && (selected.dockerObservation === "stopped" ? <Button variant="outline" disabled={brokerUnavailable || busy} onClick={() => void serverAction("start", {}, { success: t("mcpDocker.startComplete", { defaultValue: "Persistent container started." }) })}>{t("mcpDocker.start", { defaultValue: "Start" })}</Button> : <Button variant="outline" disabled={brokerUnavailable || busy || selected.dockerObservation !== "running"} onClick={() => void serverAction("stop", {}, { success: t("mcpDocker.stopComplete", { defaultValue: "Persistent container stopped." }) })}>{t("mcpDocker.stop", { defaultValue: "Stop" })}</Button>)}
+              <Button variant="outline" disabled={brokerUnavailable || selected.state === "stopped-persistent" || Boolean(selectedAppRelease)} title={selectedAppRelease ? "Catalog-managed image identity is immutable; exclude and reinstall from a newer trusted catalog release." : selected.state === "stopped-persistent" ? "Start the persistent server before updating its image" : undefined} onClick={() => setUpdateOpen(true)}>Update image</Button>
             </div>
 
             <Dialog open={updateOpen} onOpenChange={(open) => { setUpdateOpen(open); if (!open) { setUpdateReviewed(false); setUpdateConfirmId(""); } }}>
@@ -649,12 +650,12 @@ export function McpDockerManagement({
                 <Label>Full image ID or RepoDigest<Input value={updateReference} onChange={(event) => { setUpdateReference(event.target.value); setUpdateReviewed(false); }} /></Label>
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={updateReviewed} onChange={(event) => setUpdateReviewed(event.target.checked)} />I reviewed the image identity and rollback behavior.</label>
                 <Label>Type {selectedId} to confirm this image update<Input value={updateConfirmId} onChange={(event) => setUpdateConfirmId(event.target.value)} /></Label>
-                <div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setUpdateOpen(false)}>Cancel</Button><Button disabled={busy || !updateReviewed || updateConfirmId !== selectedId || !validImageReference(updateType, updateReference.trim()) || (updateType === selected.source.type && updateReference.trim() === selected.source.reference)} onClick={() => { void serverAction("update-image", { source: { type: updateType, reference: updateReference.trim() } }, { success: "Image updated and tools redetected." })?.then((read) => { if (read?.servers[selectedId]?.source.reference === updateReference.trim()) setUpdateOpen(false); }); }}>Update image</Button></div>
+                <div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setUpdateOpen(false)}>Cancel</Button><Button disabled={brokerUnavailable || busy || !updateReviewed || updateConfirmId !== selectedId || !validImageReference(updateType, updateReference.trim()) || (updateType === selected.source.type && updateReference.trim() === selected.source.reference)} onClick={() => { void serverAction("update-image", { source: { type: updateType, reference: updateReference.trim() } }, { success: "Image updated and tools redetected." })?.then((read) => { if (read?.servers[selectedId]?.source.reference === updateReference.trim()) setUpdateOpen(false); }); }}>Update image</Button></div>
               </DialogContent>
             </Dialog>
 
             <details className="border-t pt-4"><summary className="cursor-pointer text-sm font-semibold">Per-tool access ({(selected.savedTools ?? selected.tools).length - selected.toolsDisabled.length} enabled / {selected.toolsDisabled.length} disabled)</summary><div className="mt-3 space-y-2">
-              {(selected.savedTools ?? selected.tools).map((tool) => <div key={tool} className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm"><code>{tool}</code>{selected.toolsDisabled.includes(tool) ? <Button size="sm" variant="outline" disabled={busy} onClick={() => void serverAction("enable-tool", { tool }, { success: t("mcpDocker.toolEnabled", { defaultValue: "Tool re-enabled in the registry." }) })}>{t("mcpDocker.enableTool", { defaultValue: "Enable" })}</Button> : <Button size="sm" variant="outline" disabled={busy} onClick={() => void serverAction("disable-tool", { tool }, { success: t("mcpDocker.toolDisabled", { defaultValue: "Tool disabled in the registry." }) })}>{t("mcpDocker.disableTool", { defaultValue: "Disable" })}</Button>}</div>)}
+              {(selected.savedTools ?? selected.tools).map((tool) => <div key={tool} className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm"><code>{tool}</code>{selected.toolsDisabled.includes(tool) ? <Button size="sm" variant="outline" disabled={brokerUnavailable || busy} onClick={() => void serverAction("enable-tool", { tool }, { success: t("mcpDocker.toolEnabled", { defaultValue: "Tool re-enabled in the registry." }) })}>{t("mcpDocker.enableTool", { defaultValue: "Enable" })}</Button> : <Button size="sm" variant="outline" disabled={brokerUnavailable || busy} onClick={() => void serverAction("disable-tool", { tool }, { success: t("mcpDocker.toolDisabled", { defaultValue: "Tool disabled in the registry." }) })}>{t("mcpDocker.disableTool", { defaultValue: "Disable" })}</Button>}</div>)}
               {!(selected.savedTools ?? selected.tools).length && <p className="text-sm text-muted-foreground">{t("mcpDocker.noToolsToManage", { defaultValue: "No discovered tools are available to manage." })}</p>}
             </div></details>
 
@@ -693,7 +694,7 @@ export function McpDockerManagement({
                 const switchingToMinimumWithoutSupport = mountMode === "minimum" && !currentlyMinimum && !hostSupportsMinimum;
                 const switchingToBridgeWithoutSupport = network === "bridge" && selected.configuration.network !== "bridge" && snapshot.supportedNetworks?.includes("bridge") !== true;
                 return (
-                  <Button disabled={busy || !configChanged || !configReviewed || !scopeConfirmationSatisfied || Boolean(mountError) || configErrors.length > 0 || draftConflict || selected.state === "stopped-persistent" || switchingToMinimumWithoutSupport || switchingToBridgeWithoutSupport} onClick={() => void submitConfigure()}>{t("mcpDocker.saveConfiguration", { defaultValue: "Save configuration" })}</Button>
+                  <Button disabled={brokerUnavailable || busy || !configChanged || !configReviewed || !scopeConfirmationSatisfied || Boolean(mountError) || configErrors.length > 0 || draftConflict || selected.state === "stopped-persistent" || switchingToMinimumWithoutSupport || switchingToBridgeWithoutSupport} onClick={() => void submitConfigure()}>{t("mcpDocker.saveConfiguration", { defaultValue: "Save configuration" })}</Button>
                 );
               })()}
             </div>
@@ -704,7 +705,7 @@ export function McpDockerManagement({
                 <p className="text-sm leading-relaxed text-muted-foreground">{t("mcpDocker.excludeWarning", { defaultValue: "A backup will be created, tools revoked, and only the managed container and registry entry removed. The image and volumes will remain on disk." })}</p>
               </div>
               <div className="space-y-2"><Label>{t("mcpDocker.typeToExclude", { defaultValue: "Type {{server}} to confirm", server: selectedId })}</Label><Input autoComplete="off" spellCheck={false} value={excludeConfirmId} onChange={(event) => setExcludeConfirmId(event.target.value)} /></div>
-              <Button className="w-full sm:w-auto" variant="destructive" disabled={busy || excludeConfirmId !== selectedId} onClick={() => void serverAction("exclude", { expected_confirmation: selectedId }, { success: t("mcpDocker.excludeComplete", { defaultValue: "Server backed up and excluded; the image and volumes remain on disk." }) })}>{t("mcpDocker.exclude", { defaultValue: "Back up and exclude" })}</Button>
+              <Button className="w-full sm:w-auto" variant="destructive" disabled={brokerUnavailable || busy || excludeConfirmId !== selectedId} onClick={() => void serverAction("exclude", { expected_confirmation: selectedId }, { success: t("mcpDocker.excludeComplete", { defaultValue: "Server backed up and excluded; the image and volumes remain on disk." }) })}>{t("mcpDocker.exclude", { defaultValue: "Back up and exclude" })}</Button>
             </div>
           </section>}
         </>

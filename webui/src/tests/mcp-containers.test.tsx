@@ -435,9 +435,35 @@ describe("MCP container observability page", () => {
     render(<ClientProvider client={clientStub()} token="token" session={sessionStub()}><McpContainersPage /></ClientProvider>);
     expect(await screen.findByText("MCP Docker broker unavailable")).toBeInTheDocument();
     expect(screen.getByText(/token owner, group or mode/i)).toBeInTheDocument();
-    expect(screen.getByText(/saved tools below are not proof/i)).toBeInTheDocument();
+    expect(screen.getByText(/saved configuration/i)).toBeInTheDocument();
     expect(screen.getAllByText("unknown").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Not verified").length).toBeGreaterThan(0);
+  });
+
+  it("shows expected broker absence and disables runtime actions in an elevated session", async () => {
+    vi.mocked(fetchMcpDockerSnapshot).mockResolvedValue({
+      ...snapshot(),
+      brokerExpectation: "no-sidecar",
+      brokerStatus: { status: "unavailable", reason: "token-missing" },
+    });
+    render(<ClientProvider client={clientStub()} token="token" session={sessionStub({ elevated: true })}><McpContainersPage /></ClientProvider>);
+
+    expect(await screen.findByText(/gateway profile runs without an MCP Docker sidecar/i)).toBeInTheDocument();
+    expect(screen.queryByText("MCP Docker broker unavailable")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "weather" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Restart" })).toBeDisabled();
+  });
+
+  it("shows authenticated readiness even in a no-sidecar recipe", async () => {
+    vi.mocked(fetchMcpDockerSnapshot).mockResolvedValue({
+      ...snapshot(),
+      brokerExpectation: "no-sidecar",
+      brokerStatus: { status: "ready" },
+    });
+    render(<ClientProvider client={clientStub()} token="token" session={sessionStub({ elevated: true })}><McpContainersPage /></ClientProvider>);
+
+    expect(await screen.findByText("MCP Docker broker is ready.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Restart" })).toBeEnabled();
   });
 
   it("distinguishes 401 unauthorized from generic read errors", async () => {
