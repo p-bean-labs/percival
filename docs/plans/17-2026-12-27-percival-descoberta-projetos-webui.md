@@ -1,6 +1,6 @@
 # Percival 17 — Descobrir projetos de ~/Work no seletor WebUI
 
-**Data** 2026-12-27 · **Estado** Fases 1 e 2 no código; Fase 3 aberta · **Alvo inicial** WebUI com gateway Percival, incluindo a instalação Docker Linux x86-64
+**Data** 2026-12-27 · **Estado** Fases 1–3 aceitas no checkout; sem candidata compartilhada com o Plano 14 · **Alvo inicial** WebUI com gateway Percival, incluindo a instalação Docker Linux x86-64
 
 Um subdiretório imediato elegível da raiz de projetos deve aparecer no seletor, mesmo quando foi
 criado no host e ainda não tem sessão. A seleção inicia o chat no escopo escolhido e mantém o
@@ -95,18 +95,17 @@ vinculadas e `create_project` não mudam.
 [Contrato do cliente](../../webui/src/lib/project-discovery.ts)
 
 O guia de uso registra o mapeamento Docker: `~/Work` no host é `/home/nanobot/Work` no gateway.
-Fase 3 permanece aberta.
 
 ## Fase 3 — Aceite e evidência
 
-- [ ] **3.1 · Testar a autoridade do gateway.** Exercitar raiz válida, ausente e inacessível, lista
+- [x] **3.1 · Testar a autoridade do gateway.** Exercitar raiz válida, ausente e inacessível, lista
   vazia ou truncada, raiz desativada, chamada direta sem autorização de seleção e escolha
   obsoleta, inclusive entre a seleção e a primeira mensagem. Conferir a exclusão de arquivos
   comuns e symlinks, contenção e preservação do modo de acesso. Testar clientes e hosts com e
   sem a capacidade nova no intervalo suportado do protocolo.
   [Testes de workspaces](../../tests/utils/test_webui_workspaces.py) ·
   [Guia de compatibilidade WebUI](../../.agent/review-guide.md)
-- [ ] **3.2 · Exercitar o fluxo instalado.** Criar `~/Work/exemplo` no host descartável, abrir o
+- [x] **3.2 · Exercitar o fluxo instalado.** Criar `~/Work/exemplo` no host descartável, abrir o
   seletor e escolher a pasta sem sessão anterior. Enviar a primeira mensagem, verificar o escopo
   efetivo dentro do bind e conferir o agrupamento após recarregar. Remover uma pasta entre
   listagem e seleção e verificar o erro com rascunho preservado. Testar também chat sem projeto,
@@ -114,8 +113,50 @@ Fase 3 permanece aberta.
   candidata compartilhada com o Plano 14, usar a mesma sessão de projeto para verificar a
   resolução KG do turno, mantendo a prova do p-brain no workspace operacional.
   [Testes do compositor](../../webui/src/tests/thread-composer.test.tsx)
-- [ ] **3.3 · Registrar o aceite.** Atualizar o guia WebUI e o README com o comportamento validado.
+- [x] **3.3 · Registrar o aceite.** Atualizar o guia WebUI e o README com o comportamento validado.
   Rodar os checks do gateway e da WebUI afetados. Referenciar a evidência do bind do Plano 11
   quando a receita e o contrato de montagem permanecerem aplicáveis. Se a candidata de
   distribuição for compartilhada, usar o mesmo registro de SHA, digest e ensaio do
   [Plano 14](14-2026-12-27-percival-inicializacao-memoria-nativa.md#fase-3--aceite-e-evidência).
+
+Aceite em 2026-12-28, sobre `8563bc77` mais os testes deste registro. Não houve
+candidata compartilhada com o Plano 14: a ficha de distribuição e o ensaio de
+instalação desse plano continuam abertos, então a resolução KG e a prova do
+p-brain não foram repetidas aqui.
+
+**3.1.** `ruff check` limpo nos arquivos alterados. Pytest direcionado: 34
+aprovados (`test_project_discovery.py`, contrato do cliente e as rotas de
+workspaces/bootstrap). A raiz válida, vazia, ausente, inválida, inacessível e
+desativada foi exercitada; a lista exclui arquivo e symlink; nome com `..`,
+barra ou NUL é recusado com 400 antes de sair da raiz; escolha obsoleta entre
+a listagem e a seleção, e entre a seleção e a primeira mensagem, devolve 409 e
+não cria sessão. Chamada direta sem token é 401; sem autorização de seleção é
+403, sem nomes nem diagnóstico. O bootstrap anuncia
+`webui.workspaces.discovery.v1` no protocolo 1 e não traz o inventário. Um host
+só com `webui.core.v1` continua compatível e o seletor mantém o campo manual.
+
+**3.2.** Engine 29.10.1. Container descartável
+`percival-plan17-phase3`, removido ao final, usando a imagem publicada
+`pbeanlabs/percival:0.2.5-3b15a6f` só como runtime Python. O código executado
+foi este checkout, por `PYTHONPATH=/src`, com `PERCIVAL_PROJECT_ROOT=/home/nanobot/Work`
+e o diretório descartável montado nesse destino. O `~/Work` do operador e o
+gateway `percival-nanobot-gateway-1` não foram alterados. A receita do
+instalador não foi reexecutada; o contrato de montagem continua o do
+[Plano 11](closed/11-2026-12-13-percival-broker-token-install.md).
+
+No processo dentro do bind, `exemplo` apareceu como `/home/nanobot/Work/exemplo`.
+Arquivo e symlink ficaram de fora. A primeira mensagem, pelo comando WebSocket
+que o seletor usa, foi aceita; uma segunda leitura de `/api/sessions` agrupou
+a sessão nesse caminho, em modo restrito, e o arquivo da sessão no container
+guardou o mesmo caminho. `~/Work/manual` resolveu para
+`/home/nanobot/Work/manual`. Chat sem projeto ficou no workspace operacional.
+Remover a pasta entre a listagem e a seleção, e entre a seleção e o envio,
+devolveu `workspace_scope_rejected` e não gravou a mensagem. Outro host, com
+outra raiz, listou só o próprio filho. A troca de host durante a listagem e a
+preservação do rascunho no compositor foram conferidas nos testes da WebUI
+(`workspace-project-picker`, `project-discovery` e o teste de envio rejeitado
+do compositor): 12 testes do seletor aprovados. Não houve clique de browser
+contra esse container.
+
+**3.3.** O guia de uso e o README descrevem a lista, o caminho do bind e a
+recusa com rascunho preservado. Não há digest novo de registry.

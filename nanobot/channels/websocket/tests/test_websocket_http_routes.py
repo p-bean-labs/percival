@@ -3778,6 +3778,40 @@ async def test_workspace_projects_lists_eligible_directories(
 
 
 @pytest.mark.asyncio
+async def test_bootstrap_announces_discovery_without_listing_projects(
+    bus: MagicMock,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = tmp_path / "Work"
+    (root / "alpha").mkdir(parents=True)
+    monkeypatch.setenv("PERCIVAL_PROJECT_ROOT", str(root))
+    channel = _ch(bus, workspace_path=tmp_path / "workspace")
+    session_id = channel.gateway.access.login(
+        TEST_INSTANCE_PASSWORD,
+        source="127.0.0.1",
+    ).session_id
+
+    response = await channel.gateway.http.dispatch(
+        _LOCAL,
+        _FakeReq(
+            {"Cookie": f"percival_session={session_id}", "Host": "127.0.0.1:8765"},
+            path="/webui/bootstrap",
+        ),
+    )
+
+    assert response is not None
+    assert response.status_code == 200
+    body = json.loads(response.body.decode())
+    assert "projects" not in body
+    webui = body["terminal"]["webui"]
+    assert webui["min_protocol"] == 1
+    assert webui["max_protocol"] == 1
+    assert "webui.core.v1" in webui["capabilities"]
+    assert "webui.workspaces.discovery.v1" in webui["capabilities"]
+
+
+@pytest.mark.asyncio
 async def test_workspace_projects_requires_a_token(
     bus: MagicMock,
     monkeypatch: pytest.MonkeyPatch,

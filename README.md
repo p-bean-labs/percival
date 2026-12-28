@@ -500,7 +500,7 @@ The launcher creates the config and workspace when they are missing, starts or j
 
 1. Open **Settings → Models** and choose a provider, a credential, and a model.
 2. Start a topic and send `Hello!`.
-3. Before project work, choose the workspace and the access mode in the composer.
+3. Before project work, choose the workspace and the access mode in the composer. When the gateway announces project discovery, that selector lists the immediate folders under the gateway's project root. On a Docker install those folders are the children of `~/Work`, which the gateway sees at `/home/nanobot/Work`.
 
 A normal reply means the provider, the model, the workspace, and the local gateway are working together.
 

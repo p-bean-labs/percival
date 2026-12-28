@@ -295,6 +295,11 @@ to another path stays on that path. Creating a folder with `create_project` is
 unchanged. Gateways that do not announce discovery keep the default workspace
 and the manual field, and do not show the list.
 
+If a listed folder is removed or replaced before the choice is applied, the
+gateway rejects that choice and does not move the chat to another scope. The
+composer keeps the unsent text. Reopen the selector and choose a folder that
+is still there.
+
 The manual field accepts an absolute path or a path that starts with `~`. The
 gateway resolves both. The browser does not.
 

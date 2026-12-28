@@ -128,6 +128,18 @@ def test_missing_root_is_reported_as_missing(tmp_path: Path) -> None:
     assert payload["projects"] == []
 
 
+def test_invalid_root_is_reported_without_a_path(tmp_path: Path) -> None:
+    root = tmp_path / "not-a-directory"
+    root.write_text("x", encoding="utf-8")
+
+    payload = _controller(tmp_path, root).discover_projects()
+
+    assert payload["status"] == "invalid"
+    assert payload["root"] is None
+    assert payload["projects"] == []
+    assert payload["detail"]
+
+
 def test_inaccessible_root_is_reported_as_inaccessible(tmp_path: Path) -> None:
     if os.geteuid() == 0:
         pytest.skip("the root user can read a mode 000 directory")
@@ -270,6 +282,33 @@ def test_changed_root_invalidates_the_listed_choice(tmp_path: Path) -> None:
             can_change_project=True,
             can_use_full_access=True,
         )
+
+
+@pytest.mark.parametrize("name", ["..", "../outside", "alpha/nested", "alpha\\nested", "alpha\x00"])
+def test_discovery_name_cannot_leave_the_listed_root(tmp_path: Path, name: str) -> None:
+    root = tmp_path / "Work"
+    root.mkdir()
+    (root / "alpha").mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    sessions = SessionManager(tmp_path / "sessions")
+    controller = _controller(tmp_path, root, sessions=sessions)
+
+    with pytest.raises(WorkspaceScopeError) as rejected:
+        controller.scope_for_new_chat(
+            {
+                "workspace_scope": {
+                    "project_path": str(outside),
+                    "access_mode": "restricted",
+                    "discovery": {"root": str(root.resolve()), "name": name},
+                }
+            },
+            can_change_project=True,
+            can_use_full_access=True,
+        )
+
+    assert rejected.value.status == 400
+    assert sessions.list_sessions() == []
 
 
 def test_marker_path_must_match_the_listed_child(tmp_path: Path) -> None:

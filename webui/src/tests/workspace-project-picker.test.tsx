@@ -63,6 +63,19 @@ function Picker({
 }
 
 describe("composer project discovery", () => {
+  it("keeps the manual selector when the gateway does not announce discovery", async () => {
+    const user = userEvent.setup();
+    const load = vi.fn();
+    render(<Picker />);
+
+    await user.click(screen.getByRole("button", { name: "Choose project" }));
+
+    expect(screen.getByRole("button", { name: /Default workspace/ })).toBeInTheDocument();
+    expect(screen.getByLabelText("Paste path")).toBeInTheDocument();
+    expect(screen.queryByText("Projects")).not.toBeInTheDocument();
+    expect(load).not.toHaveBeenCalled();
+  });
+
   it("lists projects when the selector opens and selects one immediately", async () => {
     const user = userEvent.setup();
     const load = vi.fn().mockResolvedValue(listing());
