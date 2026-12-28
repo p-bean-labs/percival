@@ -1,6 +1,6 @@
 # Percival 17 — Descobrir projetos de ~/Work no seletor WebUI
 
-**Data** 2026-12-27 · **Estado** proposto · **Alvo inicial** WebUI com gateway Percival, incluindo a instalação Docker Linux x86-64
+**Data** 2026-12-27 · **Estado** Fase 1 no gateway; Fases 2 e 3 abertas · **Alvo inicial** WebUI com gateway Percival, incluindo a instalação Docker Linux x86-64
 
 Um subdiretório imediato elegível da raiz de projetos deve aparecer no seletor, mesmo quando foi
 criado no host e ainda não tem sessão. A seleção inicia o chat no escopo escolhido e mantém o
@@ -12,7 +12,7 @@ Plano 11. A entrega reaproveita o bind `~/Work` → `/home/nanobot/Work` e a con
 
 ## Fase 1 — Descoberta no gateway
 
-- [ ] **1.1 · Expor a capacidade opcional.** Estender a API autenticada de workspaces, reutilizando
+- [x] **1.1 · Expor a capacidade opcional.** Estender a API autenticada de workspaces, reutilizando
   `resolve_project_root()` e o contexto de configuração do gateway. Anunciar a descoberta
   como capacidade opcional no protocolo em uso. Escolher o contrato de
   listagem que permita consulta ao abrir o seletor sem carregar o inventário no bootstrap de
@@ -23,13 +23,13 @@ Plano 11. A entrega reaproveita o bind `~/Work` → `/home/nanobot/Work` e a con
   [Contrato do cliente](../../nanobot/webui/client_contract.py) ·
   [Controlador](../../nanobot/webui/workspaces.py) ·
   [Raiz efetiva](../../nanobot/config/project_root.py)
-- [ ] **1.2 · Enumerar diretórios elegíveis.** Listar apenas os filhos imediatos reais da raiz,
+- [x] **1.2 · Enumerar diretórios elegíveis.** Listar apenas os filhos imediatos reais da raiz,
   incluindo pastas criadas fora do Percival. Retornar os metadados mínimos para o seletor, com
   ordenação, resposta limitada e paginação ou sinal de truncamento. Excluir symlinks antes
   de resolver o caminho e distinguir raiz válida sem projetos, desativada, ausente e
   inacessível conforme o diagnóstico efetivo. Aplicar o limite no gateway. A listagem deve
   ler diretórios sem criar registro de projeto, escanear conteúdo ou sair da raiz.
-- [ ] **1.3 · Revalidar a escolha.** Reutilizar a autoridade que valida o escopo e o modo de acesso.
+- [x] **1.3 · Revalidar a escolha.** Reutilizar a autoridade que valida o escopo e o modo de acesso.
   Identificar a escolha oriunda da lista no fluxo de seleção e na aplicação ao chat. Nesses
   pontos o gateway revalida a raiz efetiva e confirma que o filho original continua elegível
   antes de normalizar o caminho. Se a raiz mudar ou a pasta for removida ou substituída por
@@ -39,6 +39,33 @@ Plano 11. A entrega reaproveita o bind `~/Work` → `/home/nanobot/Work` e a con
   sujeitos à política da sessão.
   [Validação de escopos](../../nanobot/security/workspace_access.py) ·
   [Guia de segurança do workspace](../../.agent/security.md)
+
+A capacidade opcional é `webui.workspaces.discovery.v1`, no protocolo 1, sem elevar o piso.
+A listagem não entra no bootstrap: `GET /api/workspaces/projects?limit=&offset=` exige token e
+a autorização de seleção antes de resolver a raiz; sem essa autorização a resposta é 403, sem
+nomes, caminhos ou diagnóstico. O gateway usa `resolve_project_root()` sobre a configuração da
+própria instância, inclusive o override do instalador. O payload traz `status`
+(`ok`, `disabled`, `missing`, `invalid`, `inaccessible`), `root`, `projects` (`name`, `path`),
+`total`, `offset`, `limit`, `truncated` e `next_offset`. O limite é aplicado no gateway
+(padrão 50, máximo 200). A ordenação é por nome, sem diferenciar maiúsculas. Só entram filhos
+imediatos reais; symlinks e arquivos ficam de fora antes de qualquer resolução, e a listagem
+não cria sessão nem lê o conteúdo das pastas.
+
+A escolha da lista viaja em `workspace_scope.discovery` (`root`, `name`). O gateway revalida a
+raiz efetiva e o filho, com `lstat` no diretório aberto, antes de normalizar o caminho. Raiz
+alterada, pasta removida ou substituída por link devolve 409 acionável; `project_path` que não
+corresponde ao filho devolve 400. Uma conversa ainda não vinculada guarda a escolha e a
+revalida na primeira mensagem, mesmo sem o escopo no envelope, para não enviar a outro escopo.
+Seleção manual e sessão já vinculada seguem o contrato vigente.
+[Descoberta](../../nanobot/webui/project_discovery.py) ·
+[Rota](../../nanobot/webui/ws_http.py)
+
+Verificação local em 2026-12-28: `ruff check .` limpo; `basedpyright` sem erros nos arquivos
+alterados; testes novos e os de workspaces, contrato, raiz de projeto e rotas HTTP de
+workspaces passaram. A suíte completa (`pytest -q`) teve 8981 aprovados e 12 falhas já
+reproduzidas em `main` ou por ambiente desta sessão (`nh3` ausente, `web/dist` sem permissão
+de escrita, stub de ferramenta sem `has`, e asserções de `revision` no canal WebSocket).
+Fases 2 e 3 permanecem abertas.
 
 ## Fase 2 — Seletor do compositor
 

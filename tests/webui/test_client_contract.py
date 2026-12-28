@@ -57,3 +57,12 @@ def test_unknown_optional_capabilities_do_not_break_connection():
     value = webui_contract()
     value["capabilities"] = ["webui.core.v1", "a-future-optional-feature"]
     assert assess_webui_contract(value)["status"] == "compatible"
+
+
+def test_project_discovery_is_announced_as_an_optional_capability():
+    contract = webui_contract()
+    assert "webui.workspaces.discovery.v1" in contract["capabilities"]
+    # A host without the capability stays compatible; the client keeps the
+    # manual selection and the default scope.
+    without_discovery = {**contract, "capabilities": ["webui.core.v1"]}
+    assert assess_webui_contract(without_discovery)["status"] == "compatible"

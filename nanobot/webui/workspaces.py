@@ -6,12 +6,14 @@ import json
 import os
 import time
 from collections import OrderedDict
+from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
 from loguru import logger
 
 from nanobot.config.paths import get_webui_dir
+from nanobot.config.project_root import ProjectRoot
 from nanobot.security.workspace_access import (
     WORKSPACE_SCOPE_METADATA_KEY,
     WorkspaceScope,
@@ -19,6 +21,13 @@ from nanobot.security.workspace_access import (
     build_workspace_scope,
     default_workspace_scope,
     validate_workspace_scope_payload,
+)
+from nanobot.webui.project_discovery import (
+    DEFAULT_PROJECT_PAGE_SIZE,
+    DiscoveredChoice,
+    discover_projects,
+    parse_discovery_choice,
+    revalidate_choice,
 )
 from nanobot.webui.session_identity import webui_session_key
 
@@ -39,6 +48,27 @@ def _scope_change_is_non_escalating(current: WorkspaceScope, requested: Workspac
         requested.project_path == current.project_path
         and (not current.restrict_to_workspace or requested.restrict_to_workspace)
     )
+
+
+def _with_discovered_path(raw: object, path: Path) -> dict[str, Any]:
+    """Normalize a list-originated scope payload to the revalidated child path."""
+    data = dict(cast(dict[str, Any], raw))
+    requested = data.get("project_path") or data.get("path")
+    if requested is not None and requested != "":
+        if not isinstance(requested, str):
+            raise WorkspaceScopeError("project_path must be a string")
+        try:
+            normalized = Path(requested).expanduser().resolve(strict=False)
+        except (OSError, ValueError) as exc:
+            raise WorkspaceScopeError("project_path could not be resolved") from exc
+        if normalized != path:
+            raise WorkspaceScopeError(
+                "project_path does not match the selected project; reopen the project list",
+                status=400,
+            )
+    data.pop("path", None)
+    data["project_path"] = str(path)
+    return data
 
 
 def webui_workspace_state_path() -> Path:
@@ -186,11 +216,24 @@ class WebUIWorkspaceController:
         session_manager: SessionManager | None,
         default_workspace: Path,
         default_restrict_to_workspace: bool,
+        project_root: Callable[[], ProjectRoot] | None = None,
     ) -> None:
         self._sessions = session_manager
         self._default_workspace = default_workspace
         self._default_restrict_to_workspace = default_restrict_to_workspace
+        self._project_root = project_root
         self._draft_scopes: OrderedDict[str, WorkspaceScope] = OrderedDict()
+        self._pending_discoveries: OrderedDict[str, DiscoveredChoice] = OrderedDict()
+
+    def discover_projects(
+        self,
+        *,
+        limit: int = DEFAULT_PROJECT_PAGE_SIZE,
+        offset: int = 0,
+    ) -> dict[str, Any]:
+        """List eligible project directories for a caller already authorized to select one."""
+        root = self._project_root() if self._project_root is not None else ProjectRoot()
+        return discover_projects(root, limit=limit, offset=offset)
 
     def default_scope(self) -> WorkspaceScope:
         return default_scope_for_webui(
@@ -275,8 +318,34 @@ class WebUIWorkspaceController:
         can_change_project: bool,
         can_use_full_access: bool,
     ) -> WorkspaceScope:
+        scope, _choice = self._resolve_envelope(
+            envelope,
+            session_key=session_key,
+            can_change_project=can_change_project,
+            can_use_full_access=can_use_full_access,
+        )
+        return scope
+
+    def _resolve_envelope(
+        self,
+        envelope: dict[str, Any],
+        *,
+        session_key: str | None,
+        can_change_project: bool,
+        can_use_full_access: bool,
+    ) -> tuple[WorkspaceScope, DiscoveredChoice | None]:
         current = self.scope_for_session_key(session_key) if session_key else self.default_scope()
         raw = envelope.get(WORKSPACE_SCOPE_METADATA_KEY)
+        choice = parse_discovery_choice(raw)
+        if choice is not None:
+            # Authorize before the gateway reads the root, then confirm the
+            # listed child is still eligible before normalizing its path.
+            if not can_change_project:
+                raise WorkspaceScopeError(
+                    "project selection is unavailable for this connection",
+                    status=403,
+                )
+            raw = _with_discovered_path(raw, self._revalidate(choice))
         if raw is None:
             scope = current
         else:
@@ -303,7 +372,7 @@ class WebUIWorkspaceController:
                 "full workspace access is unavailable for this connection",
                 status=403,
             )
-        return scope
+        return scope, choice
 
     def scope_for_new_chat(
         self,
@@ -311,13 +380,17 @@ class WebUIWorkspaceController:
         *,
         can_change_project: bool,
         can_use_full_access: bool,
+        chat_id: str | None = None,
     ) -> WorkspaceScope:
-        return self.scope_from_envelope(
+        scope, choice = self._resolve_envelope(
             envelope,
             session_key=None,
             can_change_project=can_change_project,
             can_use_full_access=can_use_full_access,
         )
+        if chat_id is not None:
+            self._remember_choice(webui_session_key(chat_id), choice)
+        return scope
 
     def scope_for_set_request(
         self,
@@ -331,13 +404,15 @@ class WebUIWorkspaceController:
         if chat_running:
             raise WorkspaceScopeError("chat_running", status=409)
         session_key = webui_session_key(chat_id)
-        scope = self.scope_from_envelope(
+        scope, choice = self._resolve_envelope(
             envelope,
             session_key=session_key,
             can_change_project=can_change_project,
             can_use_full_access=can_use_full_access,
         )
-        return self._accepted_scope(session_key, scope)
+        accepted = self._accepted_scope(session_key, scope)
+        self._remember_choice(session_key, choice)
+        return accepted
 
     def scope_for_message(
         self,
@@ -350,13 +425,26 @@ class WebUIWorkspaceController:
     ) -> WorkspaceScope:
         session_key = webui_session_key(chat_id)
         current = self.scope_for_session_key(session_key)
-        scope = self.scope_from_envelope(
+        raw = envelope.get(WORKSPACE_SCOPE_METADATA_KEY)
+        pending = self._pending_choice(session_key)
+        if raw is None and pending is not None:
+            # A staged list-originated choice is revalidated before the first
+            # message may be applied to it.
+            self._revalidate(pending)
+        scope, choice = self._resolve_envelope(
             envelope,
             session_key=session_key,
             can_change_project=can_change_project,
             can_use_full_access=can_use_full_access,
         )
+        if raw is not None:
+            self._remember_choice(session_key, choice)
         if scope.revision != current.revision:
+            if choice is not None and (
+                scope.project_path != current.project_path
+                or scope.access_mode != current.access_mode
+            ):
+                raise WorkspaceScopeError("workspace scope is stale", status=409)
             scope = current
         if (
             WORKSPACE_SCOPE_METADATA_KEY in envelope
@@ -365,6 +453,43 @@ class WebUIWorkspaceController:
         ):
             raise WorkspaceScopeError("chat_running", status=409)
         return scope
+
+    def _revalidate(self, choice: DiscoveredChoice) -> Path:
+        if self._project_root is None:
+            raise WorkspaceScopeError(
+                "project discovery is unavailable on this gateway",
+                status=409,
+            )
+        return revalidate_choice(self._project_root(), choice)
+
+    def _remember_choice(self, session_key: str, choice: DiscoveredChoice | None) -> None:
+        """Keep the list-originated choice of a chat that is not bound yet."""
+        if choice is None:
+            self._pending_discoveries.pop(session_key, None)
+            return
+        self._pending_discoveries[session_key] = choice
+        self._pending_discoveries.move_to_end(session_key)
+        while len(self._pending_discoveries) > _MAX_DRAFT_SCOPES:
+            self._pending_discoveries.popitem(last=False)
+
+    def _pending_choice(self, session_key: str) -> DiscoveredChoice | None:
+        choice = self._pending_discoveries.get(session_key)
+        if choice is None:
+            return None
+        if self._session_is_bound(session_key):
+            self._pending_discoveries.pop(session_key, None)
+            return None
+        return choice
+
+    def _session_is_bound(self, session_key: str) -> bool:
+        """Return whether the session already stores its own workspace scope."""
+        if self._sessions is None:
+            return False
+        data = self._sessions.read_session_metadata(session_key)
+        if not isinstance(data, dict):
+            return False
+        metadata = data.get("metadata", {})
+        return isinstance(metadata, dict) and WORKSPACE_SCOPE_METADATA_KEY in metadata
 
     def _accepted_scope(self, session_key: str, scope: WorkspaceScope) -> WorkspaceScope:
         current = self.scope_for_session_key(session_key)
@@ -395,6 +520,7 @@ class WebUIWorkspaceController:
             session.metadata[WORKSPACE_SCOPE_METADATA_KEY] = scope.metadata()
             self._sessions.save(session)
         self._draft_scopes.pop(session_key, None)
+        self._pending_discoveries.pop(session_key, None)
 
     def stage_scope(self, chat_id: str, scope: WorkspaceScope) -> None:
         """Keep a new chat's scope transient until its first accepted message."""
@@ -412,4 +538,5 @@ class WebUIWorkspaceController:
 
     def discard_draft_scope(self, session_key: str) -> bool:
         """Discard the staged scope for a chat that has not persisted yet."""
+        self._pending_discoveries.pop(session_key, None)
         return self._draft_scopes.pop(session_key, None) is not None

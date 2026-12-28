@@ -9,7 +9,9 @@ from typing import TYPE_CHECKING, Any, Callable
 
 from loguru import logger as default_logger
 
+from nanobot.config.errors import ConfigLoadError
 from nanobot.config.loader import get_config_path
+from nanobot.config.project_root import ProjectRoot, resolve_project_root
 from nanobot.webui.gateway_auth import AccessController
 from nanobot.webui.gateway_endpoint import WebUIGatewayEndpoint
 from nanobot.webui.gateway_tokens import GatewayTokenStore
@@ -108,10 +110,23 @@ def build_gateway_services(
         attachment_limits=ingress.attachments,
     )
     transcripts = WebUITranscriptRecorder(log=logger)
+
+    def effective_project_root() -> ProjectRoot:
+        """Resolve the root this gateway sees, from its own configuration."""
+        try:
+            return resolve_project_root(settings.config.load())
+        except ConfigLoadError:
+            logger.warning("project discovery could not read the gateway configuration")
+            return ProjectRoot(
+                problem="the gateway configuration could not be read",
+                status="invalid",
+            )
+
     workspaces = WebUIWorkspaceController(
         session_manager=session_manager,
         default_workspace=workspace_path,
         default_restrict_to_workspace=default_restrict_to_workspace,
+        project_root=effective_project_root,
     )
     temporary_chats = WebUITemporaryChats(
         bus=bus,

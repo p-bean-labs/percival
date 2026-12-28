@@ -3748,6 +3748,105 @@ def test_workspace_payload_separates_remote_project_selection_from_full_access(
 
 
 @pytest.mark.asyncio
+async def test_workspace_projects_lists_eligible_directories(
+    bus: MagicMock,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = tmp_path.parent / f"{tmp_path.name}-projects"
+    (root / "alpha").mkdir(parents=True)
+    (root / "notes.txt").write_text("x", encoding="utf-8")
+    monkeypatch.setenv("PERCIVAL_PROJECT_ROOT", str(root))
+    channel = _ch(bus, workspace_path=tmp_path / "workspace")
+    token = channel.gateway.tokens.issue_api_token(300)
+
+    response = await channel.gateway.http.dispatch(
+        _LOCAL,
+        _FakeReq(
+            {"Authorization": f"Bearer {token}", "Host": "127.0.0.1:8765"},
+            path="/api/workspaces/projects?limit=1",
+        ),
+    )
+
+    assert response is not None
+    assert response.status_code == 200
+    body = json.loads(response.body.decode())
+    assert body["status"] == "ok"
+    assert body["root"] == str(root.resolve())
+    assert body["projects"] == [{"name": "alpha", "path": str(root.resolve() / "alpha")}]
+    assert body["truncated"] is False
+
+
+@pytest.mark.asyncio
+async def test_workspace_projects_requires_a_token(
+    bus: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("PERCIVAL_PROJECT_ROOT", str(Path.cwd()))
+    channel = _ch(bus)
+
+    response = await channel.gateway.http.dispatch(
+        _LOCAL,
+        _FakeReq({"Host": "127.0.0.1:8765"}, path="/api/workspaces/projects"),
+    )
+
+    assert response is not None
+    assert response.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_workspace_projects_denies_direct_calls_without_selection_authorization(
+    bus: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    channel = _ch(bus)
+    token = channel.gateway.tokens.issue_api_token(300)
+
+    def fail() -> Any:
+        raise AssertionError("the root must not be read without selection authorization")
+
+    monkeypatch.setattr(channel.gateway.workspaces, "_project_root", fail)
+    monkeypatch.setattr(
+        channel.gateway.http,
+        "workspace_project_selection_available",
+        lambda _connection: False,
+    )
+
+    response = await channel.gateway.http.dispatch(
+        _LOCAL,
+        _FakeReq(
+            {"Authorization": f"Bearer {token}", "Host": "127.0.0.1:8765"},
+            path="/api/workspaces/projects",
+        ),
+    )
+
+    assert response is not None
+    assert response.status_code == 403
+    assert b"project selection is unavailable" in response.body
+
+
+@pytest.mark.asyncio
+async def test_workspace_projects_rejects_an_invalid_limit(
+    bus: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("PERCIVAL_PROJECT_ROOT", str(Path.cwd()))
+    channel = _ch(bus)
+    token = channel.gateway.tokens.issue_api_token(300)
+
+    response = await channel.gateway.http.dispatch(
+        _LOCAL,
+        _FakeReq(
+            {"Authorization": f"Bearer {token}", "Host": "127.0.0.1:8765"},
+            path="/api/workspaces/projects?limit=abc",
+        ),
+    )
+
+    assert response is not None
+    assert response.status_code == 400
+
+
+@pytest.mark.asyncio
 async def test_workspace_folder_picker_rejects_direct_http(
     bus: MagicMock,
     monkeypatch: pytest.MonkeyPatch,

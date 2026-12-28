@@ -308,6 +308,7 @@ class WebUICommandRouter:
                     envelope,
                     can_change_project=self.workspace_project_selection_available(connection),
                     can_use_full_access=self.workspace_full_access_available(connection),
+                    chat_id=new_id,
                 ),
             )
             if scope is None:

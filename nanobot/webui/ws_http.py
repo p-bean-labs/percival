@@ -120,6 +120,7 @@ from nanobot.webui.native_folder_picker import (
     native_folder_picker_available,
     pick_native_folder,
 )
+from nanobot.webui.project_discovery import DEFAULT_PROJECT_PAGE_SIZE
 from nanobot.webui.session_automations import (
     all_automations_payload,
     serialize_automation_jobs,
@@ -177,6 +178,17 @@ def _etag_matches(value: str, etag: str) -> bool:
         candidate.strip().removeprefix("W/") in {"*", etag}
         for candidate in value.split(",")
     )
+
+
+def _parse_page_value(raw: str | None, default: int) -> int | None:
+    """Read one non-negative paging parameter, or None when it is unusable."""
+    if raw is None or not raw.strip():
+        return default
+    try:
+        value = int(raw)
+    except ValueError:
+        return None
+    return value if value >= 0 else None
 
 
 @dataclass(slots=True)
@@ -1770,6 +1782,8 @@ class GatewayHTTPHandler:
             return self._handle_commands(request)
         if got == "/api/workspaces/pick-folder":
             return await self._handle_workspace_folder_picker(connection, request)
+        if got == "/api/workspaces/projects":
+            return self._handle_workspace_projects(connection, request)
         if got == "/api/workspaces":
             return self._handle_workspaces(connection, request)
         if got == "/api/webui/skills/search":
@@ -1824,6 +1838,25 @@ class GatewayHTTPHandler:
                     request,
                 ),
             )
+        )
+
+    def _handle_workspace_projects(self, connection: Any, request: WsRequest) -> Response:
+        """List eligible project directories for a caller allowed to select one.
+
+        Selection authorization is applied before the root is read, so a
+        connection without it receives no names, paths or root diagnostics.
+        """
+        if not self.check_api_token(request):
+            return _http_error(401, "Unauthorized")
+        if not self.workspace_project_selection_available(connection):
+            return _http_error(403, "project selection is unavailable for this connection")
+        query = _parse_query(request.path)
+        limit = _parse_page_value(_query_first(query, "limit"), DEFAULT_PROJECT_PAGE_SIZE)
+        offset = _parse_page_value(_query_first(query, "offset"), 0)
+        if limit is None or offset is None:
+            return _http_error(400, "invalid limit or offset")
+        return _http_json_response(
+            self.workspaces.discover_projects(limit=limit, offset=offset)
         )
 
     async def _handle_workspace_folder_picker(
