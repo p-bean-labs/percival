@@ -145,15 +145,16 @@ segue sua própria resolução de raízes. [Guia de migração KG](../kg-migrati
   autenticados retornaram HTTP 200 na imagem candidata. Resultados abaixo.
   [Testes HTTP](../../tests/kg/test_gateway_f6.py) ·
   [Testes do CLI](../../tests/kg/test_cli_kg.py)
-- [ ] **3.1 · Diagnosticar o 401 e concluir o aceite HTTP.** Subir o gateway
+- [x] **3.1 · Diagnosticar o 401 e concluir o aceite HTTP.** Subir o gateway
   candidato com um volume sintético novo e provisionar a credencial pela CLI.
   Conferir o volume, o diretório de estado e a configuração efetiva usados
   pela CLI e pelo gateway, sem registrar segredos. Se a CLI validar a
   credencial e `/auth/login` continuar retornando 401, isolar a causa e
   corrigir o fixture ou a integração de autenticação conforme o diagnóstico.
-  Registrar a causa e o resultado no candidato verificado. O aceite exige
-  login bem-sucedido, HTTP 200 nos `healthz` autenticados de CM e AK e uma
-  escrita e uma leitura de dados sintéticos pela interface HTTP.
+  Registrar o diagnóstico e o resultado no candidato verificado. O aceite
+  exige login bem-sucedido, HTTP 200 nos `healthz` autenticados de CM e AK,
+  escrita sintética por WebSocket autenticado e leitura por HTTP, conforme
+  o [contrato da interface KG](../kg-migration.md).
 - [ ] **3.2 · Ensaiar instalação e retomada.** Em ambiente descartável, usando a combinação
   candidata, verificar a instalação nova do perfil padrão, a atualização com dados
   anteriores, adoção, modos `mcp` e `both`, raízes personalizadas e falha de diagnóstico.
@@ -240,5 +241,25 @@ segue sua própria resolução de raízes. [Guia de migração KG](../kg-migrati
   mesmo volume, healthz sem autenticação retornou 401, login e bootstrap
   retornaram 200, e os healthz autenticados de CM e AK retornaram 200
   com `bundle=ready` e `graph=missing`. O resultado supera o bloqueio
-  observado no primeiro ensaio para esses endpoints. A causa do 401 anterior
-  e o aceite HTTP de leitura e escrita continuam no item seguinte de 3.1.
+  observado no primeiro ensaio para esses endpoints.
+
+### Aceite da interface KG em volume novo
+
+- A mesma imagem candidata rodou no DinD com rede externa desabilitada e
+  volume novo `p14-http31-state`, montado em `/home/nanobot/.percival`.
+  Após `onboard`, gateway e CLI usaram
+  `/home/nanobot/.percival/config.json`, com workspace sob o mesmo volume.
+  `auth status` reportou o verificador ausente antes do provisionamento.
+- O login retornou 401 antes do provisionamento. O comando interativo
+  `nanobot auth init --config` foi concluído via PTY sem registrar a senha
+  sintética. A verificação local confirmou a senha recém-provisionada no
+  mesmo volume. Com uma senha diferente, o login retornou 401. Com a senha
+  provisionada pela CLI, retornou 200 sem reiniciar o gateway. O 401
+  anterior com senha validada pela CLI não se reproduziu nesse ensaio.
+  A causa histórica permanece indeterminada e nenhuma alteração de código
+  foi necessária para o aceite.
+- Após login e bootstrap, os dois `healthz` autenticados retornaram 200
+  com `bundle=ready`. A ação autenticada `kg.memory.notes.body` alterou
+  uma nota sintética de CM por WebSocket. O GET autenticado retornou 200
+  com o novo conteúdo e o mesmo hash retornado pela mutação. A API HTTP
+  do KG atende leituras. As mutações usam WebSocket.
