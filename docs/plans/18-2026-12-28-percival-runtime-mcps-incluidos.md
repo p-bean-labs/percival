@@ -34,12 +34,12 @@ segue o Plano 3 da IaC e pode aproveitar a evidência aplicável da integração
   - [Plano individual de Khan Calendar](../../../percival-khan-calendar/docs/plans/2026-12-28-distribuicao-docker-hub-e-catalogo.md)
   - [Ficha de origem Khan Calendar 0.4.4](../../../percival-khan-calendar/docs/plans/ficha-khan-calendar-0.4.4.md) — digest publicado, perfil e evidências; a prova em Engine 29.10.1 sem cache permanece pendente no plano individual.
   - [Plano individual de Notes](../../../percival-notes-mcp/docs/plans/2026-12-28-distribuicao-docker-hub-e-catalogo.md)
+  - [Ficha de origem Notes 0.1.5](../../../percival-notes-mcp/docs/plans/ficha-notes-0.1.5.md) — digest publicado e evidências; a prova em Engine sem cache e a reconciliação dos metadados permanecem pendentes.
 
-  O plano individual do Notes concluiu a etapa 1 (perfil de execução e evidência local) em
-  2026-12-30, com a candidata local `sha256:24eef26f…` (revisão `f64ded4`). A construção foi
-  direta no Engine: a ponte do executor segue indisponível, então **não há recibo de build
-  gerenciado**, e a etapa 2 do plano individual (candidata publicada por tag) e a promoção
-  continuam pendentes. Dois achados desse ensaio precisam ser aplicados na conferência do
+  O Notes publicou `0.1.5` por tag e ensaiou o digest público em 2026-12-30. A ficha
+  registra o perfil e os resultados; a promoção e a prova pelo gestor continuam pendentes.
+  O ensaio anterior da candidata local foi construído diretamente no Engine e não tem recibo
+  de build gerenciado. Dois achados de origem precisam ser aplicados na conferência do
   contrato de integração, no perfil efetivo do broker e na prova pelo gestor:
 
   | Achado de origem (Notes, 2026-12-30) | Consequência neste plano |
