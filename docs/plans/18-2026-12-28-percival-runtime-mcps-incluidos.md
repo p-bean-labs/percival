@@ -34,6 +34,23 @@ segue o Plano 3 da IaC e pode aproveitar a evidência aplicável da integração
   - [Plano individual de Khan Calendar](../../../percival-khan-calendar/docs/plans/2026-12-28-distribuicao-docker-hub-e-catalogo.md)
   - [Plano individual de Notes](../../../percival-notes-mcp/docs/plans/2026-12-28-distribuicao-docker-hub-e-catalogo.md)
 
+  O plano individual do Notes concluiu a etapa 1 (perfil de execução e evidência local) em
+  2026-12-30, com a candidata local `sha256:24eef26f…` (revisão `f64ded4`). A construção foi
+  direta no Engine: a ponte do executor segue indisponível, então **não há recibo de build
+  gerenciado**, e a etapa 2 do plano individual (candidata publicada por tag) e a promoção
+  continuam pendentes. Dois achados desse ensaio precisam ser aplicados na conferência do
+  contrato de integração, no perfil efetivo do broker e na prova pelo gestor:
+
+  | Achado de origem (Notes, 2026-12-30) | Consequência neste plano |
+  | --- | --- |
+  | **SIGINT não para o contêiner.** Em 10 s o servidor deixa de responder, mas o processo sobrevive; a saída só veio do escalonamento para SIGTERM (0,03 s, código de saída 130). | O prazo de parada é ancorado em **SIGTERM, com escalonamento**. SIGINT não pode ser o sinal de parada. Vale para a desativação (3.3) e para a prova do perfil na fase 4. |
+  | **A rede precisa ser declarada.** O fixture Compose do Notes não declarava a rede; agora declara `network_mode: "none"` e o harness de conformance passou a exigir essa declaração. | A rede `none` é explícita na receita de referência de cada app, sem depender do padrão do broker. Registrar no perfil efetivo (2.2) e conferir na fase 4. |
+
+  A medição completa, com os tempos de startup, EOF, SIGTERM e SIGINT, os controles efetivos do
+  contêiner e o ensaio de escrita interrompida, está em **Execução concluída em 2026-12-30** no
+  plano individual do Notes.
+  [Etapa 1 do plano do Notes](../../../percival-notes-mcp/docs/plans/2026-12-28-distribuicao-docker-hub-e-catalogo.md#etapa-1--perfil-de-execução-e-evidência-local)
+
 - [ ] **1.2 · Validar as quatro imagens exatas.** Conferir commit de origem, versão, repositório
   oficial no Docker Hub, tag, digest OCI e plataforma `linux/amd64` para o primeiro alvo. Ligar
   cada identidade à procedência, ao SBOM, ao scan e à prova de pull anônimo pelo digest em Engine
@@ -78,7 +95,14 @@ segue o Plano 3 da IaC e pode aproveitar a evidência aplicável da integração
   broker aplica com os requisitos dos quatro Dockerfiles e receitas de referência, incluindo raiz
   somente leitura, `tmpfs`, limites de processo e grace period onde o contrato do app exigir.
   Implementar os controles tipados que faltarem e verificar sua configuração efetiva no Engine.
+  Duas medições do plano individual do Notes fixam o desenho: a rede `none` é **declarada
+  explicitamente** na receita de cada app, sem depender do padrão do broker, e o caminho de
+  parada usa **SIGTERM com escalonamento** — no Notes, SIGINT deixou o contêiner no ar por 10 s
+  (o servidor parou de responder, o processo sobreviveu) e a saída só veio do escalonamento para
+  SIGTERM (0,03 s, código 130). Um grace period que conte apenas com SIGINT deixaria o
+  container no ar.
   [Overlay do broker](../../docker-compose.mcp-broker.yml) · [Política de mounts](../../nanobot/mcp_docker/mount_policy.py)
+  · [Etapa 1 do plano do Notes](../../../percival-notes-mcp/docs/plans/2026-12-28-distribuicao-docker-hub-e-catalogo.md#etapa-1--perfil-de-execução-e-evidência-local)
 - [ ] **2.3 · Preparar a imagem do broker.** Aplicar o fluxo de imagem do Percival ao broker
   candidato, com revisão de origem, versão, plataforma, SBOM, scan, digest OCI e prova de pull
   anônimo após publicação autorizada. Usar a combinação broker/gateway qualificada no Plano 19.
@@ -122,7 +146,7 @@ segue o Plano 3 da IaC e pode aproveitar a evidência aplicável da integração
 
 | Servidor | Perfil conferido na fase 1 e prova pelo gestor |
 | --- | --- |
-| **Notes** | Usar um bind gravável dedicado em `/vault`, UID/GID `65532:65532` e rede `none`. Abrir um vault descartável, chamar `notes_get_status`, gravar uma nota de teste e lê-la após recriar o container. O vault existente só entra mediante escolha explícita do usuário. [Contrato do Notes](../../../percival-notes-mcp/README.md#managed-runtime-authoritative) |
+| **Notes** | Usar um bind gravável dedicado em `/vault`, UID/GID `65532:65532` e rede `none` declarada explicitamente na receita, não herdada do broker. Abrir um vault descartável, chamar `notes_get_status`, gravar uma nota de teste e lê-la após recriar o container. A parada usa **SIGTERM**: no ensaio de origem de 2026-12-30, SIGINT deixou o contêiner no ar por 10 s e a saída só veio do escalonamento para SIGTERM (0,03 s, código 130). O vault existente só entra mediante escolha explícita do usuário. [Contrato do Notes](../../../percival-notes-mcp/README.md#managed-runtime-authoritative) · [Etapa 1 do plano do Notes](../../../percival-notes-mcp/docs/plans/2026-12-28-distribuicao-docker-hub-e-catalogo.md#etapa-1--perfil-de-execução-e-evidência-local) |
 | **Khan Calendar** | Montar `/data` gravável para UID/GID `1000:1000` com rede `none`. Verificar inicialização do calendário, `khan_get_status` e consistência de uma entrada sintética depois de recriar o container. Manter a associação do calendário escolhido e o fuso horário durante o ciclo. [Contrato do Khan](../../../percival-khan-calendar/README.md#run-with-docker) |
 | **AgentMail** | Montar a chave e o identificador da caixa como arquivos individuais somente leitura. Qualificar o egress e o tempo de startup e de encerramento. Exercitar `mail_get_status` e uma leitura segura em fixture. A origem `0.5.1` foi homologada com a configuração AgentMail existente do Positronic, por decisão do operador, sem envio; a prova do lifecycle pelo gestor permanece pendente. Usar o mesmo digest da [ficha de origem](../../../percival-agentmail-mcp/docs/plans/ficha-agentmail-0.5.1.md) e do manifesto na fase 1. [Configuração do AgentMail](../../../percival-agentmail-mcp/README.md#configuration) · [Manifesto](../../../pblabs-mcp-index/servers/agentmail/pblabs.app.yaml) |
 | **Deep Research** | Aplicar `INFERENCE_API_KEY_FILE` com bind individual somente leitura e o scratch do perfil; a prova direta dispensou binds de relatórios e logs. Conciliar o teto padrão de 1 GiB do broker com a carga sintética medida sob 2 GiB e 256 tarefas, incluindo relatórios e cache miss fora do limitador compartilhado. A parada direta usou prazo de 10 s e terminou por SIGTERM; qualificar lifecycle e limites pelo gestor, sem inferir término gracioso. Provar pesquisa, relatório, timeout e cancelamento e medir os orçamentos do worker, broker e cliente. [Evidência e receita](../../../percival-deep-research/docs/runtime-profile.md#direct-sizing-evidence-for-percival-18) · [Contrato de chamadas](../../../percival-deep-research/README.md) |
