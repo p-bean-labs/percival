@@ -32,6 +32,7 @@ segue o Plano 3 da IaC e pode aproveitar a evidência aplicável da integração
   - [Plano individual de AgentMail](../../../percival-agentmail-mcp/docs/plans/2026-12-28-distribuicao-docker-hub-e-catalogo.md)
   - [Plano individual de Deep Research](../../../percival-deep-research/docs/plans/2026-12-28-distribuicao-docker-hub-e-catalogo.md)
   - [Plano individual de Khan Calendar](../../../percival-khan-calendar/docs/plans/2026-12-28-distribuicao-docker-hub-e-catalogo.md)
+  - [Ficha de origem Khan Calendar 0.4.4](../../../percival-khan-calendar/docs/plans/ficha-khan-calendar-0.4.4.md) — digest publicado, perfil e evidências; a prova em Engine 29.10.1 sem cache permanece pendente no plano individual.
   - [Plano individual de Notes](../../../percival-notes-mcp/docs/plans/2026-12-28-distribuicao-docker-hub-e-catalogo.md)
 
   O plano individual do Notes concluiu a etapa 1 (perfil de execução e evidência local) em
