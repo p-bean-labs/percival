@@ -24,6 +24,12 @@ mesma rodada de homologação de cada sistema. Suporte é registrado por perfil 
 · [Tarefa recorrente do instalador](recurring-tasks/ATUALIZAR_INSTALADOR_PERCIVAL.md)
 · [Relatório da implementação atual](../reports/2026-12-28-instalador-percival.md)
 
+Para os ensaios de migração e recuperação, reutilizar os casos de persistência
+de Notes e Khan após recriação, recuperação do AgentMail via backup no schema 2
+e timeout e cancelamento do Deep Research. As pendências de homologação por
+digest continuam registradas na Fase 4 do Plano 18.
+[Evidências do gestor](evidencias/plan18-fase4/README.md).
+
 ## Fase 1 — Bundle e aquisição
 
 - [ ] **1.1 · Versionar o contrato da composição.** Estender o bundle atestado com o conjunto

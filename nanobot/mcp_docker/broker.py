@@ -36,7 +36,6 @@ from nanobot.mcp_docker.contracts import (
 )
 from nanobot.mcp_docker.mount_policy import MountPolicy
 from nanobot.mcp_docker.official_set import (
-    EOF_FIRST,
     authorize_official_secrets,
     local_digest,
 )
@@ -397,21 +396,10 @@ def _exit_observation(server_id: str) -> tuple[bool, int | None]:
     return values.get("Running") is True, code if isinstance(code, int) else None
 
 
-def _send_stdin_eof(server_id: str, timeout: int) -> None:
-    """Close the container stdin. A timeout is not an observed exit."""
-    try:
-        subprocess.run(
-            [DOCKER, "attach", "--sig-proxy=false", _name(server_id)],
-            input="", text=True, timeout=timeout, capture_output=True, check=False,
-        )
-    except (OSError, subprocess.TimeoutExpired):
-        return
-
-
 def observe_shutdown(server_id: str) -> dict[str, object]:
     """Stop with the app deadline and record the exit before calling it graceful.
 
-    Khan closes stdin first. Every app then gets SIGTERM for its own grace.
+    Every app gets SIGTERM for its configured grace period.
     SIGKILL is the only escalation, and it is never reported as graceful.
     A stop that overlaps an in-flight call is recorded, not hidden.
     """
@@ -423,22 +411,15 @@ def observe_shutdown(server_id: str) -> dict[str, object]:
             "signal": None, "exitCode": code,
         }
     timeout = stop_timeout_s(server_id)
+    # Docker attach does not deliver EOF with the managed stdin profile.
     signal: str | None = None
-    if server_id in EOF_FIRST:
-        # Khan's published profile starts with a 15 s EOF window. A shorter
-        # cap would escalate to SIGTERM while stdin close is still in progress.
-        _send_stdin_eof(server_id, timeout)
-        running, code = _exit_observation(server_id)
-        if not running:
-            signal = "EOF"
-    if running:
-        try:
-            docker("stop", "--time", str(timeout), _name(server_id), timeout=timeout + 20)
-        except BrokerError:
-            pass
-        running, code = _exit_observation(server_id)
-        if not running:
-            signal = "SIGTERM"
+    try:
+        docker("stop", "--time", str(timeout), _name(server_id), timeout=timeout + 20)
+    except BrokerError:
+        pass
+    running, code = _exit_observation(server_id)
+    if not running:
+        signal = "SIGKILL" if code == 137 else "SIGTERM" if code in {0, 143} else None
     if running:
         try:
             docker("kill", _name(server_id))
@@ -450,7 +431,7 @@ def observe_shutdown(server_id: str) -> dict[str, object]:
     return {
         "duringCall": during_call,
         "observed": observed,
-        "graceful": observed and signal in {"EOF", "SIGTERM"},
+        "graceful": observed and signal == "SIGTERM",
         "signal": signal,
         "exitCode": code,
     }

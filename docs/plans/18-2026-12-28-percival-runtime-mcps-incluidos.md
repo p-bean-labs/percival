@@ -369,12 +369,12 @@ promoção.
 
 ## Fase 4 — Provar o contrato de cada imagem pelo gestor
 
-| Servidor | Perfil conferido na fase 1 e prova pelo gestor |
-| --- | --- |
-| **Notes** | Vincular apenas `/vault` gravável para `65532:65532`, com rede `none` e sem credenciais. Chamar `notes_get_status`, gravar uma nota sintética e reler após recriar e reativar o contêiner. Conferir uma escrita interrompida e o retorno com o vault preservado. Testar SIGTERM com prazo limitado. No digest publicado, SIGINT deixou o processo vivo por 10 s e exigiu SIGTERM. Selecionar um vault existente por escolha explícita. [Perfil direto](../../../percival-notes-mcp/docs/plans/ficha-notes-0.1.5.md#perfil-e-contrato) |
-| **Khan Calendar** | Vincular apenas `/data` gravável para `1000:1000`, com rede `none` e sem credenciais. Usar `KHAN_WORKSPACE_DIR=/data`, lock habilitado, um escritor por workspace e manter o calendário e o fuso escolhidos. Usar os defaults homologados `nanobot` e `America/Sao_Paulo` no caso novo. Conferir `khan_get_status`, recriação e persistência de evento sintético. Ensaiar EOF com prazo inicial de 15 s, seguido de SIGTERM com prazo limitado e escalonamento. Reler o estado após uma operação interrompida. [Perfil direto](../../../percival-khan-calendar/docs/plans/ficha-khan-calendar-0.4.4.md#perfil-direto) |
-| **AgentMail** | Usar `1000:1000`, bridge com egress ao provedor já no startup e apenas os binds de segredo somente leitura `AGENTMAIL_API_KEY_FILE=/app/.secrets/agentmail_api_key` e `AGENTMAIL_INBOX_ID_FILE=/app/.secrets/agentmail_inbox_id`. Dimensionar `initialize` em toda a cadeia gateway/broker/cliente para três tentativas HTTP, backoff e folga. O prazo curto atual do broker é 18 s. Com timeout HTTP de 30 s, a origem registrou 92,53 s contra o provedor sem resposta. Reservar no mínimo 10 s para parada. Exercitar `mail_get_status`, `mail_get_inbox_info`, configuração ausente, falha sanitizada e retorno à revisão anterior. [Perfil direto](../../../percival-agentmail-mcp/docs/plans/ficha-agentmail-0.5.1.md#perfil-direto) |
-| **Deep Research** | Usar `1000:1000`, bridge com egress para o endpoint de inferência, DuckDuckGo, Yahoo no fallback e páginas fonte. Configurar somente o bind de segredo `INFERENCE_API_KEY_FILE=/app/.secrets/inference_api_key` em leitura. Validar `INFERENCE_BASE_URL` quando aplicável e `INFERENCE_LLM` (padrão `openai:gpt-4o-mini`) por chamada de pesquisa em fixture. Os relatórios retornam como texto, os logs vão a stderr e sessão, contexto e cache ficam em memória. Acompanhar os limites e as provas abaixo. [Perfil direto](../../../percival-deep-research/docs/plans/ficha-percival-deep-research-3.1.2.md#perfil-direto-homologado) · [Política de rede](../../../percival-deep-research/docs/runtime-profile.md#network-policy) |
+| Servidor          | Perfil conferido na fase 1 e prova pelo gestor                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Notes**         | Vincular apenas `/vault` gravável para `65532:65532`, com rede `none` e sem credenciais. Chamar `notes_get_status`, gravar uma nota sintética e reler após recriar e reativar o contêiner. Conferir uma escrita interrompida e o retorno com o vault preservado. Testar SIGTERM com prazo limitado. No digest publicado, SIGINT deixou o processo vivo por 10 s e exigiu SIGTERM. Selecionar um vault existente por escolha explícita. [Perfil direto](../../../percival-notes-mcp/docs/plans/ficha-notes-0.1.5.md#perfil-e-contrato)                                                                                                                                                                                                      |
+| **Khan Calendar** | Vincular apenas `/data` gravável para `1000:1000`, com rede `none` e sem credenciais. Usar `KHAN_WORKSPACE_DIR=/data`, lock habilitado, um escritor por workspace e manter o calendário e o fuso escolhidos. Usar os defaults homologados `nanobot` e `America/Sao_Paulo` no caso novo. Conferir `khan_get_status`, recriação e persistência de evento sintético. Ensaiar EOF com prazo inicial de 15 s, seguido de SIGTERM com prazo limitado e escalonamento. Reler o estado após uma operação interrompida. [Perfil direto](../../../percival-khan-calendar/docs/plans/ficha-khan-calendar-0.4.4.md#perfil-direto)                                                                                                                      |
+| **AgentMail**     | Usar `1000:1000`, bridge com egress ao provedor já no startup e apenas os binds de segredo somente leitura `AGENTMAIL_API_KEY_FILE=/app/.secrets/agentmail_api_key` e `AGENTMAIL_INBOX_ID_FILE=/app/.secrets/agentmail_inbox_id`. Dimensionar `initialize` em toda a cadeia gateway/broker/cliente para três tentativas HTTP, backoff e folga. O prazo curto atual do broker é 18 s. Com timeout HTTP de 30 s, a origem registrou 92,53 s contra o provedor sem resposta. Reservar no mínimo 10 s para parada. Exercitar `mail_get_status`, `mail_get_inbox_info`, configuração ausente, falha sanitizada e retorno à revisão anterior. [Perfil direto](../../../percival-agentmail-mcp/docs/plans/ficha-agentmail-0.5.1.md#perfil-direto) |
+| **Deep Research** | Usar `1000:1000`, bridge com egress para o endpoint de inferência, DuckDuckGo, Yahoo no fallback e páginas fonte. Configurar somente o bind de segredo `INFERENCE_API_KEY_FILE=/app/.secrets/inference_api_key` em leitura. Validar `INFERENCE_BASE_URL` quando aplicável e `INFERENCE_LLM` (padrão `openai:gpt-4o-mini`) por chamada de pesquisa em fixture. Os relatórios retornam como texto, os logs vão a stderr e sessão, contexto e cache ficam em memória. Acompanhar os limites e as provas abaixo. [Perfil direto](../../../percival-deep-research/docs/plans/ficha-percival-deep-research-3.1.2.md#perfil-direto-homologado) · [Política de rede](../../../percival-deep-research/docs/runtime-profile.md#network-policy)       |
 
 - [ ] **Dimensionar Deep Research pelo caminho gerenciado.** Sob tetos de ensaio de 2 GiB e
   256 processos, a origem publicada mediu 918,9 MiB e 76 processos. Uma imagem local anterior
@@ -497,29 +497,36 @@ promoção.
     `/app/.secrets/inference_api_key` (nenhum `/app/logs` ou `/app/reports`).
     Uso após as chamadas: 208,9 MiB e 16 tarefas.
 
-  *O que falta fazer:*
+  **Medições adicionais — 2026-12-31.** Sete chamadas sintéticas pelo gestor
+  terminaram em 57,153 s, serializadas, com pico amostrado de 432,7 MiB e
+  28 processos sob o limite de 1 GiB. Timeout de worker em 12 s e cancelamento
+  foram seguidos de ausência do worker observado e chamada bem-sucedida. Parada
+  direta com prazo de 10 s durante worker ativo terminou em 0,226 s. A parada
+  pelo gestor aguardou a chamada terminar (43,139 s), sem interrompê-la.
+  Evidências e limitações em [plan18-fase4](evidencias/plan18-fase4/README.md).
 
-  1. **Dimensionamento do Deep Research pelo gestor** (caixa própria da fase
-     segue desmarcada): um script de medição chegou a ser executado, mas o
-     processo morreu no limite de 10 minutos da ferramenta de execução antes de
-     gravar os resultados. Refazer em partes menores: carga integrada concorrente
-     sob tetos de 2 GiB/256 pids, serialização das chamadas pelo lock do broker,
-     fila + worker dentro de 150 s do broker, 180 s do wrapper e 190 s da leitura
-     HTTP, timeout de worker (12 s, como na ficha) e cancelamento com coleta do
-     worker e chamada seguinte, e SIGTERM durante chamada ativa (orçamento de 10 s
-     da origem e de 15 s do broker). Concluir a reconciliação do teto de 1 GiB.
-  2. **EOF-first do Khan:** decidir o contrato gerenciado à luz do que se mediu
-     (ver dificuldades). Hoje o comportamento real é SIGTERM após 15 s de espera,
-     com `graceful=true` pelo SIGTERM. Precisa reconciliar com a ficha e o índice.
-  3. **Ensaios complementares pedidos:** AgentMail com provedor sem resposta
-     (92,53 s na origem) não foi reproduzido — exigiria bloquear o acesso ao provedor
-     sem tocar no resto. Retorno à revisão anterior de pin (o perfil usa
-     `restore_backup`, hoje só para backups de `update-image`/`exclude`; provado
-     apenas o retorno do segredo). Fechar evidência por digest e perfil e a entrega
-     formal ao Plano 19 (migração, atualização e recuperação).
-  4. **Aceite do plano além da fase 4:** smoke de leitura do Notes pelo loop de
-     prompts do agente (não feito; exigiria gateway completo com provider de
-     modelo). O aceite de Desktop continua na fase 5.
+  **Restauração do AgentMail — 2026-12-31.** A exclusão deixava um lifecycle
+  órfão e invalidava a configuração. A correção o remove na mesma transação e
+  o inclui no backup. Em uma configuração descartável migrada a schema 2,
+  o gestor restaurou o backup anterior, desativou o app, gerou novo backup
+  por exclusão e restaurou o pin original com a intenção desativada.
+  [Registro do ensaio](evidencias/plan18-fase4/phase4-agentmail-recovery.json).
+
+  *Pendências para homologação:*
+
+  1. **Deep Research.** A carga sintética serializada coube em 1 GiB. Ainda
+     falta medir com o teto de 2 GiB, exercitar os limites de fila e worker
+     sob carga e comprovar a parada gerenciada dentro do prazo durante uma
+     chamada ativa. A parada direta e a coleta após cancelamento já têm prova.
+  2. **Khan Calendar.** O broker passa a usar SIGTERM com 15 s de graça, pois
+     o perfil gerenciado não entrega EOF via attach. O teste do broker passa.
+     Repetir a parada pelo gestor com a imagem atualizada e reconciliar o
+     resultado com a ficha de origem.
+  3. **AgentMail.** O gestor restaurou o pin e a intenção após exclusão.
+     Falta exercitar o startup com provedor sem resposta em fixture, incluindo
+     as tentativas e o erro sanitizado.
+  4. **Aceite além da fase 4.** O smoke do Notes pelo loop do agente e o
+     aceite Desktop continuam pendentes nos gates correspondentes.
 
   *Dificuldades e achados (para quem retomar):*
 

@@ -59,7 +59,6 @@ class OfficialServer:
     secrets: tuple[OfficialSecret, ...]
     plain_env: tuple[tuple[str, str], ...]
     probe_tool: str
-    eof_first: bool
     optional_env: tuple[str, ...] = ()
 
 
@@ -83,7 +82,6 @@ NOTES = OfficialServer(
     secrets=(),
     plain_env=(),
     probe_tool="notes_get_status",
-    eof_first=False,
 )
 KHAN = OfficialServer(
     server_id="pblabs-percival-khan-calendar",
@@ -106,7 +104,6 @@ KHAN = OfficialServer(
         ("KHAN_TIMEZONE", "America/Sao_Paulo"),
     ),
     probe_tool="khan_get_status",
-    eof_first=True,
 )
 AGENTMAIL = OfficialServer(
     server_id="pblabs-percival-agentmail",
@@ -127,7 +124,6 @@ AGENTMAIL = OfficialServer(
     ),
     plain_env=(),
     probe_tool="mail_get_status",
-    eof_first=False,
 )
 DEEP_RESEARCH = OfficialServer(
     server_id="pblabs-percival-deep-research",
@@ -145,7 +141,6 @@ DEEP_RESEARCH = OfficialServer(
     secrets=(OfficialSecret("inference_api_key", "INFERENCE_API_KEY_FILE", "/app/.secrets/inference_api_key"),),
     plain_env=(("INFERENCE_LLM", "openai:gpt-4o-mini"),),
     probe_tool="research_quick_search",
-    eof_first=False,
     # The endpoint and the retriever are optional: the image defaults to the
     # public OpenAI endpoint and DuckDuckGo. A gateway or an isolated synthetic
     # service declares them here instead of widening the profile elsewhere.
@@ -157,7 +152,6 @@ DEEP_RESEARCH = OfficialServer(
 OFFICIAL_SERVERS: dict[str, OfficialServer] = {
     item.server_id: item for item in (NOTES, KHAN, AGENTMAIL, DEEP_RESEARCH)
 }
-EOF_FIRST = frozenset(item.server_id for item in OFFICIAL_SERVERS.values() if item.eof_first)
 
 
 class OfficialSetError(ValueError):

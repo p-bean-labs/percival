@@ -364,18 +364,9 @@ def test_shutdown_observes_exit_before_claiming_grace(monkeypatch: pytest.Monkey
         return ""
 
     monkeypatch.setattr(broker, "docker", stopping)
-    eof_timeouts: list[int] = []
-
-    def close_stdin(_server_id: str, eof_timeout: int) -> None:
-        calls.append("EOF")
-        eof_timeouts.append(eof_timeout)
-        running.update(value=False, code=0)
-
-    monkeypatch.setattr(broker, "_send_stdin_eof", close_stdin)
     graceful = broker.observe_shutdown("pblabs-percival-khan-calendar")
-    assert calls == ["EOF"]
-    assert eof_timeouts == [15]
-    assert graceful["signal"] == "EOF"
+    assert calls == ["stop"]
+    assert graceful["signal"] == "SIGTERM"
     assert graceful["graceful"] is True
     assert graceful["observed"] is True
 
