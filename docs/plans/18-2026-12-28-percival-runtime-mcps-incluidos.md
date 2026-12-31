@@ -600,7 +600,7 @@ promoção.
   e ensaiar a preparação do host. Habilitar a oferta pública de instalação automática do Docker
   para o perfil que concluir a fase 9 do Plano 19.
   [Decisão multiplataforma da IaC](../../../positronic-bean-IaC/docs/decisions/2026-12-06-user-machine-install-and-percival-docker-installer.md)
-- [ ] **5.2 · Provar o contrato no Desktop local.** Conferir o vínculo entre o contexto escolhido
+- [x] **5.2 · Provar o contrato no Desktop local.** Conferir o vínculo entre o contexto escolhido
   no host e o socket Linux montado só no broker. Distinguir os caminhos do cliente no host
   dos que o daemon e o inventário de mounts do broker efetivamente veem na VM. Validar a
   correspondência para o compartilhamento configurado, inclusive ACLs, aliases e recusa de
@@ -755,9 +755,14 @@ build local do broker já identificado nas verificações Linux.
 | 6. Reinício do Desktop | Reiniciei somente o serviço Desktop e reli os dois marcadores em novos contêineres sob os respectivos UIDs. O horário de início do gateway nativo foi preservado. A persistência da intenção dos MCPs no Desktop segue pendente. O ensaio nativo de reinício isolado do broker confirmou o caso desativado. |
 
 Ao final, o Desktop voltou ao estado inativo e o contexto ativo voltou a
-`default`. O item 5.2 aguarda uma combinação com daemon aceito, visibilidade
-canônica das origens no inventário do broker e a sessão conjunta da candidata
-com o Plano 20.
+`default`.
+
+**Encerramento do item 5.2 por decisão do operador.** Os ensaios possíveis neste
+host foram concluídos. A homologação do perfil Desktop segue na sessão conjunta
+do item 5.3 e da Fase 9 do Plano 19. Ela ainda requer daemon aceito pelo gate,
+integração da correspondência canônica de caminhos com as proteções do broker,
+validação das ACLs do backend, chamadas gerenciadas com a configuração do
+Plano 20 e persistência dos dados e das escolhas de ativação após reinício.
 
 #### Diagnóstico de caminho e ACL no Desktop Linux
 
