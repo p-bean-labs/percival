@@ -655,6 +655,45 @@ e Windows 11 x64 com os respectivos assets da candidata e o fluxo do Plano 20.
 [Evidência local da Fase 4](evidencias/plan18-fase4/README.md) ·
 [Ficha da IaC](../../../positronic-bean-IaC/docs/plans/02-percival-instalacao-maquina-usuario.md#aceite-e-registro-por-release)
 
+### Verificação no Engine Linux local
+
+- Inspecionei as seis imagens no daemon 29.10.1. Todas são `linux/amd64`. Os quatro
+  `RepoDigests` MCP coincidem com os pins da Fase 1. O gateway observado
+  (`pbeanlabs/percival:0.2.5-3b15a6f`, ID `sha256:d890bc5d6cab4f73bbcb22f02ae740609ebf4d588beda93eba2b1296c8831c0d`)
+  é da instalação existente. O broker da fixture da Fase 4
+  (`percival-mcp-broker:plan18-fase4-cancel`, ID `sha256:7e7e6ef5a5c957eb2c7059991c97d5f2b96dad90cde2d979506ce4b81178a680`)
+  é um build local. A sessão da candidata ainda precisa vincular o par a um único bundle.
+- O ID do daemon retornado no host coincidiu com o ID retornado via socket no broker da
+  fixture. O broker compartilha o namespace de rede do gateway descartável e respondeu
+  em loopback com HTTP 401 sem token e 200 com token. O gateway não tinha o socket montado.
+- Notes e Khan tinham rede `none`, raiz somente leitura, 1 GiB, 256 processos e
+  binds graváveis em `/vault` e `/data`. Os marcadores sintéticos continuavam legíveis
+  diretamente nesses binds sob os UIDs 65532 e 1000, respectivamente. A tentativa
+  de reler pelo protocolo recebeu 404 no `initialize` do Notes na fixture remanescente.
+  A prova de leitura e persistência pelo gestor continua sendo a da recriação na Fase 4.
+- Deep Research tinha rede `bridge`, raiz somente leitura, 2 GiB, 256 processos e
+  bind do arquivo privado somente leitura. Notes, Khan e Deep Research estavam sem portas
+  publicadas. As provas de instalação pendente, AgentMail e chamadas sintéticas
+  seguem no registro da Fase 4, cujos 12 arquivos passaram na conferência de hashes.
+  Os 11 testes locais de mounts e estado passaram, incluindo aliases, caminhos
+  protegidos e arquivo de segredo somente leitura. Esses testes usam fixtures Linux.
+- O daemon local também atende à instalação existente. A rodada não reiniciou esse
+  serviço compartilhado. Reinício com reexecução do asset, preparo do host limpo
+  e preservação de intenção na mesma candidata seguem para a sessão da Fase 9.
+
+### Limitações por sistema
+
+- **macOS Apple Silicon:** falta acesso a um host arm64 com Docker Desktop. Medir
+  versão, backend, emulação efetiva das seis imagens amd64, aliases e compartilhamento
+  da VM, ACLs, socket e persistência após reinício.
+- **Windows 11 x64:** a VM indicada ainda não está acessível a partir da sessão
+  de trabalho. Confirmar acesso, virtualização aninhada e WSL 2 com containers Linux.
+  Medir a versão real do daemon e verificar a tradução de caminhos Windows, ACLs,
+  socket e persistência no reinício.
+- **Sessão conjunta:** macOS e Windows precisam dos assets e do bundle exatos da
+  Fase 9 do Plano 19 e da configuração de teste do Plano 20. A evidência Linux
+  acima cobre o Engine nativo e as fixtures já disponíveis.
+
 ## Aceite do plano
 
 - [x] A conferência inicial registra a execução e o alinhamento dos quatro planos individuais,
