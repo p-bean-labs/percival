@@ -29,7 +29,9 @@ mesma rodada de homologação de cada sistema. Suporte é registrado por perfil 
 - [ ] **1.1 · Versionar o contrato da composição.** Estender o bundle atestado com o conjunto
   exato da release. Registrar versão da distribuição, revisões, referência OCI e plataforma do
   core e do broker, e ID estável, repositório, versão, digest OCI e plataforma de cada MCP
-  com base nas fichas da fase 1 do Plano 18. Usar as referências de aquisição
+  com base nas fichas da fase 1 do Plano 18 e nos
+  [pins e perfis entregues](18-2026-12-28-percival-runtime-mcps-incluidos.md#entrega-ao-plano-19--pins-e-perfis-homologados).
+  Usar as referências de aquisição
   `repo:tag@sha256:…` das fichas, com digest OCI e plataforma verificados separadamente
   do image ID local. Incluir o perfil operacional exato de cada app e a referência à matriz
   de host/daemon vinculada à release. Provisionar a política do broker a partir dos insumos

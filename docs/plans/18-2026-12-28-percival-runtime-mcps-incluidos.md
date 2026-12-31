@@ -42,7 +42,7 @@ gerenciadas e os ensaios do instalador.
   Usar os drafts para conferir os perfis do bundle. A promoção na loja segue os Planos 3 e 4
   da IaC. [Índice PBLabs](../../../pblabs-mcp-index/README.md)
 
-- [ ] **1.2 · Consolidar as evidências das quatro imagens exatas.** Reusar a procedência, o SBOM,
+- [x] **1.2 · Consolidar as evidências das quatro imagens exatas.** Reusar a procedência, o SBOM,
   os scans e as provas de pull anônimo, `initialize`, `tools/list` e chamada segura conforme o
   digest e o perfil exercitados. Para Deep Research `3.1.2`, a ficha registra os jobs de release
   bem-sucedidos, a atestação e a prova direta. Registrar a lacuna do SBOM, do manifesto de
@@ -50,18 +50,176 @@ gerenciadas e os ensaios do instalador.
   O scan complementar e o VEX v3 cobrem o digest publicado e têm evidência própria.
   [Lacuna do run](../../../percival-deep-research/docs/plans/evidencias/percival-deep-research-3.1.2/artefatos-indisponiveis.md)
   · [Registro F3](../../../pblabs-mcp-index/docs/f3-tracker.md#percival-deep-research--312-published-digest-a5bc2bcb)
-- [ ] **1.3 · Fechar o contrato de integração.** Usar os perfis da fase 4 e o contrato da IaC
+
+  **Execução — 2026-12-31.** As quatro pastas de evidência foram conferidas com `sha256sum -c` e
+  todos os arquivos batem com os respectivos `SHA256SUMS`. O que cada digest retém:
+
+  | Imagem | Procedência | SBOM | Manifesto de build | Relatórios do job | Pull anônimo | `initialize`, `tools/list`, chamada segura |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | Notes `ed0e0ff2` | atestação verificada na ficha, sem artefato retido | `sbom.cdx.json`, CycloneDX 1.6, 3497 componentes | `docker-build-manifest.json` | `trivy-results.json`, `trivy-critical-high.txt`, `trivy-version.txt` (0.76.1, data do banco ausente) | `verify-record.json` do job e `engine-limpo-pull.txt` em Engine descartável com armazenamento vazio e camadas baixadas | `engine-limpo-smoke.txt`, `engine-limpo-profile.txt`, `engine-limpo-vault.txt` |
+  | Khan Calendar `7c6c9084` | `khan-attestation-verified.json` | `sbom.cdx.json`, 3694 componentes | `docker-build-manifest.json` | `trivy-results.json`, `trivy-critical-high.txt`, `trivy-secret-fs.txt`, `trivy-secret-image.txt`, `trivy-version.txt` | `verify-record.json` do job; a prova em Engine descartável de 2026-12-30 está na ficha e na etapa 3, sem log retido | na ficha e na etapa 3, sem log retido |
+  | AgentMail `addc49e7` | `github-attestations.json` | `sbom.cdx.json.gz`, 3543 componentes | `docker-build-manifest.json` | `trivy-results.json.gz`, `trivy-critical-high.txt.gz`, `trivy-secret-fs.txt.gz`, `trivy-secret-image.txt.gz`, `trivy-version.txt` | `verify-record.json` do job; a prova em Engine descartável está na ficha, sem log retido | na ficha, sem log retido |
+  | Deep Research `a5bc2bcb` | `attestation-statement.json`, leitura pública da API de atestações | ausente | ausente | ausentes; `2026-12-30-published-digest-trivy.json.gz` é scan complementar próprio | `local-anonymous-pull.json` e `engine-limpo-pull.txt`, ambos sobre armazenamento já povoado | `engine-limpo-smoke.txt`, `engine-limpo-contrato.json`, `controles-efetivos.txt`, `engine-limpo-falhas.txt` |
+
+  Achados da consolidação, por digest e perfil:
+
+  - **Deep Research `3.1.2` não comprova aquisição sem cache.** `engine-limpo-pull.txt` registra
+    `imagens_antes_do_pull=1` e o `docker pull` respondeu `Image is up to date`; as provas de
+    smoke e de falha (23:06–23:11Z) são anteriores ao log de pull (23:13:27Z) e
+    `identidade-imagem.json` registra `images_in_store_before_pull: 0` no mesmo instante. Digest,
+    plataforma, identidade OCI, controles efetivos e perfil direto estão comprovados; o que não
+    tem evidência retida é a transferência de camadas para um armazenamento vazio. O log
+    equivalente do Notes registra armazenamento vazio e camadas baixadas. O texto da fase 1 e a
+    ficha do Deep Research afirmam a aquisição em armazenamento sem cache; a afirmação precisa
+    ser corrigida ou reposta com o log da aquisição original.
+  - **Khan Calendar e AgentMail não retêm o log da prova em Engine descartável.** A prova de
+    2026-12-30 está descrita na ficha e na etapa 3 de cada plano, mas as pastas de evidência
+    guardam apenas os artefatos de CI — e, para o AgentMail, o scan complementar. O
+    `verify-record.json` de CI documenta pull anônimo por digest em Engine limpo com
+    `DOCKER_CONFIG` vazio, o que é evidência distinta e mais fraca quanto a cache.
+  - **Recuperação dos artefatos do run `52854204811` tentada e bloqueada.** A listagem de
+    artefatos e a de jobs respondem anonimamente (HTTP 200; cinco artefatos, nenhum expirado; os
+    quatro jobs em `success`), mas o download responde HTTP 401 `Requires authentication` e os
+    logs HTTP 403 `Must have admin rights to Repository`; o `gh` desta máquina não está
+    autenticado. A lacuna de conteúdo permanece. O inventário anônimo acrescenta dois artefatos
+    aos três já registrados: `p-bean-labs~percival-deep-research~PXS8OT.dockerbuild` e
+    `p-bean-labs~percival-deep-research~PPASZ8.dockerbuild`.
+  - **F3 e VEX cobrem só o Deep Research.** A seção do `f3-tracker` e
+    `security-scan-b5661217-a5bc2bcb.json` (Trivy 0.77.0, banco v2 de 2026-12-31T01:11:15Z, 0 no
+    gate, 32 abaixo, VEX v3 com 32 declarações ligadas ao digest) cobrem o digest publicado.
+    Notes, Khan Calendar e AgentMail não têm seção nem arquivo `security-scan-*` para o digest
+    publicado: o Notes tem três seções de candidatas substituídas e o scan do job registra 0
+    achados; o Khan registra 2 MEDIUM em pacotes Python; o AgentMail registra 0 no job e no
+    complementar. Não bloqueia o bundle, mas é divergência do índice a resolver antes da
+    promoção dos Planos 3 e 4 da IaC.
+  - **Vínculo dos artefatos com o digest.** Os SBOM são CycloneDX 1.6 com componente
+    `mcp:release-candidate` e nenhum digest embutido: o vínculo vem do run e do
+    `release-record.json`. Só o Khan retém um manifesto cujo SHA-256 do arquivo é o digest
+    publicado (`khan-manifest-044.json`); Notes e AgentMail retêm ponteiros
+    (`mediaType`/`digest`/`size`) e o Deep Research retém uma resserialização cujo hash difere
+    do digest publicado, com o digest da configuração correto no corpo.
+
+- [x] **1.3 · Fechar o contrato de integração.** Usar os perfis da fase 4 e o contrato da IaC
   para fechar os controles e orçamentos que o broker e o gestor aplicarão. Preservar o nome
   MCP externo (`mcp_name`) e os nomes de servidores existentes ao associar o ID interno.
   As quatro referências são as primeiras releases públicas nos respectivos repositórios
   Docker Hub. Os ensaios com imagens locais anteriores orientam a recuperação onde aplicáveis.
   O Plano 19 ensaia retorno à composição anterior, inclusive quando ela ainda não incluía os
   MCPs. [Contrato do app da IaC](../../../positronic-bean-IaC/docs/mcp-app-contract.md)
-- [ ] **1.4 · Entregar os pins e perfis ao Plano 19.** Usar os quatro digests das fichas e
+
+  **Execução — 2026-12-31.** Contrato fechado a partir dos perfis diretos das fichas, da tabela
+  da fase 4 e do contrato da IaC. Controles e orçamentos que o broker e o gestor aplicarão:
+
+  | Controle | Notes | Khan Calendar | AgentMail | Deep Research |
+  | --- | --- | --- | --- | --- |
+  | Transporte | stdio, stdin aberto, stdout só JSON-RPC, diagnóstico em stderr, sem TTY, sem portas publicadas, sem healthcheck HTTP, um init do runtime | idem | idem | idem |
+  | UID/GID | `65532:65532` | `1000:1000` | `1000:1000` | `1000:1000` |
+  | Raiz e `/tmp` | somente leitura; tmpfs 64 MiB `noexec,nosuid,nodev` | idem | idem | idem |
+  | Capabilities e escalonamento | `cap_drop=ALL`, `no-new-privileges` | idem | idem | idem |
+  | Rede | `none` | `none` | `bridge`, egress ao provedor já no startup | `bridge`, egress ao endpoint de inferência, DuckDuckGo, Yahoo no fallback e páginas fonte |
+  | `mounts` do host | `[]` | `[]` | `[]` | `[]` |
+  | `app_mounts` | `/vault`, `data`, leitura e escrita | `/data`, `data`, leitura e escrita | `/app/.secrets/agentmail_api_key` e `/app/.secrets/agentmail_inbox_id`, `secret`, somente leitura | `/app/.secrets/inference_api_key`, `secret`, somente leitura |
+  | Variáveis | nenhuma | `KHAN_WORKSPACE_DIR=/data` obrigatória; `KHAN_ENABLE_LOCK`, `KHAN_DEFAULT_CALENDAR` e `KHAN_TIMEZONE` opcionais com default do produto | `AGENTMAIL_API_KEY_FILE` e `AGENTMAIL_INBOX_ID_FILE` obrigatórias | `INFERENCE_API_KEY_FILE` obrigatória; `INFERENCE_BASE_URL`, `INFERENCE_LLM` e `RETRIEVER` opcionais |
+  | Startup | 1,5–1,7 s até `initialize` | 1,53 s até `initialize` | reserva para três tentativas de 30 s e backoff; 92,53 s observados com provedor sem resposta | 90 s por worker, admissão em fila de 30 s, limitador compartilhado de 3 posições |
+  | Parada | SIGTERM com escalonamento; SIGINT não encerra em 10 s | EOF com prazo inicial de 15 s, depois SIGTERM com prazo limitado e remoção forçada | reserva mínima de 10 s; SIGTERM medido em 2,23 s, saída 0 | SIGTERM com escalonamento; SIGINT não encerra em 12 s |
+  | Teto de recursos | teto do broker | teto do broker | teto do broker | teto do broker; reconciliação com a carga integrada é da fase 4 |
+
+  O que o broker aplica hoje, verificado no código, e o que falta para este contrato:
+
+  - **Aplica e verifica:** `--pull=never`, `--init`, `--network`, `--cap-drop=ALL`,
+    `--security-opt=no-new-privileges`, `--memory` e `--memory-swap` no mesmo valor (e `--cpus`
+    quando declarado), binds de política e `app_mounts`, covers tmpfs dos caminhos protegidos do
+    host; após o spawn confere rede, init, limites, ausência de binds quando `mounts: []` e
+    covers, e recusa retomar contêiner parado cuja imagem, binds, covers, env, capabilities ou
+    limites não correspondam à política atual.
+  - **Não aplica:** raiz somente leitura, tmpfs privado de 64 MiB em `/tmp`, `--user`, limite de
+    processos e prazos de startup e de parada por app — `docker stop` usa o prazo padrão do
+    daemon. O schema 0.2 não tem campo de limite de processos, então esse teto é política do
+    broker. Os prazos de requisição são 18 s para métodos curtos e 150 s para `tools/call` e
+    `resources/read`.
+  - **Matriz de versão incompatível hoje:** o gate do broker aceita cliente 27.x ou 29.x e
+    servidor 27.x, com 29.x apenas sob `PERCIVAL_DISPOSABLE_ENGINE29=1`; o core e o instalador
+    exigem Engine 28.0.0 ou posterior. Nenhuma versão satisfaz as duas condições, e as quatro
+    provas de origem rodaram em 29.10.1, isto é, no caminho restrito a fixture. A fase 2.1
+    define a matriz aceita; até lá o perfil integrado não é reproduzível fora de fixture.
+    [Gate do broker](../../nanobot/mcp_docker/broker.py:159)
+  - **Orçamento de parada do AgentMail:** o contrato da IaC registra "2-second grace +
+    5-second pool-close bound"; a ficha mediu SIGTERM em 2,23 s com saída 0 e o índice declara
+    `grace_period_seconds: 10`. O contrato fechado adota reserva mínima de 10 s, acima da
+    conclusão observada; o limite registrado na IaC precisa de reconciliação explícita do owner
+    antes de o broker aplicá-lo.
+
+  **Associação de identidade.** O ID estável (`pblabs.percival-notes` e seguintes) é válido como
+  `id` do schema 0.2, mas não como `server_id` do gestor, cujo padrão é `[a-z][a-z0-9-]{0,39}`.
+  O gestor recebe `server_id` e `app_id` em campos separados e confirma com
+  `server_id/app_id@version`. Contrato: o `server_id` interno é o ID estável com `.` trocado por
+  `-`; `app_id` permanece o ID estável e `mcp_name` permanece a identidade externa, sem renomear
+  nada. Um `server_id` já ocupado por outro servidor ou dono é reportado como conflito e o
+  registro existente é preservado. [Modelo persistido](../../nanobot/mcp_docker/contracts.py)
+
+  **Retorno.** As quatro referências são as primeiras releases públicas nos respectivos
+  repositórios do Docker Hub e não há digest anterior homologado para retorno. Os ensaios A→B→A
+  com imagens locais anteriores — Notes `sha256:409b8d76…`, Khan Calendar
+  `percival-khan-calendar:0.4.0-5b4698b-f2-0c139187cd1e` e `stage1-4fcbbe2` — orientam a
+  recuperação de dados e de imagem, mas não constituem alvo público de retorno. O retorno à
+  composição anterior, inclusive quando ela ainda não incluía os MCPs, é do Plano 19.
+
+- [x] **1.4 · Entregar os pins e perfis ao Plano 19.** Usar os quatro digests das fichas e
   resolver no repositório responsável qualquer divergência de imagem, perfil ou metadados
   que impeça a integração. Usar a base documentada para qualificar o runtime. Fechar a
   conferência antes de fixar a composição candidata e reavaliar a evidência afetada se
   mudar um digest ou perfil.
+
+  **Execução — 2026-12-31.** Os quatro pins e os perfis da tabela do item 1.3 estão entregues na
+  seção de entrega abaixo. Divergências tratadas nesta fase:
+
+  - **Resolvida no índice.** `servers/khan-calendar/server.json` não declarava as quatro
+    variáveis `KHAN_*` que a ficha curta e o perfil homologado exigem, e o gestor recusa
+    variáveis de instalação que o pacote não declare — o perfil do Khan seria rejeitado na
+    instalação. A declaração foi acrescentada, com `KHAN_WORKSPACE_DIR` obrigatória e as outras
+    três opcionais carregando o default do produto, no mesmo padrão já aplicado ao Deep
+    Research. O arquivo valida contra `schemas/server.schema.2025-12-11.json`, o
+    `scripts/catalog.py --check` continua em `catalog valid: 0 entries` e a entrada segue
+    `manifest-approved`, sem `approved_release` e fora do catálogo.
+    [Entrada do Khan](../../../pblabs-mcp-index/servers/khan-calendar/server.json)
+  - **Aberta, no índice.** O `f3-tracker` não tem seção para os digests publicados de Notes,
+    Khan Calendar e AgentMail, e não há `security-scan-*` correspondente. Não impede o bundle,
+    que é instalado pelo conjunto fixado na release e não pelo catálogo; impede a promoção da
+    loja, que segue os Planos 3 e 4 da IaC.
+  - **Aberta, no Deep Research.** `artefatos-indisponiveis.md` descreve a API de artefatos como
+    HTTP 401 sem autenticação; hoje a listagem responde 200 e apenas o download responde 401. A
+    conclusão não muda e a lacuna de conteúdo permanece, mas a descrição do mecanismo está
+    desatualizada.
+  - **Aberta, no Khan Calendar.** O remote local usa o alias `git@github.com:` — a conta
+    secundária — para um repositório `p-bean-labs`. Leitura e conferência funcionam e `main`
+    coincide com o remoto, mas qualquer push a partir desse checkout precisa do alias
+    `git@github.com-pblabs`.
+  - **Conferido.** As cinco origens — o índice e os quatro MCPs — têm `main` local idêntico ao
+    remoto. As fichas, as evidências e as reconciliações do índice citadas nesta fase estão
+    publicadas, e a ressalva da ficha do Notes sobre o envio dos commits locais está resolvida.
+  - **Conferência fechada.** A composição candidata do Plano 19 pode ser fixada com estes quatro
+    digests e perfis. Se um digest ou perfil mudar, a evidência afetada desta fase precisa ser
+    reavaliada antes de fixar a composição.
+
+### Entrega ao Plano 19 — pins e perfis homologados
+
+O [Plano 19](19-2026-12-28-percival-instalador-mcps-incluidos.md#fase-1--bundle-e-aquisição)
+consome esta seção. A referência de aquisição é `repo:tag@sha256:…`; o índice usa
+`repo@sha256:…`. O digest OCI e o digest da configuração são campos distintos: em Engines cujo
+armazenamento apresenta o digest do manifesto como image ID, os dois valores coincidem na
+inspeção e o digest da configuração continua sendo o do build.
+
+| ID estável e `mcp_name` | `server_id` interno | Repositório e tag | Aquisição | Digest OCI e plataforma | Digest da configuração | SHA de origem |
+| --- | --- | --- | --- | --- | --- | --- |
+| `pblabs.percival-notes` · `io.github.p-bean-labs/percival-notes-mcp` | `pblabs-percival-notes` | `docker.io/pbeanlabs/percival-notes-mcp:0.1.5` | `docker.io/pbeanlabs/percival-notes-mcp:0.1.5@sha256:ed0e0ff2b700254a0764b70e5b2519666417069b9e01de635d05cc1197ef624c` | `sha256:ed0e0ff2b700254a0764b70e5b2519666417069b9e01de635d05cc1197ef624c` · `linux/amd64` | `sha256:fbb3321a6e0e08673c578bd5d12e459cefda551b0e89837a5c2b50f6cb6091e5` | `41034bd9447ac5a53d1a33cb9b39ea7f5117b107` |
+| `pblabs.percival-khan-calendar` · `io.github.p-bean-labs/percival-khan-calendar` | `pblabs-percival-khan-calendar` | `docker.io/pbeanlabs/percival-khan-calendar:0.4.4` | `docker.io/pbeanlabs/percival-khan-calendar:0.4.4@sha256:7c6c90840714698bba2efd945c9770b41bc0c45d920fdf50ca991dc74fb1607e` | `sha256:7c6c90840714698bba2efd945c9770b41bc0c45d920fdf50ca991dc74fb1607e` · `linux/amd64` | `sha256:537252440f83b60861f47a51a4a5e1959d691a4376065ef35fd56466ffe2cad8` | `71d07c03bb52b7334c4c157ff9996b136191e42a` |
+| `pblabs.percival-agentmail` · `io.github.p-bean-labs/percival-agentmail-mcp` | `pblabs-percival-agentmail` | `docker.io/pbeanlabs/percival-agentmail-mcp:0.5.1` | `docker.io/pbeanlabs/percival-agentmail-mcp:0.5.1@sha256:addc49e7fd7b7e00937f7cccd49af2fa4d98aaa868337b8b1409b93b3d65c934` | `sha256:addc49e7fd7b7e00937f7cccd49af2fa4d98aaa868337b8b1409b93b3d65c934` · `linux/amd64` | `sha256:9440ac35b2c8e9852009d7380bc678942c263cb9365da6558fd0a4dda1ef07a4` | `b95c8959c2e638c1d36b7dab0c2a47056a99f6b1` |
+| `pblabs.percival-deep-research` · `io.github.p-bean-labs/percival-deep-research` | `pblabs-percival-deep-research` | `docker.io/pbeanlabs/percival-deep-research:3.1.2` | `docker.io/pbeanlabs/percival-deep-research:3.1.2@sha256:a5bc2bcbb1f8da32d16322d65a0f5541dd6a46672bd002aa0eed1b4c46af99cd` | `sha256:a5bc2bcbb1f8da32d16322d65a0f5541dd6a46672bd002aa0eed1b4c46af99cd` · `linux/amd64` | `sha256:5c00aa78c75c1341b0446f33254f7689db2315a0f98224e84030e14d308f5607` | `b56612170b22d4d41168bb3304be1436685cd49f` |
+
+O perfil operacional exato de cada app é a tabela do item 1.3. A política do broker é
+provisionada a partir destes insumos da release, independentemente do índice; o índice continua
+sendo a fonte de metadados candidatos para a conferência e o fluxo próprio de descoberta e
+promoção.
 
 ## Fase 2 — Qualificar o broker na distribuição
 
@@ -204,7 +362,7 @@ gerenciadas e os ensaios do instalador.
 
 ## Aceite do plano
 
-- [ ] A conferência inicial registra a execução e o alinhamento dos quatro planos individuais,
+- [x] A conferência inicial registra a execução e o alinhamento dos quatro planos individuais,
   com os mesmos digests homologados na origem e entregues ao Plano 19.
 - [ ] Um Engine aceito pelo novo perfil inicia gateway e broker, exercita o protocolo stdio dos
   quatro MCPs e aplica mounts, rede, recursos e ownership esperados. A auth do broker e a
