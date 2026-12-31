@@ -309,3 +309,18 @@ def test_check_token_cli_uses_selected_config_parent_and_text_diagnosis(
     assert str(token_path) in result.output
     assert secret not in result.output
     assert "d" * 64 not in result.output
+
+
+def test_client_deadline_follows_the_broker_budget() -> None:
+    """A client deadline below the broker's own budget turns a bounded call into a failure."""
+    from nanobot.mcp_docker.client import _timeout_s
+
+    # An AgentMail handshake may reach a provider for 120 s; the client must
+    # not cancel the probe that contains it.
+    assert _timeout_s("probe", "pblabs-percival-agentmail") == 120.0 + 180.0
+    assert _timeout_s("activate", "pblabs-percival-deep-research") == 18.0 + 180.0
+    assert _timeout_s("deactivate", "pblabs-percival-khan-calendar") == 15.0 + 60.0
+    # Two Docker CLI inspections, each bounded by the broker at 35 s.
+    assert _timeout_s("verify-local", "broker") == 90.0
+    assert _timeout_s("acquire", "broker") == 330.0
+    assert _timeout_s("status", "broker") == 30.0

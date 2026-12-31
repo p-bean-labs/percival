@@ -12,10 +12,25 @@ services:
         target: /home/nanobot/.percival
         bind:
           create_host_path: false
+      # Managed WebUI secrets live outside the state directory: the broker
+      # protects the state root as a control-plane path and refuses an app
+      # mount that reopens it. Prepare this root with the dedicated broker
+      # token group and mode 0710 before `up`.
+      - type: bind
+        source: ${PERCIVAL_MANAGED_SECRET_ROOT:?Set absolute managed secret root}
+        target: /home/nanobot/.percival-managed-secrets
+        bind:
+          create_host_path: false
+    # The manager grants the broker group traverse access to the directories it
+    # creates under the managed secret root.
+    group_add:
+      - "${PERCIVAL_BROKER_TOKEN_GID:?Set dedicated token file group GID}"
     environment:
       PERCIVAL_BROKER_EXPECTATION: "sidecar"
       PERCIVAL_BROKER_TOKEN_GID: ${PERCIVAL_BROKER_TOKEN_GID:?Set dedicated token file group GID}
       PERCIVAL_STATE_HOST_PATH: ${PERCIVAL_STATE_HOST_PATH:?Set absolute persisted host state path}
+      PERCIVAL_MANAGED_SECRET_ROOT: ${PERCIVAL_MANAGED_SECRET_ROOT:?Set absolute managed secret root}
+      PERCIVAL_MANAGED_SECRET_PATH: /home/nanobot/.percival-managed-secrets
 
   # One-shot setup and the optional API must see the same instance as the gateway.
   nanobot-cli:
@@ -99,7 +114,7 @@ services:
       PERCIVAL_MCP_PIDS_LIMIT: ${PERCIVAL_MCP_PIDS_LIMIT:-256}
       # Host path of files the manager writes for WebUI secrets. The broker
       # rejects any other app's file under this root.
-      PERCIVAL_MANAGED_SECRET_ROOT: ${PERCIVAL_STATE_HOST_PATH:?Set absolute persisted host state path}/mcp-docker/secrets
+      PERCIVAL_MANAGED_SECRET_ROOT: ${PERCIVAL_MANAGED_SECRET_ROOT:?Set absolute managed secret root}
     deploy:
       resources:
         limits:

@@ -23,6 +23,13 @@ DEFAULT_PIDS_LIMIT = 256
 PIDS_LIMIT_ENV = "PERCIVAL_MCP_PIDS_LIMIT"
 DEFAULT_STOP_TIMEOUT_S = 10
 DEFAULT_STARTUP_TIMEOUT_S = 18
+# Wrapper budget for one tool call, above the broker's own 150 s request
+# deadline. Deep Research's documented runtime reaches 120 s (30 s queue plus a
+# 90 s worker), so the wrapper must not cancel it first.
+DEEP_RESEARCH_TOOL_TIMEOUT_S = 180
+# The bundled id the installer assigns, plus the id an existing installation
+# already uses for the same app.
+DEEP_RESEARCH_IDS = frozenset({"pblabs-percival-deep-research", "deep-research"})
 
 
 class RuntimeProfileError(ValueError):
@@ -34,8 +41,8 @@ class OfficialRuntimeProfile:
     """Deadlines and identity for one official bundled server.
 
     ``startup_timeout_s`` is the ``initialize`` budget. ``stop_timeout_s`` is
-    the SIGTERM grace passed to ``docker stop --time``. EOF-first shutdown
-    for Khan remains a later lifecycle step; this profile only fixes the grace.
+    both the EOF window for an EOF-first app and the SIGTERM grace passed to
+    ``docker stop --time``.
     """
 
     user: str
@@ -89,3 +96,13 @@ def startup_timeout_s(server_id: str) -> int:
 def stop_timeout_s(server_id: str) -> int:
     profile = official_profile(server_id)
     return DEFAULT_STOP_TIMEOUT_S if profile is None else profile.stop_timeout_s
+
+
+def tool_timeout_s(server_id: str) -> int | None:
+    """Return the wrapper budget for one tool call, or ``None`` for the default.
+
+    The broker allows a 150 s ``tools/call``. A wrapper that cancels earlier
+    turns a bounded broker deadline into a client-side failure, so the app that
+    needs the whole budget declares it here instead of in the agent layer.
+    """
+    return DEEP_RESEARCH_TOOL_TIMEOUT_S if server_id in DEEP_RESEARCH_IDS else None

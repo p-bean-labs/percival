@@ -54,7 +54,6 @@ _TRANSIENT_EXC_NAMES: frozenset[str] = frozenset((
 ))
 
 _WINDOWS_SHELL_LAUNCHERS: frozenset[str] = frozenset(("npx", "npm", "pnpm", "yarn", "bunx"))
-DEEP_RESEARCH_TOOL_TIMEOUT_SECONDS = 180
 _MCP_RESOURCE_TEMPLATE_VARIABLE = re.compile(r"\{([A-Za-z][A-Za-z0-9_]*)\}")
 _MCP_URI_ADAPTER = TypeAdapter(AnyUrl)
 
@@ -1616,6 +1615,7 @@ def _configured_servers(config: Config) -> dict[str, MCPServerConfig]:
     from nanobot.agent.plugins import agent_plugin_mcp_servers
     from nanobot.config.schema import MCPServerConfig
     from nanobot.mcp_docker.client import BrokerClient, BrokerUnavailableError
+    from nanobot.mcp_docker.runtime_profile import tool_timeout_s
 
     servers = agent_plugin_mcp_servers(
         config.workspace_path,
@@ -1636,12 +1636,13 @@ def _configured_servers(config: Config) -> dict[str, MCPServerConfig]:
         if name in servers:
             logger.warning("Managed MCP '{}' collides with an existing server", name)
             continue
-        # Deep Research's documented runtime can reach 120 seconds. Reserve
-        # 60 seconds for broker/HTTP/serialization overhead; keep other MCPs at
-        # their normal default.
+        # The broker bounds a tools/call at 150 s. An app that needs that whole
+        # budget declares it in the official runtime profile, so the wrapper
+        # cannot cancel a bounded broker call first; every other MCP keeps the
+        # normal default.
+        declared_timeout = tool_timeout_s(server_id)
         tool_timeout = (
-            DEEP_RESEARCH_TOOL_TIMEOUT_SECONDS
-            if server_id == "deep-research"
+            declared_timeout if declared_timeout is not None
             else MCPServerConfig().tool_timeout
         )
         servers[name] = MCPServerConfig(

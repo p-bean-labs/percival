@@ -124,14 +124,21 @@ def test_mcp_attach_is_reaped_after_eof_or_timeout(
 
 
 @pytest.mark.parametrize(
-    ("method", "first_timeout", "second_timeout"),
-    [("tools/list", 18.0, 13.0), ("tools/call", 150.0, 145.0)],
+    ("server_id", "method", "expected"),
+    [
+        # Each phase has its own budget, measured from its own start.
+        ("deep-research", "tools/list", [18.0, 13.0, 18.0]),
+        ("deep-research", "tools/call", [18.0, 13.0, 150.0]),
+        # AgentMail's handshake may reach a provider for 120 s. It must not be
+        # cut by the 18 s budget of the tools/list that follows it.
+        ("pblabs-percival-agentmail", "tools/list", [120.0, 115.0, 18.0]),
+    ],
 )
 def test_mcp_exchange_uses_bounded_method_specific_deadline(
     monkeypatch: pytest.MonkeyPatch,
+    server_id: str,
     method: str,
-    first_timeout: float,
-    second_timeout: float,
+    expected: list[float],
 ) -> None:
     class Input:
         closed = False
@@ -188,12 +195,12 @@ def test_mcp_exchange_uses_bounded_method_specific_deadline(
     monkeypatch.setattr(broker.select, "select", select)
 
     _handshake, response = broker._exchange_with_handshake(
-        "deep-research",
+        server_id,
         {"jsonrpc": "2.0", "id": 8, "method": method, "params": {}},
     )
 
     assert response == {"jsonrpc": "2.0", "id": 8, "result": {}}
-    assert timeouts == [first_timeout, second_timeout, second_timeout - 5.0]
+    assert timeouts == expected
     assert process.stdin.closed
 
 

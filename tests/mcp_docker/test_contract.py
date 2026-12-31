@@ -801,6 +801,17 @@ def test_managed_server_mapping_and_wrapper_rechecks_gate(tmp_path: Path) -> Non
     config.tools.mcp_docker.configurations["deep-research"] = {}
     deep_research = _configured_servers(config)["percival_docker_deep-research"]
     assert deep_research.tool_timeout == 180
+    # The bundled id the installer assigns must get the same wrapper budget;
+    # the broker allows a 150 s tools/call for this app.
+    official_id = "pblabs-percival-deep-research"
+    config.tools.mcp_docker.servers[official_id] = DockerServer(
+        server_id=official_id,
+        source={"type": "local-image", "reference": IMAGE},
+        state="running", tools=["research_deep"],
+    )
+    config.tools.mcp_docker.configurations[official_id] = {}
+    official = _configured_servers(config)[f"percival_docker_{official_id}"]
+    assert official.tool_timeout == 180
     assert (
         servers[managed_name].tool_timeout
         == MCPServerConfig().tool_timeout

@@ -19,7 +19,15 @@ from nanobot.mcp_docker.contracts import DockerAppMount, DockerEnvValue, DockerH
 RELEASE_ID = "2026-12-31.plan18"
 PLATFORM = "linux/amd64"
 MANAGED_SECRET_ROOT_ENV = "PERCIVAL_MANAGED_SECRET_ROOT"
+MANAGED_SECRET_PATH_ENV = "PERCIVAL_MANAGED_SECRET_PATH"
+BROKER_TOKEN_GID_ENV = "PERCIVAL_BROKER_TOKEN_GID"
 SECRET_MODE = 0o444
+# The broker inspects a managed secret as its own UID, through the read-only
+# host inventory. Owner-only directories would make that inspection impossible,
+# so the directory is traversable by the dedicated broker group and by nobody
+# else. The file itself stays world-readable inside a directory only the
+# gateway owner and that group can traverse.
+SECRET_DIR_MODE = 0o710
 
 _LABELS = {
     "awaiting-configuration": "Aguardando configuração",
@@ -52,6 +60,7 @@ class OfficialServer:
     plain_env: tuple[tuple[str, str], ...]
     probe_tool: str
     eof_first: bool
+    optional_env: tuple[str, ...] = ()
 
 
 def _pin(repository: str, tag: str, digest: str) -> str:
@@ -92,7 +101,8 @@ KHAN = OfficialServer(
     secrets=(),
     plain_env=(
         ("KHAN_WORKSPACE_DIR", "/data"),
-        ("KHAN_CALENDAR", "nanobot"),
+        ("KHAN_ENABLE_LOCK", "true"),
+        ("KHAN_DEFAULT_CALENDAR", "nanobot"),
         ("KHAN_TIMEZONE", "America/Sao_Paulo"),
     ),
     probe_tool="khan_get_status",
@@ -136,6 +146,10 @@ DEEP_RESEARCH = OfficialServer(
     plain_env=(("INFERENCE_LLM", "openai:gpt-4o-mini"),),
     probe_tool="research_quick_search",
     eof_first=False,
+    # The endpoint and the retriever are optional: the image defaults to the
+    # public OpenAI endpoint and DuckDuckGo. A gateway or an isolated synthetic
+    # service declares them here instead of widening the profile elsewhere.
+    optional_env=("INFERENCE_BASE_URL", "RETRIEVER", "SEARX_URL"),
 )
 
 OFFICIAL_SERVERS: dict[str, OfficialServer] = {
@@ -366,21 +380,48 @@ def apply_secret_reference(
     return host.model_copy(update={"mounts": [], "network": server.network, "env": env, "app_mounts": mounts})
 
 
-def state_relative_secret(config_parent: Path, server_id: str, field: str) -> tuple[Path, str]:
-    """Return the private file and the host path the broker may bind.
+def declared_env_names(server: OfficialServer) -> frozenset[str]:
+    """Every environment variable the manager may set for this app."""
+    return frozenset(name for name, _value in server.plain_env) | frozenset(server.optional_env)
 
-    Inside the gateway the state dir is ``/home/nanobot/.percival``. The broker
-    bind must use the host path, never the workspace or a tool mount.
+
+def managed_secret_paths(server_id: str, field: str) -> tuple[Path, str]:
+    """Return the file the manager writes and the host path the broker may bind.
+
+    The managed root is a dedicated host directory, never the gateway state:
+    the broker protects the state root as a control-plane path and refuses an
+    app mount that reopens it. The gateway writes through its own bind of the
+    same directory, so the two views stay one path.
     """
-    relative = PurePosixPath("mcp-docker/secrets") / server_id / field
-    local = config_parent / Path(*relative.parts)
-    host_root = os.environ.get("PERCIVAL_STATE_HOST_PATH")
-    container_state = "/home/nanobot/.percival"
-    parent = str(config_parent)
-    if parent == container_state or parent.startswith(container_state + "/"):
-        if not host_root or not host_root.startswith("/") or ".." in host_root.split("/"):
-            raise OfficialSetError("host state path is not provisioned for secret delivery")
-        source = str(PurePosixPath(host_root) / relative)
-    else:
-        source = str(local)
-    return local, source
+    host_root = os.environ.get(MANAGED_SECRET_ROOT_ENV, "").strip()
+    local_root = os.environ.get(MANAGED_SECRET_PATH_ENV, "").strip()
+    for value in (host_root, local_root):
+        if not value.startswith("/") or ".." in value.split("/"):
+            raise OfficialSetError("managed secret root is not provisioned")
+    relative = PurePosixPath(server_id) / field
+    return Path(local_root).joinpath(*relative.parts), str(PurePosixPath(host_root) / relative)
+
+
+def provision_secret_directory(directory: Path) -> None:
+    """Create one managed secret directory the broker can inspect.
+
+    The broker runs as its own UID and reads the file through the host
+    inventory, so the directory must be traversable by the dedicated broker
+    group. A missing or unusable group fails closed instead of leaving a file
+    the broker cannot authorize.
+    """
+    raw = os.environ.get(BROKER_TOKEN_GID_ENV, "").strip()
+    try:
+        gid = int(raw)
+    except ValueError as exc:
+        raise OfficialSetError("broker token group is not provisioned for secret delivery") from exc
+    if gid < 1:
+        raise OfficialSetError("broker token group is not provisioned for secret delivery")
+    directory.mkdir(parents=True, exist_ok=True, mode=SECRET_DIR_MODE)
+    os.chmod(directory, SECRET_DIR_MODE)
+    try:
+        os.chown(directory, -1, gid)
+    except OSError as exc:
+        raise OfficialSetError("gateway cannot grant the broker group access to managed secrets") from exc
+    if directory.stat().st_gid != gid:
+        raise OfficialSetError("broker group was not applied to the managed secret directory")

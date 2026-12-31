@@ -188,7 +188,11 @@ def test_lifecycle_keeps_the_last_test_apart_from_intent(tmp_path: Path) -> None
         })
 
 
-def test_secret_file_is_private_and_not_echoed(tmp_path: Path) -> None:
+def test_secret_file_is_private_and_not_echoed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    managed_root = tmp_path / "managed-secrets"
+    monkeypatch.setenv("PERCIVAL_MANAGED_SECRET_ROOT", str(managed_root))
+    monkeypatch.setenv("PERCIVAL_MANAGED_SECRET_PATH", str(managed_root))
+    monkeypatch.setenv("PERCIVAL_BROKER_TOKEN_GID", str(os.getgid()))
     client = OfficialBroker()
     domain = _service(tmp_path, client)
     registered = _register(domain)
@@ -207,17 +211,43 @@ def test_secret_file_is_private_and_not_echoed(tmp_path: Path) -> None:
     assert secret not in json.dumps(stored)
     listed = json.dumps(domain.list())
     assert secret not in listed
-    assert "/mcp-docker/secrets/" not in listed
+    assert str(managed_root) not in listed
     audit = (tmp_path / "mcp-docker" / "audit.jsonl").read_text()
     assert secret not in audit
-    secret_file = tmp_path / "mcp-docker" / "secrets" / "pblabs-percival-agentmail" / "agentmail_api_key"
+    secret_file = managed_root / "pblabs-percival-agentmail" / "agentmail_api_key"
     assert secret_file.read_text() == secret
     assert stat.S_IMODE(secret_file.stat().st_mode) == 0o444
-    assert stat.S_IMODE(secret_file.parent.stat().st_mode) == 0o700
+    # The broker inspects the file as its own UID, so the directory is
+    # traversable by the dedicated broker group and by nobody else.
+    assert stat.S_IMODE(secret_file.parent.stat().st_mode) == 0o710
+    assert secret_file.parent.stat().st_gid == os.getgid()
+    assert stat.S_IMODE(managed_root.stat().st_mode) == 0o710
     host = load_config(tmp_path / "config.json").tools.mcp_docker.configurations["pblabs-percival-agentmail"]
     assert host.env["AGENTMAIL_API_KEY_FILE"].value == "/app/.secrets/agentmail_api_key"
     assert host.app_mounts[0].read_only is True
     assert host.app_mounts[0].source == str(secret_file)
+
+
+def test_secret_delivery_refuses_an_unprovisioned_broker_group(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    managed_root = tmp_path / "managed-secrets"
+    monkeypatch.setenv("PERCIVAL_MANAGED_SECRET_ROOT", str(managed_root))
+    monkeypatch.setenv("PERCIVAL_MANAGED_SECRET_PATH", str(managed_root))
+    monkeypatch.delenv("PERCIVAL_BROKER_TOKEN_GID", raising=False)
+    domain = _service(tmp_path)
+    registered = _register(domain)
+    with pytest.raises(DomainError, match="not provisioned"):
+        domain.store_official_secret(
+            server_id="pblabs-percival-agentmail", field="agentmail_api_key", value="synthetic",
+            expected_revision=registered["revision"], expected_server_revision=0,
+            expected_confirmation=(
+                f"secret:pblabs-percival-agentmail:agentmail_api_key@{registered['revision']}"
+            ),
+        )
+    assert not managed_root.exists()
+    section = load_config(tmp_path / "config.json").tools.mcp_docker
+    assert section.configurations["pblabs-percival-agentmail"].app_mounts == []
 
 
 def test_pin_replacement_deactivates_and_recovers_without_spawn(tmp_path: Path) -> None:
@@ -309,9 +339,17 @@ def test_shutdown_observes_exit_before_claiming_grace(monkeypatch: pytest.Monkey
         return ""
 
     monkeypatch.setattr(broker, "docker", stopping)
-    monkeypatch.setattr(broker, "_send_stdin_eof", lambda *_args: calls.append("EOF") or running.update(value=False, code=0))
+    eof_timeouts: list[int] = []
+
+    def close_stdin(_server_id: str, eof_timeout: int) -> None:
+        calls.append("EOF")
+        eof_timeouts.append(eof_timeout)
+        running.update(value=False, code=0)
+
+    monkeypatch.setattr(broker, "_send_stdin_eof", close_stdin)
     graceful = broker.observe_shutdown("pblabs-percival-khan-calendar")
     assert calls == ["EOF"]
+    assert eof_timeouts == [15]
     assert graceful["signal"] == "EOF"
     assert graceful["graceful"] is True
     assert graceful["observed"] is True
@@ -347,3 +385,33 @@ def test_managed_secret_bind_is_refused_to_another_app(tmp_path: Path) -> None:
     authorize_official_secrets(
         "pblabs-percival-agentmail", [operator], host_root=tmp_path, secret_root="/srv/secrets",
     )
+
+
+def test_deep_research_accepts_only_declared_endpoint_and_retriever(tmp_path: Path) -> None:
+    client = OfficialBroker()
+    domain = _service(tmp_path, client)
+    registered = _register(domain)
+    server_id = "pblabs-percival-deep-research"
+    with pytest.raises(DomainError, match="official profile"):
+        domain.configure_official(
+            server_id=server_id, expected_revision=registered["revision"],
+            expected_server_revision=0, expected_confirmation=server_id,
+            environment={"UNDECLARED": "value"},
+        )
+    configured = domain.configure_official(
+        server_id=server_id, expected_revision=registered["revision"],
+        expected_server_revision=0, expected_confirmation=server_id,
+        environment={
+            "INFERENCE_BASE_URL": "http://172.17.0.2:8765/v1",
+            "RETRIEVER": "searx",
+            "SEARX_URL": "http://172.17.0.2:8765",
+        },
+    )
+    assert configured["server"] == server_id
+    host = load_config(tmp_path / "config.json").tools.mcp_docker.configurations[server_id]
+    assert host.env["INFERENCE_BASE_URL"].value == "http://172.17.0.2:8765/v1"
+    assert host.env["RETRIEVER"].value == "searx"
+    assert host.env["SEARX_URL"].value == "http://172.17.0.2:8765"
+    # The declared default stays in place; the endpoint is optional.
+    assert host.env["INFERENCE_LLM"].value == "openai:gpt-4o-mini"
+    assert host.network == "bridge"

@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from nanobot.config.mcp_docker import SERVER_ID
+from nanobot.mcp_docker.runtime_profile import startup_timeout_s, stop_timeout_s
 
 _OPERATIONS = frozenset({
     "install", "configure", "disable-tool", "enable-tool", "activate",
@@ -17,6 +18,33 @@ _OPERATIONS = frozenset({
     "hydrate", "status", "observe", "health", "acquire", "verify-local",
     "inspect-owner", "probe",
 })
+
+_ACQUIRE_TIMEOUT_S = 330.0
+_SHORT_TIMEOUT_S = 30.0
+# Operations that may create a container and complete a handshake plus a
+# discovery pass before they answer. The broker bounds the handshake with the
+# app's own startup budget, so the client must not cancel it first.
+_SPAWNING_OPERATIONS = frozenset({
+    "install", "configure", "activate", "reconcile", "recover", "start", "restart",
+    "update-image", "probe",
+})
+_DISCOVERY_MARGIN_S = 180.0
+_SHUTDOWN_MARGIN_S = 60.0
+# Two Docker CLI inspections, each bounded by the broker at 35 s.
+_VERIFY_LOCAL_TIMEOUT_S = 90.0
+
+
+def _timeout_s(operation: str, server_id: str) -> float:
+    """Size the client deadline from the broker's own budget for the operation."""
+    if operation == "acquire":
+        return _ACQUIRE_TIMEOUT_S
+    if operation in _SPAWNING_OPERATIONS:
+        return float(startup_timeout_s(server_id)) + _DISCOVERY_MARGIN_S
+    if operation == "deactivate":
+        return float(stop_timeout_s(server_id)) + _SHUTDOWN_MARGIN_S
+    if operation == "verify-local":
+        return _VERIFY_LOCAL_TIMEOUT_S
+    return _SHORT_TIMEOUT_S
 
 
 class BrokerUnavailableError(Exception):
@@ -53,7 +81,7 @@ class BrokerClient:
         try:
             # Ignore proxy variables for the dedicated localhost transport.
             opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-            timeout = 330 if operation == "acquire" else 30
+            timeout = _timeout_s(operation, server_id)
             with opener.open(request, timeout=timeout) as response:
                 response_payload: object = json.load(response)
             if not isinstance(response_payload, dict):

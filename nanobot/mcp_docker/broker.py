@@ -410,7 +410,9 @@ def observe_shutdown(server_id: str) -> dict[str, object]:
     timeout = stop_timeout_s(server_id)
     signal: str | None = None
     if server_id in EOF_FIRST:
-        _send_stdin_eof(server_id, min(timeout, 5))
+        # Khan's published profile starts with a 15 s EOF window. A shorter
+        # cap would escalate to SIGTERM while stdin close is still in progress.
+        _send_stdin_eof(server_id, timeout)
         running, code = _exit_observation(server_id)
         if not running:
             signal = "EOF"
@@ -563,6 +565,12 @@ def _spawn(server: ManagedServer) -> None:
             )
         except ValueError as exc:
             raise BrokerError("secret bind rejected", 400) from exc
+    try:
+        mount_args = policy.docker_args(server.host.mounts, server.host.app_mounts)
+    except ValueError as exc:
+        # The host policy refused a source it cannot authorize or inspect. The
+        # reason stays inside the broker; the manager gets an actionable class.
+        raise BrokerError("host mount policy rejected this configuration", 400) from exc
     args = ["run", "-d", "-i", "--pull=never", "--init", "--read-only", "--name", _name(server.server_id),
             "--label", f"percival.mcp-docker.server-id={server.server_id}",
             "--label", "percival.mcp-docker.owner=percival",
@@ -573,7 +581,7 @@ def _spawn(server: ManagedServer) -> None:
             "--tmpfs", f"{PRIVATE_TMPFS_TARGET}:{PRIVATE_TMPFS_SPEC}",
             f"--pids-limit={pids_limit}",
             *resource_policy.docker_args(limits),
-            *policy.docker_args(server.host.mounts, server.host.app_mounts)]
+            *mount_args]
     user = runtime_user(server.server_id)
     if user is not None:
         args += ["--user", user]
@@ -611,9 +619,8 @@ def _spawn(server: ManagedServer) -> None:
         ):
             raise BrokerError("minimum host access has unexpected binds")
     tmpfs = cast(dict[str, object], host_config).get("Tmpfs")
-    plan = policy.docker_args(server.host.mounts, server.host.app_mounts)
-    required_covers = [plan[i + 1].split(":", 1)[0]
-                       for i, token in enumerate(plan[:-1]) if token == "--tmpfs"]
+    required_covers = [mount_args[i + 1].split(":", 1)[0]
+                       for i, token in enumerate(mount_args[:-1]) if token == "--tmpfs"]
     if required_covers and (not isinstance(tmpfs, dict) or not all(
         cover in cast(dict[str, object], tmpfs) for cover in required_covers
     )):
@@ -708,7 +715,13 @@ def _exchange_with_handshake(
         else _MCP_SHORT_REQUEST_TIMEOUT_S
     )
     context = cast(_MCPRequest | None, getattr(_REQUEST_CONTEXT, "request", None))
-    deadline = context.deadline if context is not None else time.monotonic() + timeout_s
+    # ``initialize`` carries its own budget, measured from its own start. An app
+    # whose handshake reaches a provider must not be cut by the short-method
+    # deadline of the request that follows it. An admitted request still bounds
+    # both phases.
+    handshake_deadline = time.monotonic() + float(startup_timeout_s(server_id))
+    if context is not None:
+        handshake_deadline = min(handshake_deadline, context.deadline)
     if not _running(server_id):
         raise BrokerError("server not running")
     proc = subprocess.Popen([DOCKER, "attach", "--sig-proxy=false", _name(server_id)],
@@ -756,11 +769,11 @@ def _exchange_with_handshake(
             if len(response_buffer) > 16 * 1024 * 1024:
                 raise BrokerError("MCP response too large", 503)
 
-    def send(message: dict[str, Any]) -> dict[str, Any]:
+    def send(message: dict[str, Any], until: float) -> dict[str, Any]:
         nonlocal pending
         pending = message
         write(message)
-        response = receive(message, deadline)
+        response = receive(message, until)
         pending = None
         return response
 
@@ -769,17 +782,22 @@ def _exchange_with_handshake(
         handshake = send({"jsonrpc": "2.0", "id": handshake_id, "method": "initialize", "params": {
             "protocolVersion": PROTOCOL, "capabilities": {},
             "clientInfo": {"name": "percival-broker", "version": "0.1"},
-        }})
+        }}, handshake_deadline)
         if "result" not in handshake:
             raise BrokerError("MCP initialize failed")
         assert proc.stdin is not None
         proc.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n')
         proc.stdin.flush()
+        # The request budget starts when the handshake is done, so a slow
+        # handshake cannot consume the call it precedes.
+        deadline = time.monotonic() + timeout_s
+        if context is not None:
+            deadline = min(deadline, context.deadline)
         response = (
             {"jsonrpc": "2.0", "id": request.get("id"), "result": handshake["result"]}
             if request["method"] == "initialize" else send({
                 **request, "id": f"call-{uuid.uuid4().hex}" if context is not None else request.get("id"),
-            })
+            }, deadline)
         )
         response["id"] = request.get("id")
         return handshake, response

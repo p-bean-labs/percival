@@ -46,14 +46,16 @@ from nanobot.mcp_docker.official_set import (
     apply_data_source,
     apply_secret_reference,
     composition_sha256,
+    declared_env_names,
     host_for_registration,
     local_digest,
+    managed_secret_paths,
     migration_confirmation,
     missing_requirements,
     official_server,
     project_lifecycle,
+    provision_secret_directory,
     registration_confirmation,
-    state_relative_secret,
     validate_composition,
 )
 from nanobot.webui.settings_services import WebUISettingsConfig
@@ -1813,14 +1815,15 @@ class DockerMcpService:
             if section.installation_id is None:
                 raise DomainError(409, "migrate MCP Docker config to schema version 2 first")
             try:
-                local, source = state_relative_secret(path.parent, server_id, field)
+                local, source = managed_secret_paths(server_id, field)
                 host = apply_secret_reference(official, section.configurations[server_id], field, source)
             except (OfficialSetError, ValidationError, ValueError) as exc:
                 raise DomainError(400, "secret reference was rejected") from exc
-            local.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-            os.chmod(local.parent, 0o700)
-            if local.parent.parent != path.parent:
-                os.chmod(local.parent.parent, 0o700)
+            try:
+                provision_secret_directory(local.parent.parent)
+                provision_secret_directory(local.parent)
+            except (OfficialSetError, OSError) as exc:
+                raise DomainError(409, f"managed secret delivery is not provisioned: {exc}") from exc
             try:
                 os.unlink(local)
             except FileNotFoundError:
@@ -1889,10 +1892,16 @@ class DockerMcpService:
             item.target == official.data_target for item in host.app_mounts
         ):
             host = host.model_copy(update={"mounts": [], "network": official.network})
-        allowed = {name for name, _value in official.plain_env}
+        allowed = declared_env_names(official)
         if set(environment) - allowed:
             raise OfficialSetError("environment contains an undeclared variable")
         env = dict(host.env)
+        # The profile's declared defaults are authoritative: an app without a
+        # data bind never passes through ``apply_data_source``, so the manager
+        # applies them here instead of leaving the image default in charge.
+        for name, value in official.plain_env:
+            if name not in env:
+                env[name] = DockerEnvValue(kind="plain", value=value)
         for name, value in environment.items():
             if not isinstance(value, str) or not value or "\x00" in value:
                 raise OfficialSetError("environment value rejected")
