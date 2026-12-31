@@ -1,6 +1,6 @@
 # Percival 18 — Preparar o runtime e as imagens dos MCPs incluídos
 
-**Data** 2026-12-28 · **Revisão** 2026-12-31 · **Estado** fases 1–3 no checkout; fase 4 em andamento (parcial) · **Primeiro alvo** Linux x86-64
+**Data** 2026-12-28 · **Revisão** 2026-12-31 · **Estado** fases 1–4 concluídas para integração local; fase 5 encerrada por decisão do operador; aceite da candidata pendente · **Primeiro alvo** Linux x86-64
 
 Preparar Notes, Khan Calendar, AgentMail e Deep Research para a instalação padrão do Percival.
 O gestor nativo registra os quatro servidores. Notes e Khan iniciam com dados locais novos.
@@ -8,9 +8,10 @@ AgentMail e Deep Research permanecem instalados e aguardam configuração até p
 O [Plano 19](19-2026-12-28-percival-instalador-mcps-incluidos.md) integra as imagens ao instalador
 e o [Plano 20](20-2026-12-28-percival-skill-configuracao-mcps.md) entrega a experiência do cliente.
 
-O instalador público exige backend Linux e Engine a partir de 28.0.0. O broker suporta servidor
-27.x e o override de 29.x é restrito a fixtures. A combinação para a distribuição depende da
-qualificação da fase 2. A release do Percival fixa os quatro MCPs no bundle atestado. O índice
+O instalador do core exige backend Linux e Engine a partir de 28.0.0. O broker
+aceita servidor 27.x e 29.10.1. O preflight do par gateway/broker da distribuição
+exige 29.10.1, conforme a Fase 2. O override de outros 29.x é restrito a
+fixtures. A release do Percival fixa os quatro MCPs no bundle atestado. O índice
 fornece metadados candidatos para a conferência e tem um fluxo próprio de descoberta e promoção.
 [Plano 15](15-2026-12-27-percival-diagnostico-broker-mcp-docker.md#extensão-futura-da-distribuição)
 · [Contrato do gestor](../mcp-manager-contract.md) · [Plano 3 da IaC](../../../positronic-bean-IaC/docs/plans/03-loja-mcp-docker-hub.md)
@@ -537,8 +538,8 @@ promoção.
     prazo HTTP da operação. A prova de leitura real permanece a registrada
     anteriormente, sob as condições da ficha.
   - **Entrega ao Plano 19.** Reusar as provas de persistência, migração,
-    recuperação de pin e interrupção. O smoke do Notes pelo loop do agente e
-    a qualificação Desktop continuam nos gates correspondentes.
+    recuperação de pin e interrupção. O smoke do Notes pelo loop do agente está
+    registrado no aceite local. A qualificação Desktop continua na Fase 9 do Plano 19.
     [Plano 19](19-2026-12-28-percival-instalador-mcps-incluidos.md).
 
   *Dificuldades e achados (para quem retomar):*
@@ -850,7 +851,7 @@ Plano 20 e persistência dos dados e das escolhas de ativação após reinício.
 
 - [x] A conferência inicial registra a execução e o alinhamento dos quatro planos individuais,
   com os mesmos digests homologados na origem e entregues ao Plano 19.
-- [ ] Um Engine aceito pelo novo perfil inicia gateway e broker, exercita o protocolo stdio dos
+- [x] Um Engine aceito pelo novo perfil inicia gateway e broker, exercita o protocolo stdio dos
   quatro MCPs e aplica mounts, rede, recursos e ownership esperados. A auth do broker e a
   recusa de um mount protegido são observadas em fixture. O smoke de leitura do Notes passa pelo
   loop de prompts do agente e a persistência de Notes e Khan sobrevive à recriação.
@@ -865,3 +866,35 @@ Plano 20 e persistência dos dados e das escolhas de ativação após reinício.
   entregar ao Plano 19 a matriz, os digests e os casos de upgrade e recuperação.
 - [ ] Fechar a qualificação do runtime por alvo Desktop com a evidência da fase 5 e da sessão
   correspondente do Plano 19. Registrar o estado de cada host na matriz da candidata.
+
+### Aceite local no Engine nativo — 2026-12-31
+
+- **Notes pelo loop do agente.** Na revisão `f370e07d`, no Engine 29.10.1
+  `linux/amd64`, um turno de `AgentLoop.process_direct()` usou o registro
+  compartilhado com `MCPProvider`. O provedor determinístico solicitou a chamada
+  `notes_read` para `plan18-synthetic.md` e conferiu o marcador
+  `PLAN18-FASE4-SYNTHETIC-1` na mensagem da ferramenta antes de devolvê-lo na
+  resposta final. A ferramenta usou o broker descartável com image ID
+  `sha256:7e7e6ef5a5c957eb2c7059991c97d5f2b96dad90cde2d979506ce4b81178a680`
+  e o Notes no digest da tabela de entrega. O driver executou sem socket
+  Docker e com estado de teste montado em leitura. A prova é do loop e do
+  transporte MCP, com provedor de linguagem simulado.
+- **Pins e evidências.** A inspeção local por `repo@digest` confirmou as quatro
+  referências OCI da tabela de entrega, todas `linux/amd64`. Os 15 checksums
+  das evidências de broker e integração conferiram. Os gates de origem seguem
+  vinculados às quatro fichas e aos respectivos digests. Para AgentMail, a
+  autorização de leitura consta no item 4.1 e o resultado sanitizado está
+  em [phase2-agentmail.json](evidencias/plan18-fase4/phase2-agentmail.json).
+- **Gates do produto e do broker.** Em `f370e07d`, com Python 3.12 e as
+  dependências do lockfile, `ruff check .` passou e os 342 testes focados de
+  MCP Docker, ferramenta MCP e conexão do agente passaram. A suíte paralela
+  sem o módulo separado da CLI teve 8.711 aprovados, 67 ignorados e 9 falhas.
+  As mesmas nove falhas foram reproduzidas em `c7fb2c98`, a ponta remota usada
+  como base. Na CLI, 163 testes passaram e três esbarraram na permissão de
+  `nanobot/web/dist/assets`. Os três passaram no mesmo SHA em uma cópia
+  descartável com saída de build gravável. O `basedpyright` reportou 1.606 erros no checkout e 1.350 na base
+  no mesmo ambiente, com 42 diagnósticos nos módulos de broker, conjunto
+  oficial e serviço do checkout. O critério de gates permanece aberto.
+- **Escopo pendente.** A integração da candidata exige o asset e a composição
+  exatos de seis imagens e o fluxo de configuração do Plano 20. A homologação
+  por sistema permanece na [Fase 9 do Plano 19](19-2026-12-28-percival-instalador-mcps-incluidos.md#fase-9--homologação-por-sistema).
