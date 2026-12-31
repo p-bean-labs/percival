@@ -253,12 +253,9 @@ e conjunto da release em `scripts/release_composition.py`.
 
 ## Fase 2 — Ativação e resultado da instalação
 
-**Andamento — 2026-12-31 (pausa antes da implementação; nenhum código da Fase 2 escrito ou commitado).**
-Os itens 2.1, 2.2 e 2.3 continuam **abertos (`[ ]`)**. Nesta sessão foi feito apenas
-levantamento de contrato, probes descartáveis de ambiente e o desenho abaixo. Nenhum
-arquivo de `scripts/` da IaC nem de `nanobot/` foi alterado para a Fase 2: o HEAD do
-Percival permanece `6ddd0f1a` e os scripts da IaC permanecem na revisão `f37fb34`
-(commit de evidência `ea2663c` logo acima). Nenhum teste da Fase 2 foi criado ainda.
+**Andamento — 2026-12-31.** Os itens 2.1 e 2.2 foram implementados na IaC;
+2.3 continua aberto. O runtime `nanobot` não foi alterado: a IaC chama as operações
+tipadas do gestor dentro do gateway.
 
 *Verificado no código do runtime (sem alterá-lo — a Fase 2 pode consumir o que o Plano 18 entregou):*
 
@@ -682,7 +679,7 @@ Percival permanece `6ddd0f1a` e os scripts da IaC permanecem na revisão `f37fb3
   Verificação: `build_install_assets.py --check`, `py_compile`, `git diff --check` e 52 testes
   focados de Compose/recovery passaram. A suíte ampla permanece limitada pelos testes de rede do
   sandbox; a publicação/pull do broker é gate posterior de release.
-- [ ] **2.2 · Integrar a operação do gestor.** Entregar a composição verificada em entrada somente
+- [x] **2.2 · Integrar a operação do gestor.** Entregar a composição verificada em entrada somente
   leitura e protegida contra escrita da sessão do agente. Vincular o pedido à instalação e à
   autorização do bootstrap. Reusar a exclusão de escritores da etapa protegida e a operação
   tipada do Plano 18. O gateway permanece escritor da configuração quando ativo. Inicializar
@@ -703,6 +700,23 @@ Percival permanece `6ddd0f1a` e os scripts da IaC permanecem na revisão `f37fb3
   pedir autorização para a migração na confirmação da instalação. Caso só seja conhecida depois, pedir a
   confirmação no passo de migração, antes de alterar o estado. Uma confirmação aplicável pode
   ser reusada na retomada. Sem autorização, preservar a geração anterior.
+
+  **Execução — 2026-12-31 (IaC `f451b26`).** O `manager_driver.py` sela
+  `official-set.json`, `receipt.json` e `delivery.json` em diretório `0555`, com
+  arquivos `0444`, hashes da composição/recibo, identidade da instalação/Engine/projeto,
+  autorização do bootstrap e binds dedicados de dados. O Compose monta essa entrada
+  como `read_only`; o driver executa dentro do gateway, verifica `ST_RDONLY`, modos,
+  hashes, composição, Engine e `imageId` revalidado pelo broker e usa exclusivamente
+  `DockerMcpService` para migração, registro, configuração, teste e `export_capabilities`.
+  Instalações novas migram para schema 2 com backup; schema 1 existente exige
+  `--authorize-mcp-migration` (ou confirmação guiada) e grava autorização `0600` para
+  retomada. Notes/Khan recebem diretórios dedicados provisionados por helper root
+  descartável com `/vault`/`/data`; o caminho core-only não chama o gestor.
+  Verificação: `build_install_assets.py --check`, `py_compile`, `git diff --check`,
+  69 testes focados (incluindo `test_manager_driver`) passaram. A suíte ampla chegou a
+  474 testes; duas fixtures recusam porque criam o socket com o mesmo GID do grupo
+  privado, condição que a política de grupo dedicado deve rejeitar. A publicação do
+  broker e a prova runtime completa seguem gates posteriores.
 - [ ] **2.3 · Consolidar a geração e informar o estado.** Exigir gateway e broker operacionais,
   as quatro imagens verificadas e um resultado do gestor para os quatro IDs. Em instalação
   limpa, o registro oficial sozinho deixa os apps pendentes. Configurar os diretórios
