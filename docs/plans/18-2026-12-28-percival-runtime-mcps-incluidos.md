@@ -588,7 +588,7 @@ promoção.
 
 ## Fase 5 — Qualificar o runtime em Docker Desktop
 
-- [ ] **5.1 · Entregar a matriz que o instalador usa.** Para Linux x86-64, macOS Apple Silicon
+- [x] **5.1 · Entregar a matriz que o instalador usa.** Para Linux x86-64, macOS Apple Silicon
   e Windows 11 x64, registrar SO e arquitetura do host, Engine, Compose, backend, versão do
   Desktop quando aplicável e plataforma OCI de cada uma das seis imagens. No macOS Apple Silicon,
   partir das mesmas imagens `linux/amd64` do primeiro lote e provar execução emulada do conjunto.
@@ -630,6 +630,15 @@ promoção.
 
 O contexto adicional `desktop-linux` no host Omarchy aponta para um socket ausente e
 o serviço de usuário está inativo. A evidência Linux veio do Engine nativo.
+**Encerramento do item 5.1 por decisão do operador.** A matriz foi entregue ao
+Plano 19 com a evidência disponível neste host. A revisão Linux confirmou daemon
+`linux/amd64` 29.10.1 e Compose 5.8.1 no Omarchy. Os checks focados da IaC
+somaram seis testes e seis subtestes aprovados, com dois casos ignorados pela suíte.
+Foi encontrado um ISO Ubuntu 26.04.1, enquanto o perfil de preparo do Plano 19
+exige Ubuntu 24.04 LTS. A sessão de host limpo em Ubuntu 24.04 e os ensaios de
+macOS e Windows continuam previstos na Fase 9 do Plano 19 e na qualificação
+Desktop dos itens 5.2 e 5.3. A oferta pública segue o aceite por alvo da Fase 9.
+
 #### Perfil de entrada para o instalador
 
 Usar o servidor do contexto selecionado no preflight. O gate do par exige Engine
