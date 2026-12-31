@@ -630,13 +630,36 @@ promoção.
 
 O contexto adicional `desktop-linux` no host Omarchy aponta para um socket ausente e
 o serviço de usuário está inativo. A evidência Linux veio do Engine nativo.
-O perfil candidato usa Engine servidor **29.10.1** pelo gate de distribuição da Fase 2.
-A exigência OCI é `linux/amd64` para gateway, broker, Notes, Khan Calendar, AgentMail
-e Deep Research nos três alvos. Os quatro pins MCP estão na Fase 1. Registrar os
-digests do gateway e do broker, a plataforma observada das seis imagens e os hashes
-do asset e da composição a partir do bundle da sessão. Os builds locais da Fase 4
-sustentam a prova de desenvolvimento. A identidade da candidata depende do bundle
-da Fase 9.
+#### Perfil de entrada para o instalador
+
+Usar o servidor do contexto selecionado no preflight. O gate do par exige Engine
+**29.10.1** com `OSType=linux`; o bootstrap exige Compose v2 ou posterior via
+`docker compose`. Apliquei diretamente o gate da IaC: 29.10.1 Linux passou;
+29.10.2 Linux, 27.5.1 Linux e 29.10.1 com `OSType=windows` foram recusados.
+A versão do aplicativo Desktop e a do daemon têm campos próprios na ficha.
+[Preflight do par](../../../positronic-bean-IaC/scripts/distribution_compose.py)
+· [Bootstrap](../../../positronic-bean-IaC/scripts/install_bootstrap.py)
+
+| Perfil do instalador | Preparação candidata | Evidência exigida para habilitar a oferta |
+| --- | --- | --- |
+| Linux x86-64 | Ubuntu 24.04 LTS x86-64, Engine nativo por APT. Usar o gate acima para validar o daemon e registrar a versão efetiva do plugin Compose. | Host limpo Ubuntu 24.04 e sessão da Fase 9. Omarchy 4.6.3 com Compose v5.8.1 cobre a execução com Engine já disponível. |
+| macOS Apple Silicon | Desktop local, backend de VM Linux e execução emulada amd64. Usar o mesmo bundle OCI da primeira rodada e registrar o backend e a configuração de emulação efetivos. | Sessão da Fase 9 com versão do macOS, Desktop e Compose, daemon aceito e execução comprovada das seis imagens em emulação. |
+| Windows 11 x64 | Desktop local com WSL 2 e containers Linux. Aplicar o gate ao daemon do contexto selecionado dentro da sessão Windows. | Sessão da Fase 9 com build do Windows, versões do WSL 2, Desktop e Compose, daemon aceito e execução comprovada das seis imagens. |
+
+| Imagem | OCI exigida no primeiro lote | OCI observada no Engine local |
+| --- | --- | --- |
+| Gateway | `linux/amd64` | `linux/amd64` na imagem da instalação existente |
+| Broker | `linux/amd64` | `linux/amd64` no build da fixture |
+| Notes | `linux/amd64` | `linux/amd64` no pin da Fase 1 |
+| Khan Calendar | `linux/amd64` | `linux/amd64` no pin da Fase 1 |
+| AgentMail | `linux/amd64` | `linux/amd64` no pin da Fase 1 |
+| Deep Research | `linux/amd64` | `linux/amd64` no pin da Fase 1 |
+
+Na ficha da sessão, registrar a plataforma observada de cada imagem pelos digests
+do bundle, incluindo os digests do gateway e do broker, e os hashes do asset e da
+composição. A oferta pública de preparação automática continua condicionada ao
+aceite da Fase 9 por perfil. O perfil arm64 nativo depende da qualificação própria
+das seis imagens prevista no item 5.1.
 
 ### Casos para a sessão conjunta
 

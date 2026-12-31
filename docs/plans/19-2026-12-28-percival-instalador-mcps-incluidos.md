@@ -292,6 +292,11 @@ Abrir no terminal
   Testar essas invariantes com gerenciadores de pacotes simulados antes de ensaiar a mutação
   em hosts descartáveis.
 
+A preparação dos três alvos usa o perfil de entrada do Plano 18 para validar o
+daemon e o Compose e identificar a plataforma OCI do bundle. A oferta automática
+é habilitada por alvo após o aceite da Fase 9.
+[Perfil de entrada para o instalador](18-2026-12-28-percival-runtime-mcps-incluidos.md#perfil-de-entrada-para-o-instalador)
+
 ## Fase 6 — Dependências no Linux x86-64
 
 - [ ] **6.1 · Implementar a preparação por APT.** Usar Ubuntu 24.04 LTS x86-64 como primeiro
