@@ -1,6 +1,6 @@
 # Percival 19 — Instalar o agente e os MCPs em um único fluxo
 
-**Data** 2026-12-28 · **Revisão** 2026-12-31 · **Estado** fase 1 concluída no código e na aquisição local; instalação completa bloqueada pela publicação do broker; demais fases planejadas · **Alvos** Linux x86-64 primeiro, macOS Apple Silicon e Windows 11 x64 com Docker Desktop
+**Data** 2026-12-28 · **Revisão** 2026-12-31 · **Estado** fase 1 concluída no código e na aquisição local; fase 2 em andamento (levantamento, probes de ambiente e desenho registrados na pausa de 2026-12-31; implementação ainda não iniciada); instalação completa pelo Docker Hub bloqueada pela publicação do broker; demais fases planejadas · **Alvos** Linux x86-64 primeiro, macOS Apple Silicon e Windows 11 x64 com Docker Desktop
 
 O comando oficial instala o agente, o broker, Notes, Khan Calendar, AgentMail e Deep Research.
 A mesma operação baixa e verifica as seis imagens no Docker Hub e provisiona as integrações
@@ -252,6 +252,410 @@ e conjunto da release em `scripts/release_composition.py`.
     foi testado localmente (round-trip de pack e unpack e adulterações).
 
 ## Fase 2 — Ativação e resultado da instalação
+
+**Andamento — 2026-12-31 (pausa antes da implementação; nenhum código da Fase 2 escrito ou commitado).**
+Os itens 2.1, 2.2 e 2.3 continuam **abertos (`[ ]`)**. Nesta sessão foi feito apenas
+levantamento de contrato, probes descartáveis de ambiente e o desenho abaixo. Nenhum
+arquivo de `scripts/` da IaC nem de `nanobot/` foi alterado para a Fase 2: o HEAD do
+Percival permanece `6ddd0f1a` e os scripts da IaC permanecem na revisão `f37fb34`
+(commit de evidência `ea2663c` logo acima). Nenhum teste da Fase 2 foi criado ainda.
+
+*Verificado no código do runtime (sem alterá-lo — a Fase 2 pode consumir o que o Plano 18 entregou):*
+
+- **Operações tipadas do gestor (`nanobot/mcp_docker/service.py`).**
+  - `migrate_schema(expected_revision, expected_confirmation)`: confirmação fixa
+    `MCP-Docker-v1-to-v2`, CAS por `section.revision` sob `FileLock`, backup
+    `mcp-docker/backups/schema-v1-<ts>-<rand>/` (`config-v1.json` + `manifest.json`
+    com SHA-256), define `schema_version=2` e `installation_id` (uuid) e incrementa
+    a revisão.
+  - `register_official_set(expected_revision, expected_confirmation, composition, installation_id)`:
+    aceita só `official_set.composition_document()` (`validate_composition` por
+    igualdade exata). Em schema 2 exige `installation_id` igual ao do gestor e
+    confirmação `registration_confirmation(installation_id, revision)`
+    (`official:<installationId>@<revision>:<officialSetSha256>`); em schema 1 exige
+    `migration_confirmation(revision)` (`official-migrate:<revision>:<hash>`) e já
+    migra com backup na mesma transação. Ordem interna segura: CAS e confirmação,
+    `_classify_official` (conflitos antes de escrever), `verify-local` no broker para
+    os quatro pins (`repositoryDigest`, `platform` e `pulled == "false"`) e só então
+    aplica registros. `change` por servidor: `register`, `unchanged`, `image-replacement`
+    ou `conflict` (ID com outro repositório, contêiner `foreign`, ou contêiner `owned`
+    sem registro atual no gestor). Se schema 2, `official_release` já igual e todos
+    `unchanged`, retorna `status="unchanged"` sem incrementar revisão. Não chama
+    `install`, `probe` nem `activate`; registros novos usam `host_for_registration`
+    (`mounts: []`, `network` do perfil, `env` e `app_mounts` vazios) e `active=False`.
+    O branch `image-replacement` preserva `configurations[sid]`, desativa e zera
+    tools/teste, e mantém `intent` se era `disabled` (senão passa para `unset`).
+  - `configure_official`: confirmação `expected_confirmation == server_id`; grava
+    config tipada sem publicar tools e zera `last_test` para `untested`. Não mexe em
+    `life.intent` (ao contrário de `service.act("deactivate")`, que grava
+    `intent="disabled"` via `_record_official_shutdown`). Com `data_source` explícito,
+    `apply_data_source` substitui `env` pelos `plain_env` default e cria o `app_mount`
+    de dados (`kind="data"`, gravável); com `data_source=None` e bind de dados já
+    existente, preserva `app_mounts` e `env` do operador e só completa defaults
+    ausentes. Se `current.active`, chama `broker.deactivate` direto no cliente do
+    broker (exige entrada em `_STORE` do broker, ver abaixo).
+  - `test_official`: exige `active=False` e `missing_requirements` vazio. Chama broker
+    `probe` com `leave_running=publish`: o broker executa `initialize`, `tools/list` e
+    `tools/call` de `probe_tool` (`arguments={"query": "synthetic"}` para
+    `research_quick_search`, `{}` para os demais). Sucesso com `publish=True` publica
+    `current.tools`, `active=True`, `state="running"`, `life.intent="enabled"`,
+    `last_test="passed"` na `server.revision` nova (revisão de `server` é incrementada).
+    Falha marca `last_test="failed"` e `problem_code="test-failed"`, salvos em
+    `config.json`, o que projeta `status="problem"`, `label="Com problema"`.
+  - `project_lifecycle` (`official_set.py`) combina intenção e observação do broker:
+    `disabled` quando `intent="disabled"`; `problem` quando `last_test="failed"` ou
+    `problem_code`, ou em falha observada de servidor ativo (`container-missing`,
+    `image-missing`, `stopped`); senão `awaiting-configuration` quando faltam requisitos,
+    `last_test != "passed"`, `needsRetest` ou `intent != "enabled"`; senão `ready`.
+    `list()` chama `recover_pending()` (que só devolve journals que **não** conseguiu
+    resolver) e inclui `lifecycle` apenas para os IDs oficiais, além de
+    `configuration` com `_redact` (redige valores `kind=secret` e `source` de
+    `app_mounts` de segredo, mas preserva `source` de `app_mounts` de dados) e
+    `dockerObservation`/`mcpConnectivity` observados pelo broker (`_observe`).
+  - `service.list()` não devolve `installation_id` no topo; o driver pode ler
+    `load_config(config_path).tools.mcp_docker.installation_id` (leitura) ou recebê-lo
+    do retorno de `migrate_schema`/`register_official_set`. `export_capabilities()`
+    grava `mcp-docker/capabilities.lock` (`schema_version` 1) sob `run_serialized`.
+
+- **Concorrência, canal com o gateway e ciclo dos contêineres.**
+  - `WebUISettingsConfig.run_serialized` usa `threading.RLock` **e** `FileLock` em
+    `config.json.lock`: serializa entre processos (gateway ativo e driver externo).
+    Por isso um driver `DockerMcpService` executado por `docker exec` dentro do
+    contêiner do gateway usa a mesma exclusão de arquivo do gateway, mas **não**
+    atualiza o `MCPProvider` em memória do gateway na mesma chamada.
+  - As rotas WebUI `/api/settings/mcp-docker/*` exigem sessão com senha, WebSocket de
+    mutação autenticado, elevação e `local` (peer loopback, Host loopback e
+    `X-Forwarded-*` loopback). O instalador nunca conhece a senha, então o caminho dele
+    para o gestor é chamar `DockerMcpService` via `docker exec` no contêiner do gateway
+    (compartilha mount namespace, netns onde o broker escuta `127.0.0.1:18081` e envs
+    `PERCIVAL_MANAGED_SECRET_*` e `PERCIVAL_BROKER_TOKEN_GID`).
+  - Recarga do runtime do gateway (`cli/gateway_runtime.py` e `agent/tools/mcp.py`):
+    `MCPProvider.connect()` roda no `before_run` de cada turno e em
+    `_retry_mcp_readiness` (a cada 30 s). Quando `_managed_specs` está vazio e há
+    servidor `active` com `state="running"` em `config.json`, `connect()` chama
+    `reload()`, que chama `_reconcile_managed` (`broker.reconcile`) e conecta
+    `http://127.0.0.1:18081/mcp/<server_id>` com o token do broker. `reload()` também
+    é chamado diretamente na rota WebUI de `test-official` (não na rota de
+    `register-official-set`).
+  - `probe` no broker (`broker.py`) recusa contêiner existente (`409 probe refuses an
+    existing container`) mesmo com `_STORE` vazio, e remove o contêiner em caso de
+    exceção interna do probe. `deactivate` no broker chama `_remove` (remove o
+    contêiner), mas com `server_id` ausente de `_STORE` cai em `404 unknown server_id`
+    (apenas `exclude` age nesse caso, e `exclude` apaga o registro no gestor). Para
+    limpar contêiner próprio remanescente antes de um reteste sem gravar
+    `intent="disabled"`: garantir `_STORE` via `broker.action("hydrate", ...)` quando
+    `status.registered` for falso e chamar `broker.action("deactivate", ...)` direto
+    (não altera `intent` em `config.json`), depois `configure_official` e
+    `test_official`. `BrokerClient` aceita `hydrate` em `_OPERATIONS`. Contêineres dos
+    quatro apps são criados/removidos exclusivamente pelo gestor/broker — a IaC nunca
+    usa `docker run`/`docker rm` direto nesses quatro.
+
+- **Token, política, mounts e pré-requisitos do broker (`broker.py`, `client.py`, `mount_policy.py`, `acquisition_policy.py`).**
+  - Token (`BrokerClient.token()` no gateway): `len >= 32`, `0o400` (leitura do dono),
+    proibido `0o027` (escrita/exec grupo, qualquer acesso alheio); se `0o040`
+    (leitura de grupo), `st_gid` precisa ser igual a `PERCIVAL_BROKER_TOKEN_GID`
+    (default `65532`); `st_uid` em `{uid do processo gateway, 0}`. No HTTP do broker:
+    `token_file.stat().st_mode & 0o037 == 0` e `Bearer` comparado com `hmac.compare_digest`
+    (`401` antes de qualquer rota sem token). Modo `0640`, dono `uid` do gateway e
+    grupo `token_gid` satisfaz ambos; broker com `group_add` contendo `token_gid`
+    (rodando `user: "65532:65532"`) lê o token por grupo.
+  - Política do broker (`PERCIVAL_BROKER_POLICY_FILE`): `load_acquisition_policy`
+    exige arquivo regular, não symlink, `st_mode & 0o222 == 0` (`0444`) e tamanho
+    1..64 KiB. **Também `_verify_local` carrega a política**: sem
+    `PERCIVAL_BROKER_POLICY_FILE` montada e válida, o `verify-local` que
+    `register_official_set` executa falha com 403 no broker. Montar a política do
+    bundle (`broker/policy.json`, cujos 4 repositórios e `linux/amd64` batem com os
+    pins) é pré-requisito obrigatório do 2.1, não opcional.
+  - `MountPolicy`: `protected` inclui `DockerRootDir` resolvido, `state_root`
+    (`PERCIVAL_STATE_HOST_PATH`), caminho do token e diretório do socket
+    (`/run/docker.sock` -> protege `/run`). Token precisa estar dentro de `state_root`.
+    Origens de `app_mounts` não podem sobrepor `protected` nem `_SKIP`
+    (`/proc`, `/sys`, `/dev`, `/run`). Para todo bind o broker faz `lstat` de **cada
+    componente** do caminho sob `/host-inventory` (`resolve_host_path`) e `exists()`:
+    logo todos os ancestrais precisam permitir atravessia (`--x`) para o UID/grupos do
+    broker, mas não é preciso dar leitura no diretório de dados final. `mounts: []`
+    (lista vazia, diferente de `None`) gera zero binds `/host` — só os `app_mounts`
+    declarados, mais covers apenas se houver bind sob `/host`.
+  - `official_set.managed_secret_paths` lê `PERCIVAL_MANAGED_SECRET_ROOT` (**caminho
+    host**, usado para `mount.source` no broker) e `PERCIVAL_MANAGED_SECRET_PATH`
+    (**caminho no contêiner do gateway**, onde o arquivo é escrito). No broker só
+    `PERCIVAL_MANAGED_SECRET_ROOT` é usado (comparado com `mount.source` e lido via
+    `/host-inventory`); no gateway ambos são necessários e precisam apontar para a
+    mesma raiz física. `provision_secret_directory` no gateway cria/chown `0710` com
+    grupo `PERCIVAL_BROKER_TOKEN_GID` (gateway não-root só consegue `chown` para GID do
+    qual ele próprio faz parte — por isso `token_gid` deve estar em `os.getgroups()`/
+    `os.getgid()` do gateway). Arquivos de segredo gerenciados são `0444` (o app lê
+    pelo modo; binds de segredo são individuais e `read_only` pelo `MountPolicy` e por
+    `authorize_official_secrets`).
+  - `broker.ready()` exige `DOCKER_HOST` ausente ou `unix:///var/run/docker.sock` /
+    `unix:///run/docker.sock` e `DOCKER_BIN` igual a `/usr/bin/docker`, Engine rootful,
+    servidor 27.x ou exatamente 29.10.1 (outro 29.x só com
+    `PERCIVAL_DISPOSABLE_ENGINE29=1`), cliente 27.x/29.x, e confere por `docker inspect`
+    em `PERCIVAL_GATEWAY_CONTAINER_NAME` (precisa ser o **nome real** do contêiner do
+    gateway — usar `container_name` explícito ou `<projeto>-nanobot-gateway-1` — e não
+    o nome de serviço genérico) que o bind de `/home/nanobot/.percival` tem `Source`
+    igual a `PERCIVAL_STATE_HOST_PATH`. O overlay `docker-compose.mcp-broker.yml`
+    usa `network_mode: service:nanobot-gateway` (broker em `127.0.0.1:18081` no
+    namespace do gateway, sem portas publicadas — o Plano 18 Fase 4 mostrou que publicar
+    a porta do broker não entrega conexões externas a ele), `/` RO em `/host-inventory`,
+    `/proc/1/mountinfo` RO em `/run/host-mountinfo`, token RO em
+    `/run/secrets/percival-broker-token`, healthcheck `python3 -m nanobot.mcp_docker.probe`
+    e `user: 65532:65532`.
+  - Perfil de runtime do broker (`runtime_profile.py`) já fixa tetos default de 1024 MiB
+    (`PERCIVAL_MCP_MEMORY_LIMIT_MB`) e 256 processos (`PERCIVAL_MCP_PIDS_LIMIT`), `--user`
+    por app (`65532:65532` Notes, `1000:1000` demais), prazos de `initialize` (18 s
+    Notes/Khan/DR, 120 s AgentMail), `stop_timeout_s` de Khan = 15 s com SIGTERM (o
+    fechamento por EOF do Khan no perfil gerenciado foi encerrado no Plano 18 Fase 4: o
+    attach sem `--attach stdin` não entrega EOF e o broker usa SIGTERM com 15 s de
+    graça — compatível com o texto do item 2.2). Broker cancela chamadas em curso antes
+    de desativar (Plano 18 Fase 4). Envs obrigatórias e defaults de Khan já estão em
+    `OfficialServer.plain_env` (`KHAN_WORKSPACE_DIR=/data`, `KHAN_ENABLE_LOCK=true`,
+    `KHAN_DEFAULT_CALENDAR=nanobot`, `KHAN_TIMEZONE=America/Sao_Paulo`).
+
+- **Adaptações necessárias na IaC existente para o sidecar não quebrar gates.**
+  - `lifecycle.divergences`/`core_containers`: exigem serviço em
+    `CORE_SERVICES = (nanobot-gateway, nanobot-cli)` e `binds_state` para todo
+    contêiner do projeto Compose — com o broker no projeto isso recusaria o sidecar.
+    Precisam aceitar `percival-mcp-broker` com label e projeto desta instalação, sem
+    bind do diretório de estado e com os binds esperados do broker, e parar o broker
+    antes do gateway em `stop_containers`/`stop_writers`. Serviços desconhecidos no
+    projeto continuam recusados. `core_service.py` delega a `core_containers`.
+  - `activation.verify` (`_writers`): exige `running == [gateway]` entre contêineres
+    com `INSTALLATION_LABEL` — precisa receber os IDs verificados dos sidecars
+    permitidos (`allowed_sidecars`) para não confundir o broker com segundo writer.
+  - `recovery.py`: `reactivate` usa `activate_gateway_argv` (só sobe gateway). Para
+    receita preservada com broker precisa subir gateway+broker e checar antes de parar
+    writers que a imagem do broker da receita preservada está presente localmente
+    (recuperação nunca puxa).
+  - `deployment.lock` (`pblabs-deployment-lock/v1`) e `deployment.attempt.json` podem
+    permanecer no schema atual (o launcher `installed_client` e `LAUNCHER_MODULES`
+    não mudam; composição/identidade de release na seleção de geração é item 3.1).
+    `prune_generations` apaga diretórios de geração antigos: política do broker e
+    entrada somente leitura para o gestor devem ficar fora de `compose/<geração>/`
+    (ex. em `deployment_lock.private_directory()`) para não sumirem em recuperação.
+  - `survey`/`foreign_writer` ignora contêineres com `INSTALLATION_LABEL` e projeto
+    iguais aos desta instalação; os quatro apps criados pelo broker usam `docker run`
+    sem label de projeto Compose e sem publicar portas e só montam `/vault`/`/data`/
+    segredos — não são writers. `health_gate.correlate` verifica portas publicadas e
+    binds de estado/`Work` do gateway por subconjunto, não pela lista exata de mounts
+    do gateway.
+
+*Estado do host e probes descartáveis executados em 2026-12-31 (todos limpos ao fim):*
+
+- **Instalação viva no daemon do host (não tocar).** Está rodando
+  `percival-nanobot-gateway-1` (projeto `percival`, label de instalação `host-percival`,
+  portas 18790/8765, estado em `/home/bill/.percival` e registros em
+  `~/.config/pblabs/percival/`), um contêiner `percival-mcp-broker` ativo sem labels
+  Compose e contêineres MCP do Positronic e do gestor (`khan-calendar`, `agentmail`,
+  `weather`, `osm`, `deep-research` — IDs diferentes dos IDs oficiais). Nada disso foi
+  parado, reiniciado ou alterado.
+- **Três contêineres oficiais parados do Plano 18 Fase 4 no Engine do host.**
+  `percival-mcp-pblabs-percival-{notes,khan-calendar,deep-research}` (`Exited 143` há
+  ~4 h, labels `owner=percival` e `instance-id` UUID válido — `inspect-owner` do
+  broker os classifica como `owned`). Para um estado novo (`current is None`), o
+  `register_official_set` os trata como `conflict`. Para não apagar contêineres que
+  não foram criados nesta sessão, o ensaio real limpo da Fase 2 deve rodar num **DinD
+  29.10.1 isolado** (e não no Engine do host).
+- **Sem `sudo` sem senha.** `sudo -n true` exige senha (`groupadd` sem senha não
+  funciona). Conta `bill`: `uid=1000`, `gid=1000`, grupos suplementares `966(docker)`
+  e `998(wheel)`. `/` é `0755`, `/home` `0755` e `/home/bill` `0755` (`bill:bill`).
+  O grupo privado do usuário (`gid=1000`, nome `bill`, `gr_mem` ⊆ `{bill}`) atende
+  como grupo dedicado do par sem elevação e sem cair no grupo `docker` (966) nem em
+  root (0). Para pastas de dados com dono `65532:65532` (Notes), usar contêiner
+  auxiliar root sobre o bind do caminho dedicado (`chown`/`chmod` dentro do helper,
+  `--network none`, `--pull never`), como no Plano 18 — `chown` para outro UID falha
+  sem `CAP_CHOWN`. Em hosts onde `/home/<user>` seja `0700` sem acesso de grupo para
+  `token_gid`, verificar a travessia a partir do contêiner do broker e recusar com
+  orientação, sem `chmod` silencioso no `HOME`.
+- **Compose v5.8.1 `config --format json` (testado offline em tmpdir).**
+  `network_mode: service:nanobot-gateway` permanece `"service:nanobot-gateway"`;
+  `depends_on: [x]` vira objeto `{"x": {"condition": "service_started", "required": true}}`;
+  `group_add` é lista de strings; `ports` tem `published` como string (`"28790"`) e
+  `host_ip`; `read_only: false` é omitido no JSON e `create_host_path: false`
+  permanece; `image: "sha256:<64hex>"` também é aceito pelo Compose, mas a receita de
+  release deve manter a referência OCI imutável `repo:tag@sha256:…`.
+- **DinD 29.10.1 descartável (probes removidos com `docker rm -f` e `rm -rf`).**
+  Socket dockerd nasce `0660` grupo `2375` (grupo `docker` interno do dind). Com
+  `docker run --privileged -v <host_dir>:/run/dockersock docker:29.10.1-dind dockerd
+  -G 1000 --host=unix:///var/run/docker.sock --host=unix:///run/dockersock/docker.sock`,
+  o socket `<host_dir>/docker.sock` aparece no host `0660 0:1000` e o usuário `bill`
+  (`gid` 1000) usa normalmente (`docker info` retorna ServerVersion `29.10.1`,
+  `OSType=linux`, `Driver=overlayfs`, `SecurityOptions` sem `rootless`). Como
+  `engine_selection.prove_local` aceita qualquer socket Unix local existente e
+  `Path.home()` respeita `HOME` (base também de `deployment_lock.private_directory`
+  e `distribution_compose.default_state_source`/`default_work_source`), dá para rodar
+  a etapa protegida real com `HOME` temporário e `DOCKER_HOST` apontando para esse
+  socket sem tocar em `~/.percival` nem em `~/.config/pblabs/percival` do host. Bind
+  do diretório de trabalho do host dentro do dind **no mesmo caminho absoluto**
+  (`-v <dir>:<dir>`) mantém as strings de caminho iguais para host, daemon interno,
+  gateway e broker. `docker save <repo>@sha256:…` seguido de `docker load` **não**
+  preserva `RepoDigests`; `docker pull` anônimo real dentro do dind foi testado para
+  Khan `0.4.4` e baixou e registrou `RepoDigests` e `linux/amd64` corretos.
+
+*Desenho fechado para implementar na retomada (ainda não implementado):*
+
+- **2.1 — Compose e provisão de base (IaC).**
+  - `distribution_compose.py`: manter `render`/`materialize`/`prepare`/`validate_rendered`
+    core-only com saída padrão idêntica e adicionar modo par (broker em `BROKER =
+    "percival-mcp-broker"`, `container_name` explícito no gateway e
+    `PERCIVAL_GATEWAY_CONTAINER_NAME` correspondente, `ports` do host parametrizável
+    a partir de `--health-endpoint`/`--webui-endpoint` mantendo container 18790/8765 e
+    host loopback padrão 18790/8765). Broker com referência OCI imutável de
+    `composition.broker.reference` (estrita, validada por `release_composition`), mesma
+    `platform` `linux/amd64`, `user 65532:65532`, `network_mode: service:nanobot-gateway`,
+    `depends_on` em gateway, sem `ports`, socket `/var/run/docker.sock` montado só no
+    broker (`DOCKER_HOST=unix:///var/run/docker.sock`), `/` RO, mountinfo RO, token RO,
+    política RO (`PERCIVAL_BROKER_POLICY_FILE=/run/secrets/percival-mcp-acquisition-policy.json`),
+    `PERCIVAL_STATE_HOST_PATH`, `PERCIVAL_TOKEN_HOST_PATH`, `PERCIVAL_HOST_MOUNTINFO`,
+    `PERCIVAL_HOST_INVENTORY=/host-inventory`, `PERCIVAL_MANAGED_SECRET_ROOT` (path host),
+    tetos `PERCIVAL_MCP_MEMORY_LIMIT_MB=1024` e `PERCIVAL_MCP_PIDS_LIMIT=256`, `init`,
+    `read_only`, tmpfs `/tmp`, `cap_drop ALL`, `no-new-privileges`, healthcheck do broker,
+    `mem_limit`/`memswap_limit` 512m, `stop_grace_period 30s`, `restart unless-stopped`,
+    `group_add` com `socket_gid` e `token_gid` e label `INSTALLATION_LABEL` nos três
+    serviços. Gateway com `PERCIVAL_BROKER_EXPECTATION=sidecar`, `group_add` com
+    `token_gid`, envs de token/GID/segredo e binds de estado, `Work`, raiz de segredos
+    e entrada RO do gestor (`create_host_path: false` em todos). Validar tudo no
+    `config --quiet` e `config --format json` e verificar em runtime (via exec nos
+    contêineres) UIDs/GIDs/grupos efetivos e ausência de socket no gateway. Nunca
+    definir `PERCIVAL_DISPOSABLE_ENGINE29`.
+  - Grupo `token_gid`: `resolve_token_gid` escolhe grupo privado do usuário (ex.
+    `gid` primário quando `gr_name == pw_name` e `gr_mem` ⊆ `{username}`), nunca `0`
+    nem `socket_gid`; recusa com orientação acionável se não houver (sem fallback
+    para grupo `docker`). `socket_gid` lido por `os.stat` real do socket.
+  - Arquivos no host sob a exclusão da etapa protegida: token `<state>/mcp-docker/broker-token`
+    `0640` dono UID gateway e grupo `token_gid` (gera `secrets.token_hex(32)` se ausente;
+    se existente e válido, preserva o valor e só ajusta grupo/modo para o par, validando
+    sempre com `check-token` do produto == `ok`); política derivada do bundle em arquivo
+    `0444` fora de `compose/<geração>` endereçado por `brokerPolicySha256` (não symlink,
+    conferido `validate_policy`); raiz de segredos fora de `state`/`Work` com `0710` e
+    grupo `token_gid` (ancestrais que criarmos `0710`, ancestrais pré-existentes só
+    verificados) e prova com arquivo sintético `0444` de travessia pelo broker e leitura
+    com bind individual RO para o UID do app (escrita recusada), removendo o probe
+    depois. Dados novos de Notes/Khan em caminhos dedicados fora das raízes protegidas
+    (ex. sob `<profile>/.local/share/pblabs/percival/...`) só para servidores elegíveis
+    (sem bind de dados ainda), com dono/UID do app preparado por helper root descartável.
+  - Ajustes de suporte ao sidecar em `lifecycle.py`, `activation.py` (`allowed_sidecars`)
+    e `recovery.py` (reativar par e conferir imagem do broker local antes de parar writers).
+    Novos módulos de stage/assets precisam ser ASCII-only, sem `'''` e sem `Path(__file__)`
+    no topo, e entrar em `STAGE_MODULES` e `build_install_assets.MODULES` na ordem de
+    dependência, com `bootstrap/install-percival.{sh,ps1}` regenerados e `--check` verde.
+
+- **2.2 — Integração do gestor (IaC consumindo as operações tipadas do Plano 18, sem mudar `nanobot`).**
+  - Entrada somente leitura fora do estado: `<record_dir>/manager-input` escrito pela
+    etapa protegida com diretório `0555` e arquivos `0444` (`official-set.json` com
+    `composition["officialSet"]`, `receipt.json` com o recibo validado e
+    `delivery.json` com `installationId`, `engineId`, `compositionSha256` da
+    composição completa, `officialSetSha256`, `receiptSha256` e autorização do
+    bootstrap). Montada no gateway com `read_only: true` e `create_host_path: false`
+    em `/run/percival-release` — bind `ro` impede escrita inclusive do próprio UID
+    (gateway tem `cap_drop ALL` e `no-new-privileges`, sem `CAP_SYS_ADMIN` para
+    remontar), protegendo contra a sessão do agente. O driver verifica dentro do
+    gateway que o mount tem `ST_RDONLY`, modos e hashes batem, `validate_composition`
+    passa e Engine/receipt batem com a sessão.
+  - Vínculo e exclusão: roda sob o `preflight` (writer network e claim validados na
+    etapa protegida) e só depois da confirmação do bootstrap (`guided` ou
+    `--non-interactive`), com `delivery.json` atestando `installationId` do registro e
+    `engineId` da sessão; `register_official_set` chama `verify-local` para os 4 pins
+    e o driver confere também que o `imageId` revalidado pelo broker bate com o do
+    recibo. Config sempre escrita pelos métodos de `DockerMcpService` (`FileLock` +
+    CAS + journal + backup), nunca editando `config.json` na mão.
+  - Schema 2 e migração schema 1:
+    - Instalação nova (`config.json` criado nesta execução, sem servidores prévios):
+      `migrate_schema` tipada (com backup) + `register_official_set` em schema 2,
+      cobertos pela autorização da instalação.
+    - Upgrade schema 1 (consulta a `mcpDocker` em `config.json` e `schemaVersion`/
+      `revision` no gestor): se `revision` conhecida antes, pedir na confirmação da
+      instalação — `explain_guided` mostra migração com backup na revisão N e o `y` único
+      de `confirm_guided` autoriza (condicional a o bundle ser schema 3, sem alterar o
+      cancelamento antes do download); em `--non-interactive` só com flag explícita
+      `--authorize-mcp-migration`. Se `revision` só for conhecida depois ou divergir da
+      pré-autorizada, pedir no passo de migração antes de alterar estado (somente com
+      TTY, prompt explícito referente à revisão N). Confirmação aplicável gravada em
+      `<record_dir>/mcp-migration-authorization.json` (`0600`, não contém segredo:
+      revisão, confirmação `official-migrate:N:<hash>` e hash da composição) é reusada
+      na retomada quando `installationId`, composição e `revision` ainda batem. Sem
+      autorização: recusar com `outcome=reconciliation` (exit 11) **antes** de parar
+      writers ou migrar, preservando a geração anterior intacta. O driver repete o
+      check de `expectedRevision`/`confirmation` sob CAS antes de chamar `migrate_schema`.
+  - Política por servidor (com `apply` idempotente e CAS relido do `load_config` antes
+    de cada chamada): `intent == "disabled"` nunca é reconfigurado, retestado nem
+    reativado. Novo `register` de Notes/Khan: preparar bind de dados dedicado, chamar
+    `configure_official(data_source=..., environment={})` (aplica `mounts: []`,
+    `app_mounts` em `/vault` ou `/data` graváveis e defaults de `plain_env` do Khan) e
+    `test_official(publish=True)`. `unchanged` com `ready` ativo e rodando: preservar
+    tudo sem retestar. `unchanged` ainda não pronto (ou `problem`/`untested` de
+    instalação incompleta) com `intent != "disabled"`: retestar com `data_source=None`
+    quando já houver bind de dados (preserva caminho e env escolhidos; se faltar bind
+    de dados elegível usar o dedicado), garantindo antes que não sobrou contêiner
+    próprio que faria `probe` dar 409 (limpeza via `hydrate` + `deactivate` do broker).
+    `image-replacement`: respeitar `intent=disabled` preservado; nos demais com
+    requisitos presentes, testar/publicar mantendo config existente. Falha de
+    `test_official` capturada por app (o próprio método grava `problem`/`test-failed`)
+    para não abortar o loop antes de colher os quatro resultados. AgentMail e Deep
+    Research sem configuração ficam apenas registrados (sem `configure_official`), em
+    `bridge` e `mounts: []` com `app_mounts` só de segredos quando configurados
+    depois; a ativação posterior publica tools pelo mesmo `test_official(publish=True)`
+    (coberto em teste de modelo do gestor e reaproveitando evidência do Plano 18).
+    Chamar `export_capabilities()` ao final.
+
+- **2.3 — Consolidação, estados e saída (IaC).**
+  - Exigir antes de `write_deployment_record`: gateway saudável e correlacionado
+    (`health_gate.wait_ready`), broker operacional (contêiner único com labels
+    corretos, rodando a imagem do pin, `health` `ready=True` via `BrokerClient` a partir
+    do gateway com deadline e sem acionar pull, HTTP 401 sem token comprovado do
+    namespace do gateway, `catalogAcquisitionSupported` confirmando política válida
+    montada, grupos efetivos nos dois contêineres), as quatro imagens MCP revalidadas
+    (recibo + `verify-local`) e entrada do gestor para cada um dos 4 IDs com `status` e
+    `label` consistentes.
+  - Instalação limpa: Notes e Khan `Pronto` somente com `lifecycle.status == "ready"`,
+    `lastTest == "passed"`, `active` e tools publicadas (> 0); AgentMail e Deep
+    Research `awaiting-configuration` (`Aguardando configuração`), `active=False`, sem
+    tools e com ausência de contêiner comprovada (`dockerObservation == "container-missing"`
+    e `inspect-owner` = `absent`). Na atualização/reexecução, respeitar desativações e
+    pendências existentes (Notes/Khan com `intent=disabled` e status `Desativado` não
+    bloqueiam a conclusão). Imagem ausente, registro incompleto ou Notes/Khan que
+    deveriam iniciar falhando na prontidão impedem concluir a geração: não grava
+    `deployment.lock` novo e, se `stop_writers` já ocorreu no swap, aciona o rollback
+    existente antes de substituir o último registro saudável (o rollback só preserva a
+    falha; o último `deployment.lock` bom nunca é substituído por candidato que não
+    passou no gate).
+  - Serviço antes `Pronto` que deixa de estar `ready` na troca: registrar `condition`
+    real distinguindo regressão do candidato (pin trocado, `network="none"` sem
+    dependência externa, `image-missing` ou broker indisponível) de indisponibilidade
+    externa (app `bridge` com pin inalterado, broker e contêiner íntegros). Regressão do
+    candidato bloqueia e dispara recuperação/rollback antes de substituir o registro
+    saudável; indisponibilidade externa mantém o estado `Com problema` com motivo e
+    próxima ação sem derrubar o core saudável por terceiro indisponível. Caminhos de
+    retomada (`conclude_activation` e `already`) também reportam os estados do gestor.
+  - Saída compatível (também usada pela Fase 4 item 4.3): estender `write_status`/
+    `read_status` com `mcpResults` opcional (ausente nos caminhos core-only, formato
+    antigo inalterado) e gravar `mcp-installation-result.json` (`0600`, privado).
+    Em `install_bootstrap.py`, emitir linhas adicionais `percival-install: mcp <json>`
+    (um por app, com `serverId`, `name` amigável, `status`, `statusLabel` do gestor,
+    `intent`, `lastTest`, `toolsCount`, `missing` (só nomes de requisitos), `containerPresent`,
+    `problemCode`, `reason`/`reasonText`, `nextAction`/`nextActionText` e `condition`
+    quando aplicável) e `mcp-summary ...` **mantendo intactos** `result=`, `state=`,
+    `diagnosis stage=... action=...`, canal stderr e códigos de saída atuais; `--inspect`
+    continua read-only e sem linhas `mcp`. Cada resultado de servidor tem motivo e
+    próxima ação determinísticos por código (sem valores de env nem caminhos privados).
+    Na saída guiada, linha por MCP com o nome amigável e rótulo (`Pronto`,
+    `Aguardando configuração`, `Desativado`, `Com problema` no PT), motivo/próxima ação
+    quando `Com problema` e indicação de configurar pendentes na área MCP da WebUI
+    (fluxo do Plano 20), mesmo sem provedor de modelo configurado.
+  - Evidência real em DinD 29.10.1 isolado (script reproduzível em
+    `docs/reports/evidence/plan19-fase2/`): pull anônimo real para as 5 imagens
+    publicadas dentro do dind; broker build local servido por registry OCI local com
+    TLS/CA própria dentro do dind para obter `RepoDigest` real de
+    `docker.io/pbeanlabs/percival-mcp-broker` sem alegar publicação no Docker Hub
+    (explicitado no README da evidência; validadores de release não relaxados); par
+    subido por Compose renderizado validado; Notes/Khan `Pronto` com tools e runtime
+    `MCPProvider` conectando e chamando ferramenta segura; AgentMail/Deep Research sem
+    contêiner; recusa de migração schema 1 sem autorização preservando bytes de
+    `config.json`; migração autorizada com backup; reexecução preservando dados e
+    desativação de Notes preservada; prova de antes/depois de que gateway, broker e
+    contêineres da instalação viva `host-percival` e contêineres parados do Plano 18 no
+    Engine do host não foram tocados. Homologação por alvo e publicação continuam na
+    Fase 9 / gates de release.
 
 - [ ] **2.1 · Renderizar o Compose.** Incluir gateway e broker com referências imutáveis, socket
   exclusivo do broker, canal autenticado em loopback e mounts mínimos. Provisionar e verificar
