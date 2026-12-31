@@ -308,6 +308,31 @@ def test_verify_local_does_not_pull(tmp_path: Path, monkeypatch: pytest.MonkeyPa
         broker._verify_local(reference, "linux/amd64")
 
 
+def test_verify_local_accepts_docker_hub_digest_without_registry_prefix(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    reference = NOTES.acquisition
+    policy = tmp_path / "policy.json"
+    policy.write_text(json.dumps({
+        "schema_version": 1,
+        "allowed_repositories": [NOTES.repository],
+        "allowed_platforms": ["linux/amd64"],
+    }))
+    os.chmod(policy, 0o444)
+    monkeypatch.setenv("PERCIVAL_BROKER_POLICY_FILE", str(policy))
+    short = local_digest(reference).removeprefix("docker.io/")
+
+    def docker(*args: str, timeout: int = 35) -> str:
+        if "RepoDigests" in args[3]:
+            return "sha256:" + "d" * 64 + "|" + short + "|"
+        return "sha256:" + "d" * 64 + "|linux/amd64"
+
+    monkeypatch.setattr(broker, "docker", docker)
+    verified = broker._verify_local(reference, "linux/amd64")
+    assert verified["repositoryDigest"] == local_digest(reference)
+    assert verified["pulled"] == "false"
+
+
 def test_shutdown_observes_exit_before_claiming_grace(monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[str] = []
     running = {"value": True, "code": None}

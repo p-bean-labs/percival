@@ -239,6 +239,18 @@ def ready() -> MountPolicy:
         raise BrokerError("host inventory or mandatory cover unavailable", 503) from exc
 
 
+def _same_repository_digest(requested: str, reported: str) -> bool:
+    """Docker Hub stores ``repo@sha256`` without the ``docker.io/`` prefix.
+
+    The official pin keeps the prefix. Both name the same registry object.
+    Any other registry must match exactly.
+    """
+    if requested == reported:
+        return True
+    prefix = "docker.io/"
+    return requested.startswith(prefix) and reported == requested.removeprefix(prefix)
+
+
 def image_reference(source: DockerImageSource) -> str:
     reference = source.reference
     try:
@@ -249,8 +261,11 @@ def image_reference(source: DockerImageSource) -> str:
             raise ImageMissingError() from exc
         raise
     parts = raw.split("|")
+    reported = [item for item in parts[1:] if item]
     if (not parts or (source.type == "local-image" and parts[0] != reference) or
-        (source.type == "pinned-image" and reference not in parts[1:])):
+        (source.type == "pinned-image" and not any(
+            _same_repository_digest(reference, item) for item in reported
+        ))):
         raise BrokerError("local image identity mismatch")
     return reference
 
