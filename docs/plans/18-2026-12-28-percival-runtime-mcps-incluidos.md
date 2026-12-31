@@ -20,7 +20,8 @@ fornece metadados candidatos para a conferência e tem um fluxo próprio de desc
 
 Os quatro projetos publicaram as imagens oficiais no Docker Hub pelo workflow compartilhado
 disparado por tag Git. As fichas registram pull anônimo por digest em Engine Linux 29.10.1
-descartável, sem cache, e a homologação direta para `linux/amd64`. Essa evidência serve de
+descartável e a homologação direta para `linux/amd64`. Notes comprova armazenamento vazio;
+Deep Research retém um re-pull. Essa evidência serve de
 base para a qualificação do broker e do gestor. A homologação do bundle inclui as provas
 gerenciadas e os ensaios do instalador.
 
@@ -69,14 +70,15 @@ gerenciadas e os ensaios do instalador.
     `identidade-imagem.json` registra `images_in_store_before_pull: 0` no mesmo instante. Digest,
     plataforma, identidade OCI, controles efetivos e perfil direto estão comprovados; o que não
     tem evidência retida é a transferência de camadas para um armazenamento vazio. O log
-    equivalente do Notes registra armazenamento vazio e camadas baixadas. O texto da fase 1 e a
-    ficha do Deep Research afirmam a aquisição em armazenamento sem cache; a afirmação precisa
-    ser corrigida ou reposta com o log da aquisição original.
+    equivalente do Notes registra armazenamento vazio e camadas baixadas. A ficha, o plano e o
+    perfil de runtime do Deep Research foram corrigidos em 2026-12-31 para não tratar esse
+    re-pull como aquisição sem cache. O log original não foi recuperado.
   - **Khan Calendar e AgentMail não retêm o log da prova em Engine descartável.** A prova de
     2026-12-30 está descrita na ficha e na etapa 3 de cada plano, mas as pastas de evidência
-    guardam apenas os artefatos de CI — e, para o AgentMail, o scan complementar. O
-    `verify-record.json` de CI documenta pull anônimo por digest em Engine limpo com
-    `DOCKER_CONFIG` vazio, o que é evidência distinta e mais fraca quanto a cache.
+    guardam apenas os artefatos de CI — e, para o AgentMail, o scan complementar. As fichas
+    passaram a dizer isso explicitamente. O `verify-record.json` de CI documenta pull anônimo
+    por digest em Engine limpo com `DOCKER_CONFIG` vazio, o que é evidência distinta e mais
+    fraca quanto a cache.
   - **Recuperação dos artefatos do run `52854204811` tentada e bloqueada.** A listagem de
     artefatos e a de jobs respondem anonimamente (HTTP 200; cinco artefatos, nenhum expirado; os
     quatro jobs em `success`), mas o download responde HTTP 401 `Requires authentication` e os
@@ -186,14 +188,13 @@ gerenciadas e os ensaios do instalador.
     Khan Calendar e AgentMail, e não há `security-scan-*` correspondente. Não impede o bundle,
     que é instalado pelo conjunto fixado na release e não pelo catálogo; impede a promoção da
     loja, que segue os Planos 3 e 4 da IaC.
-  - **Aberta, no Deep Research.** `artefatos-indisponiveis.md` descreve a API de artefatos como
-    HTTP 401 sem autenticação; hoje a listagem responde 200 e apenas o download responde 401. A
-    conclusão não muda e a lacuna de conteúdo permanece, mas a descrição do mecanismo está
-    desatualizada.
-  - **Aberta, no Khan Calendar.** O remote local usa o alias `git@github.com:` — a conta
-    secundária — para um repositório `p-bean-labs`. Leitura e conferência funcionam e `main`
-    coincide com o remoto, mas qualquer push a partir desse checkout precisa do alias
-    `git@github.com-pblabs`.
+  - **Registrada, no Deep Research.** `artefatos-indisponiveis.md` distinguia mal listagem e
+    download. O registro agora diz que, em 2026-12-31, a listagem anônima respondia HTTP 200 e
+    o download HTTP 401. A lacuna de conteúdo permanece.
+  - **Resolvida, no checkout do Khan Calendar.** O remote local usava `git@github.com:` para um
+    repositório `p-bean-labs`. Passou a `git@github.com-pblabs:`; `git ls-remote` leu o mesmo
+    `main`. O `user.email` local passou a `p.bean.labs@gmail.com`. Os commits já publicados
+    continuam com `bill.kopp.dev@gmail.com`.
   - **Conferido.** As cinco origens — o índice e os quatro MCPs — têm `main` local idêntico ao
     remoto. As fichas, as evidências e as reconciliações do índice citadas nesta fase estão
     publicadas, e a ressalva da ficha do Notes sobre o envio dos commits locais está resolvida.
