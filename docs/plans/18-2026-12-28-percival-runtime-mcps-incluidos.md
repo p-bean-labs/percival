@@ -681,6 +681,31 @@ e Windows 11 x64 com os respectivos assets da candidata e o fluxo do Plano 20.
   serviço compartilhado. Reinício com reexecução do asset, preparo do host limpo
   e preservação de intenção na mesma candidata seguem para a sessão da Fase 9.
 
+### Recuperação após reinício do broker no Linux
+
+No Engine nativo 29.10.1, reiniciei apenas o broker descartável
+`sha256:7e7e6ef5a5c957eb2c7059991c97d5f2b96dad90cde2d979506ce4b81178a680`.
+O comando de reinício levou 0,190 s. O horário de início do gateway da instalação
+existente permaneceu igual. Usei um driver no namespace do gateway descartável
+para chamar `MCPProvider.connect()`, o ponto de entrada de conexão do runtime,
+e ler pelo protocolo MCP.
+
+| Verificação | Resultado |
+| --- | --- |
+| Registro volátil | Notes e Khan estavam registrados antes do reinício. Após o reinício os dois tinham `registered=false`; `tools/list` do Notes retornou HTTP 404 antes da conexão do runtime. |
+| Reconciliação | O runtime recuperou o registro dos dois MCPs e conectou ambos. Os IDs dos contêineres permaneceram `aaa21fb292d0` (Notes) e `703f2f02e98a` (Khan). |
+| Dados sintéticos | `notes_read` e `khan_list_events` retornaram HTTP 200 com os marcadores esperados antes e depois do reinício. |
+| Desativação | O AgentMail ficou com intenção `disabled`, `active=false`, sem registro no broker e sem contêiner. |
+| Configuração | O SHA-256 da configuração de ensaio foi `f244142183be3e1029dcf7878b908fd6540120f738cd72b29aa05eafb22a3cb3` antes e depois. |
+
+A configuração remanescente da Fase 4 foi recusada pela validação do schema 2:
+continha lifecycle do AgentMail sem o servidor correspondente. Para o ensaio,
+gravei uma configuração descartável validada, combinando os registros ativos
+de Notes e Khan com a configuração de recuperação do AgentMail desativado.
+A configuração original ficou intacta. O caso cobre a reconciliação na abertura
+de uma conexão do runtime. O reinício do daemon, a recuperação de uma sessão já
+aberta e a reexecução do instalador da candidata seguem fora deste ensaio.
+
 ### Limitações por sistema
 
 - **macOS Apple Silicon:** falta acesso a um host arm64 com Docker Desktop. Medir
