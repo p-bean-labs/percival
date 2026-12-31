@@ -687,6 +687,48 @@ e Windows 11 x64 com os respectivos assets da candidata e o fluxo do Plano 20.
 [Evidência local da Fase 4](evidencias/plan18-fase4/README.md) ·
 [Ficha da IaC](../../../positronic-bean-IaC/docs/plans/02-percival-instalacao-maquina-usuario.md#aceite-e-registro-por-release)
 
+### Preparação da rodada do item 5.3
+
+1. Na ficha da IaC, abrir uma entrada por alvo e por rodada. Registrar nomes e
+   SHA-256 do asset e do bundle, revisões do produto e da IaC, identidade da
+   composição e o digest e a plataforma OCI de cada uma das seis imagens.
+   Identificar também a geração anterior para o ensaio de recuperação.
+2. Capturar SO, arquitetura, shell, contexto, tipo e versão do daemon, Compose,
+   versão e backend do Desktop e configuração de emulação antes do primeiro pull.
+   Preservar a ordem observada entre verificação da procedência, preparação nativa
+   do Docker e aquisição. Guardar as saídas sanitizadas junto à mesma entrada.
+3. Preparar uma raiz descartável de dados, um arquivo comum, um alias comum e um
+   alias para a raiz protegida da fixture. Usar uma nota e um evento com
+   marcadores sintéticos. Reutilizar os cenários de credenciais sintéticas da
+   Fase 4 para AgentMail e Deep Research pelo fluxo do Plano 20. Registrar
+   presença, modo e UID/GID dos arquivos privados sem registrar seus valores.
+4. Ensaiar três recusas independentes antes da ativação. Para plataforma ou
+   Engine incompatível, registrar o valor observado e o aceito. Para socket
+   indisponível, registrar contexto e ação de recuperação do acesso. Para
+   compartilhamento inválido, registrar a origem, onde ela deixou de resolver
+   e a ação exigida no compartilhamento. Confirmar que a recusa não acionou
+   pull nem alterou a instalação anterior.
+5. Na mesma rodada, registrar a escrita e leitura pelo gestor, a pendência
+   inicial dos dois serviços externos, as chamadas sintéticas após configuração
+   e a escolha de desativação. Após reinício e reexecução, conferir novamente os
+   marcadores e a intenção de ativação. Vincular também o ensaio de troca e
+   recuperação ao par de gerações da ficha.
+
+**Verificação preliminar no host Linux.** Na IaC (revisão `0539aef`), passaram
+14 testes e 17 subtestes selecionados de Engine, binds, daemon indisponível,
+inspeção, hash de bundle e retomada. No Percival (revisão `fbf5f9d9`), passaram
+11 testes de mounts e estado, e os 12 arquivos de evidência da Fase 4 passaram
+na conferência de hashes. As fixtures cobrem as recusas verificadas em código.
+Os resultados reais do Desktop Linux continuam nas seções de diagnóstico
+abaixo. A mensagem acionável para a tradução de compartilhamento daquele
+backend ainda precisa ser verificada no fluxo completo do instalador.
+
+O release local `v0.2.5` contém assets de instalação e um bundle com
+`compose/core.yml`. A inspeção do manifesto e do conteúdo não encontrou a
+composição candidata de seis imagens da Fase 9. A preparação deste item fica
+disponível para a sessão conjunta assim que houver os assets correspondentes,
+o fluxo do Plano 20 e os ambientes de homologação.
+
 ### Verificação no Engine Linux local
 
 - Inspecionei as seis imagens no daemon 29.10.1. Todas são `linux/amd64`. Os quatro

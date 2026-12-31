@@ -357,6 +357,9 @@ daemon e o Compose e identificar a plataforma OCI do bundle. A oferta automátic
 
 ## Fase 9 — Homologação por sistema
 
+A rodada de cada alvo usa o roteiro de captura, fixtures de runtime e casos de
+recusa preparados no [item 5.3 do Plano 18](18-2026-12-28-percival-runtime-mcps-incluidos.md#preparação-da-rodada-do-item-53).
+
 - [ ] Gerar os instaladores pelos scripts da IaC. Validar o manifesto do bundle, `--inspect`,
   a receita e a identidade das seis imagens. Exercitar bundle alterado, falha de pull parcial,
   Engine incompatível e ausência de broker válido. Confirmar que a instalação pode ser retomada
