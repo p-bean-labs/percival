@@ -28,10 +28,15 @@ def _without_observed_at(result: dict[str, object]) -> dict[str, object]:
     return {key: value for key, value in result.items() if key != "observedAt"}
 
 
-def test_docker_client_29_can_target_engine27_but_engine29_is_fixture_only() -> None:
+def test_distribution_engine_29101_is_accepted_and_other_29_stays_fixture_only() -> None:
     assert broker._supported_docker_versions("29.2.0|27.5.1", allow_engine29=False)
+    assert broker._supported_docker_versions("29.9.2|29.10.1", allow_engine29=False)
+    assert broker._supported_docker_versions("29.10.1|29.10.1", allow_engine29=False)
     assert not broker._supported_docker_versions("29.2.0|29.7.2", allow_engine29=False)
     assert broker._supported_docker_versions("29.2.0|29.7.2", allow_engine29=True)
+    assert not broker._supported_docker_versions("29.9.0|28.0.0", allow_engine29=False)
+    assert not broker._supported_docker_versions("29.9.0|28.0.0", allow_engine29=True)
+    assert not broker._supported_docker_versions("28.0.0|29.10.1", allow_engine29=False)
 
 
 def test_container_lookup_distinguishes_absent_from_engine_offline(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -483,7 +488,11 @@ def test_minimum_access_spawn_checks_effective_binds(monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(broker, "_running", lambda _server: True)
     inspected = {"HostConfig": {"NetworkMode": "none", "Init": True,
                                 "Memory": MCP_MEMORY_LIMIT_BYTES,
-                                "MemorySwap": MCP_MEMORY_LIMIT_BYTES}, "Mounts": []}
+                                "MemorySwap": MCP_MEMORY_LIMIT_BYTES,
+                                "ReadonlyRootfs": True, "PidsLimit": 256,
+                                "Tmpfs": {"/tmp": "rw,noexec,nosuid,nodev,size=64m"}},
+                 "Config": {"OpenStdin": True, "Tty": False},
+                 "Mounts": []}
     monkeypatch.setattr(broker, "_inspect", lambda _server: inspected)
     server = broker.ManagedServer("weather", broker.DockerImageSource(
         type="local-image", reference="sha256:" + "a" * 64), broker.DockerHostConfig(mounts=[]))
@@ -545,10 +554,12 @@ def test_reconcile_starts_owned_stopped_container_without_replacing_it(monkeypat
             "Config": {"Labels": {"percival.mcp-docker.server-id": "weather",
                                   "percival.mcp-docker.owner": "percival",
                                   "percival.mcp-docker.managed-by": "percival-broker", "percival.mcp-docker.instance-id": "123e4567-e89b-42d3-a456-426614174000"},
-                       "Env": ["TEST=value"]},
-            "HostConfig": {"NetworkMode": "none", "Mounts": None, "Tmpfs": None,
+                       "Env": ["TEST=value"], "OpenStdin": True, "Tty": False},
+            "HostConfig": {"NetworkMode": "none", "Mounts": None,
+                           "Tmpfs": {"/tmp": "rw,noexec,nosuid,nodev,size=64m"},
                            "CapDrop": ["ALL"], "SecurityOpt": ["no-new-privileges"],
-                           "Init": True, "Memory": MCP_MEMORY_LIMIT_BYTES,
+                           "Init": True, "ReadonlyRootfs": True, "PidsLimit": 256,
+                           "Memory": MCP_MEMORY_LIMIT_BYTES,
                            "MemorySwap": MCP_MEMORY_LIMIT_BYTES},
         }
 
@@ -634,14 +645,17 @@ def test_reconcile_stopped_container_verifies_bind_and_cover_plan(monkeypatch: p
         "Image": image, "State": {"Running": False},
         "Config": {"Labels": {"percival.mcp-docker.server-id": "weather",
                               "percival.mcp-docker.owner": "percival",
-                              "percival.mcp-docker.managed-by": "percival-broker", "percival.mcp-docker.instance-id": "123e4567-e89b-42d3-a456-426614174000"}, "Env": []},
+                              "percival.mcp-docker.managed-by": "percival-broker", "percival.mcp-docker.instance-id": "123e4567-e89b-42d3-a456-426614174000"},
+                   "Env": [], "OpenStdin": True, "Tty": False},
         "HostConfig": {"NetworkMode": "none", "CapDrop": ["ALL"],
                        "SecurityOpt": ["no-new-privileges"], "Init": True,
+                       "ReadonlyRootfs": True, "PidsLimit": 256,
                        "Memory": MCP_MEMORY_LIMIT_BYTES,
                        "MemorySwap": MCP_MEMORY_LIMIT_BYTES,
                        "Mounts": [{"Type": "bind", "Source": "/srv/data", "Target": "/host/srv/data",
                                    "BindOptions": {"NonRecursive": True}}],
-                       "Tmpfs": {"/host/srv/data/private": cover.split(":", 1)[1]}},
+                       "Tmpfs": {"/tmp": "rw,noexec,nosuid,nodev,size=64m",
+                                 "/host/srv/data/private": cover.split(":", 1)[1]}},
     }
 
     def docker(*args: str) -> str:
@@ -903,9 +917,12 @@ def test_spawn_uses_configured_network(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(broker, "image_reference", lambda _source: "sha256:" + "a" * 64)
     monkeypatch.setattr(broker, "_running", lambda _server: True)
     monkeypatch.setattr(broker, "_inspect", lambda _server: {
-        "HostConfig": {"NetworkMode": "bridge", "Tmpfs": {}, "Init": True,
+        "HostConfig": {"NetworkMode": "bridge", "Init": True,
                        "Memory": MCP_MEMORY_LIMIT_BYTES,
-                       "MemorySwap": MCP_MEMORY_LIMIT_BYTES},
+                       "MemorySwap": MCP_MEMORY_LIMIT_BYTES,
+                       "ReadonlyRootfs": True, "PidsLimit": 256,
+                       "Tmpfs": {"/tmp": "rw,noexec,nosuid,nodev,size=64m"}},
+        "Config": {"OpenStdin": True, "Tty": False},
         "Mounts": [],
     })
 
@@ -937,6 +954,11 @@ def test_spawn_uses_configured_network(monkeypatch: pytest.MonkeyPatch) -> None:
     # stop pays the full grace period and ends in SIGKILL (137) instead of
     # a clean exit (143).
     assert "--init" in run_args
+    assert "--read-only" in run_args
+    assert "--tmpfs" in run_args
+    assert " /tmp:rw,noexec,nosuid,nodev,size=64m".strip() in run_args
+    assert "--pids-limit=256" in run_args
+    assert "--pull=never" in run_args
 
     # Recreating the same server keeps its name/pin but changes incarnation.
     broker._spawn(broker.ManagedServer("agentmail", source, host))
@@ -945,6 +967,41 @@ def test_spawn_uses_configured_network(monkeypatch: pytest.MonkeyPatch) -> None:
                          if value.startswith("percival.mcp-docker.instance-id="))
     assert uuid.UUID(next_instance).version == 4
     assert next_instance != instance_id
+
+
+def test_official_profile_sets_user_and_stop_grace(monkeypatch: pytest.MonkeyPatch) -> None:
+    invoked: list[tuple[str, ...]] = []
+
+    class _EmptyPolicy:
+        def docker_args(self, _mounts: list[str] | None, _app_mounts: list | None = None) -> list[str]:
+            return []
+
+    monkeypatch.setattr(broker, "ready", lambda: _EmptyPolicy())
+    monkeypatch.setattr(broker, "image_reference", lambda _source: "sha256:" + "a" * 64)
+    monkeypatch.setattr(broker, "docker", lambda *args: invoked.append(args) or "")
+    monkeypatch.setattr(broker, "_running", lambda _server: True)
+    monkeypatch.setattr(broker, "_inspect", lambda _server: {
+        "HostConfig": {"NetworkMode": "none", "Init": True,
+                       "Memory": MCP_MEMORY_LIMIT_BYTES,
+                       "MemorySwap": MCP_MEMORY_LIMIT_BYTES,
+                       "ReadonlyRootfs": True, "PidsLimit": 256,
+                       "Tmpfs": {"/tmp": "rw,noexec,nosuid,nodev,size=64m"}},
+        "Config": {"OpenStdin": True, "Tty": False, "User": "65532:65532"},
+        "Mounts": [],
+    })
+    source = broker.DockerImageSource.model_validate({
+        "type": "local-image", "reference": "sha256:" + "a" * 64,
+    })
+    server = broker.ManagedServer(
+        "pblabs-percival-notes", source, broker.DockerHostConfig(persistent=True, mounts=[]),
+    )
+    broker._spawn(server)
+    assert "--user" in invoked[0]
+    assert invoked[0][invoked[0].index("--user") + 1] == "65532:65532"
+
+    monkeypatch.setattr(broker, "_STORE", {server.server_id: server})
+    broker.action("stop", server.server_id, {})
+    assert ("stop", "--time", "15", "percival-mcp-pblabs-percival-notes") in invoked
 
 
 def test_spawn_applies_the_memory_ceiling_to_every_mcp_container(
@@ -968,7 +1025,10 @@ def test_spawn_applies_the_memory_ceiling_to_every_mcp_container(
     monkeypatch.setattr(broker, "_running", lambda _server: True)
     inspected = {"HostConfig": {"NetworkMode": "none", "Init": True,
                                 "Memory": MCP_MEMORY_LIMIT_BYTES,
-                                "MemorySwap": MCP_MEMORY_LIMIT_BYTES},
+                                "MemorySwap": MCP_MEMORY_LIMIT_BYTES,
+                                "ReadonlyRootfs": True, "PidsLimit": 256,
+                                "Tmpfs": {"/tmp": "rw,noexec,nosuid,nodev,size=64m"}},
+                 "Config": {"OpenStdin": True, "Tty": False},
                  "Mounts": []}
     monkeypatch.setattr(broker, "_inspect", lambda _server: inspected)
 
@@ -1007,7 +1067,10 @@ def test_declared_profile_narrows_the_ceiling_and_cannot_raise_it(
     monkeypatch.setattr(broker, "_inspect", lambda _server: {
         "HostConfig": {"NetworkMode": "none", "Init": True,
                        "Memory": 256 * 1024 * 1024,
-                       "MemorySwap": 256 * 1024 * 1024},
+                       "MemorySwap": 256 * 1024 * 1024,
+                       "ReadonlyRootfs": True, "PidsLimit": 256,
+                       "Tmpfs": {"/tmp": "rw,noexec,nosuid,nodev,size=64m"}},
+        "Config": {"OpenStdin": True, "Tty": False},
         "Mounts": [],
     })
 
@@ -1040,10 +1103,13 @@ def test_stopped_container_without_a_bound_is_not_resumed(
         "Image": image, "State": {"Running": False},
         "Config": {"Labels": {"percival.mcp-docker.server-id": "weather",
                               "percival.mcp-docker.owner": "percival",
-                              "percival.mcp-docker.managed-by": "percival-broker", "percival.mcp-docker.instance-id": "123e4567-e89b-42d3-a456-426614174000"}, "Env": []},
+                              "percival.mcp-docker.managed-by": "percival-broker", "percival.mcp-docker.instance-id": "123e4567-e89b-42d3-a456-426614174000"},
+                   "Env": [], "OpenStdin": True, "Tty": False},
         "HostConfig": {"NetworkMode": "none", "CapDrop": ["ALL"],
                        "SecurityOpt": ["no-new-privileges"], "Init": True,
-                       "Mounts": None, "Tmpfs": None},
+                       "ReadonlyRootfs": True, "PidsLimit": 256,
+                       "Mounts": None,
+                       "Tmpfs": {"/tmp": "rw,noexec,nosuid,nodev,size=64m"}},
     }
 
     monkeypatch.setattr(broker, "_STORE", {})

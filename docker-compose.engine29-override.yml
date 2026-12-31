@@ -1,6 +1,7 @@
-# Disposable local override: relax the broker Engine 27.x check to accept
-# Engine 29.x on this host. NEVER use in a real deploy. Delete this file
-# (or stop referencing it) before claiming Engine 27 compatibility or
+# Disposable local override: relax the broker check to accept Engine 29.x
+# other than the qualified distribution Engine 29.10.1. NEVER use in a real
+# deploy. Delete this file (or stop referencing it) before claiming Engine 27
+# compatibility or
 # before deploying to a VPS with the reviewed image.
 services:
   percival-mcp-broker:

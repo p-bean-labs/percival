@@ -224,7 +224,7 @@ promoção.
 
 ## Fase 2 — Qualificar o broker na distribuição
 
-- [ ] **2.1 · Qualificar um Engine comum.** Começar pelo Engine 29.10.1 exercitado em ambiente
+- [x] **2.1 · Qualificar um Engine comum.** Começar pelo Engine 29.10.1 exercitado em ambiente
   descartável pelo core e pelas receitas diretas. Confirmar a versão candidata do Engine e
   do cliente Docker do broker.
   Cobrir startup, verificação de identidade do daemon e dos containers, binds e UID/GID,
@@ -232,7 +232,26 @@ promoção.
   chamada MCP. Usar o resultado para definir as versões aceitas no código e no preflight do
   instalador. Conservar a cobertura do perfil 27.x existente e a recusa de versões fora da
   matriz. O override continua restrito à fixture. [Gate do broker](../../nanobot/mcp_docker/broker.py:159)
-- [ ] **2.2 · Fechar o perfil efetivo.** Reusar o broker existente e a topologia gateway + broker.
+
+  **Execução — 2026-12-31.** O daemon descartável foi
+  `docker:29.10.1-dind@sha256:7cf9bd36769c77fbcdad6eb3d272dff7036ce951202b264ff24918e361d68671`,
+  o mesmo pin das provas do core. O cliente do host que falou com esse daemon era 29.10.1.
+  O cliente pinado na imagem do broker continua `docker-ce-cli` 29.9.2; a matriz de cliente
+  27.x/29.x já o aceita. O ensaio cobriu startup do dockerd, identidade
+  (`29.10.1`, `linux`, `overlayfs`, seccomp e cgroupns, sem rootless), reuso de
+  `alpine:3.20` já adquirida, recusa de `--pull=never` para imagem ausente, bind gravável
+  com dono `65532:65532`, raiz somente leitura, tmpfs privado de 64 MiB, limite de 256
+  processos, memória e swap de 64 MiB, init, `cap-drop=ALL`, `no-new-privileges`, rede
+  `none`, stdin aberto, sem TTY e sem healthcheck. O reinício preservou o arquivo do bind.
+  `docker stop --time 10` durante `docker attach` encerrou com saída 143.
+
+  A matriz ficou no código e no preflight do par. Sem override, o broker aceita servidor
+  27.x e exatamente 29.10.1. Outro 29.x continua exigindo `PERCIVAL_DISPOSABLE_ENGINE29=1`.
+  Servidor 28.x continua recusado, com ou sem override. O instalador do core mantém o piso
+  histórico de 28.0.0. `require_broker_distribution_engine` aceita só 29.10.1 e é o check
+  que o Plano 19 aplica quando o bundle inclui o broker; o caminho atual do core não foi
+  estreitado. [Preflight do par](../../../positronic-bean-IaC/scripts/distribution_compose.py)
+- [x] **2.2 · Fechar o perfil efetivo.** Reusar o broker existente e a topologia gateway + broker.
   Validar loopback autenticado, socket exclusivo do broker, token e grupos, proteção do estado do
   gateway e ausência de portas publicadas nos MCPs stdio. Usar `mounts: []` com binds de app
   específicos. Criar diretórios de app fora da raiz protegida pelo broker. Declarar rede
@@ -248,6 +267,24 @@ promoção.
   reaproveitamento de contêineres. Registrar o perfil no contrato do bundle, com política
   independente do broker para qualquer ampliação de acesso ou de teto de recursos.
   [Overlay do broker](../../docker-compose.mcp-broker.yml) · [Política de mounts](../../nanobot/mcp_docker/mount_policy.py)
+
+  **Execução — 2026-12-31.** O broker passa a criar e a recusar retomar um contêiner sem
+  raiz somente leitura, tmpfs privado `/tmp:rw,noexec,nosuid,nodev,size=64m`, teto de
+  processos e os controles já existentes de init, capabilities e `no-new-privileges`. O teto
+  padrão é 256 processos, por `PERCIVAL_MCP_PIDS_LIMIT`; um manifesto não pode elevá-lo.
+  Os quatro `server_id` oficiais recebem `--user` e `docker stop --time` da ficha: Notes
+  `65532:65532` e 15 s, Khan `1000:1000` e 15 s, AgentMail `1000:1000` e 10 s, Deep Research
+  `1000:1000` e 15 s. O `initialize` do AgentMail passa a 120 s; os outros permanecem em 18 s.
+  A parada por EOF do Khan não entrou neste prazo. O perfil está no
+  [contrato do bundle](../../../positronic-bean-IaC/docs/deployment-bundle-v2.md). Ampliar
+  rede, bind ou teto continua sendo política de deployment, não edição de catálogo.
+
+  O que esta fase não reexecutou: a topologia gateway + broker com loopback autenticado,
+  socket exclusivo, token e grupos. Essa prova continua sendo a do perfil 27.x. Também não
+  houve double em rede isolada nem chamada a provedor. A restrição de saída efetivamente
+  aplicada pelo broker é só `network=none` ou `network=bridge`; não há filtro de egress
+  mais fino. Notes e Khan ficam em `none`. AgentMail e Deep Research ficam em `bridge`,
+  com o egress do perfil declarado e sem uma política de destino aplicada pelo broker.
 - [ ] **2.3 · Preparar a imagem do broker.** Aplicar o fluxo de imagem do Percival ao broker
   candidato, com revisão de origem, versão, plataforma, SBOM, scan, digest OCI e prova de pull
   anônimo após publicação autorizada. Usar a combinação broker/gateway qualificada no Plano 19.

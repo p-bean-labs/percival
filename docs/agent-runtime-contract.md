@@ -236,7 +236,7 @@ after the transport limits.
 | Current gateway + older minimal health declaration | Independent test returns only `ready: true`; minimum mounts remain unconfirmed/false and networks fall back to `none`; absent fields grant no features |
 | Client/host WebUI | Protocol **1**, required `webui.core.v1`; initial/current, missing/malformed/future declarations tested in `tests/webui/test_client_contract.py`. Version `0.1.0` does not force a wire downgrade from baseline `0.3.5` |
 | Persisted config | `tools.mcpDocker.schemaVersion=1`, strict extra-field validation. Schema 2/repository/catalog metadata are not enabled; unsupported schema rejected. I6/I7 own explicit migration and downgrade snapshots |
-| Engine/platform | Actual broker Docker CLI 29.9.0 + rootful Server 27.5.1, Linux/amd64. Code also accepts Client 27.x and Server 27.x; those ranges are not proof of every patch. Unsupported Server decision tested with injected 28.0.0; no Engine29 override used in the positive run |
+| Engine/platform | Actual broker Docker CLI 29.9.0 + rootful Server 27.5.1, Linux/amd64. Code also accepts Client 27.x and Server 27.x; those ranges are not proof of every patch. Unsupported Server decision tested with injected 28.0.0; no Engine29 override used in the positive run. A later distribution qualification, not this I2 row, accepts Server 29.10.1; other 29.x stay fixture-only |
 
 Broker HTTP client timeout is 30 seconds. Docker commands default to 35 seconds;
 stdio exchange waits up to 18 seconds per handshake/response read and waits up to

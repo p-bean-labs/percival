@@ -94,6 +94,8 @@ services:
       # Ceiling for every MCP container this broker creates. A catalog
       # manifest may narrow it; it can never raise it.
       PERCIVAL_MCP_MEMORY_LIMIT_MB: ${PERCIVAL_MCP_MEMORY_LIMIT_MB:-1024}
+      # Process ceiling for every MCP container. A catalog manifest cannot raise it.
+      PERCIVAL_MCP_PIDS_LIMIT: ${PERCIVAL_MCP_PIDS_LIMIT:-256}
     deploy:
       resources:
         limits:

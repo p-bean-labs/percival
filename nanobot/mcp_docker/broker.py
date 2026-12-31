@@ -40,6 +40,16 @@ from nanobot.mcp_docker.resource_policy import (
     SpawnResourcePolicy,
     load_spawn_resource_policy,
 )
+from nanobot.mcp_docker.runtime_profile import (
+    DISTRIBUTION_ENGINE,
+    PRIVATE_TMPFS_SPEC,
+    PRIVATE_TMPFS_TARGET,
+    RuntimeProfileError,
+    load_pids_limit,
+    runtime_user,
+    startup_timeout_s,
+    stop_timeout_s,
+)
 from nanobot.product import CONTAINER_STATE_DIR
 
 DOCKER = "/usr/bin/docker"
@@ -86,8 +96,13 @@ def _admit_mcp_request(server: ManagedServer, payload: dict[str, Any], session: 
     # handshakes must both succeed instead of colliding on a request id that
     # the client counts from zero again on every reconnect.
     deduplicated = payload.get("method") != "initialize"
-    timeout = (_MCP_LONG_REQUEST_TIMEOUT_S if payload.get("method") in _MCP_LONG_METHODS
-               else _MCP_SHORT_REQUEST_TIMEOUT_S)
+    method = payload.get("method")
+    if method in _MCP_LONG_METHODS:
+        timeout = _MCP_LONG_REQUEST_TIMEOUT_S
+    elif method == "initialize":
+        timeout = float(startup_timeout_s(server.server_id))
+    else:
+        timeout = _MCP_SHORT_REQUEST_TIMEOUT_S
     request = _MCPRequest(time.monotonic() + timeout)
     with _LOCK:
         if deduplicated:
@@ -157,13 +172,20 @@ def docker(*args: str, timeout: int = 35) -> str:
 
 
 def _supported_docker_versions(versions: str, *, allow_engine29: bool) -> bool:
+    """Accept the retained 27.x profile and the qualified distribution Engine.
+
+    Server 29.10.1 is the distribution candidate qualified against a disposable
+    daemon. Other 29.x servers stay behind the fixture override. Server 28.x
+    and every other version stay refused.
+    """
     parts = versions.split("|")
     if len(parts) != 2:
         return False
     client_supported = re.fullmatch(r"(?:27|29)\.[0-9]+\.[0-9]+", parts[0]) is not None
     server_27 = re.fullmatch(r"27\.[0-9]+\.[0-9]+", parts[1]) is not None
+    server_distribution = parts[1] == DISTRIBUTION_ENGINE
     server_29_fixture = allow_engine29 and re.fullmatch(r"29\.[0-9]+\.[0-9]+", parts[1]) is not None
-    return client_supported and (server_27 or server_29_fixture)
+    return client_supported and (server_27 or server_distribution or server_29_fixture)
 
 
 def ready() -> MountPolicy:
@@ -176,7 +198,9 @@ def ready() -> MountPolicy:
         versions,
         allow_engine29=os.environ.get("PERCIVAL_DISPOSABLE_ENGINE29") == "1",
     ):
-        raise BrokerError("Docker Client 27.x/29.x and Server 27.x required", 503)
+        raise BrokerError(
+            "Docker Client 27.x/29.x and Server 27.x or 29.10.1 required", 503,
+        )
     root = docker("info", "--format", "{{.DockerRootDir}}")
     options = docker("info", "--format", "{{json .SecurityOptions}}")
     try:
@@ -371,21 +395,69 @@ def _container_limits(container: dict[str, Any] | None) -> SpawnResources | None
     return SpawnResources(memory_mb=memory // (1024 * 1024), cpus=cpus)
 
 
+def _pids_limit() -> int:
+    try:
+        return load_pids_limit()
+    except RuntimeProfileError as exc:
+        raise BrokerError("MCP process ceiling rejected by broker policy", 503) from exc
+
+
+def _expected_tmpfs(plan: list[str]) -> dict[str, str]:
+    covers = {
+        plan[index + 1].split(":", 1)[0]: plan[index + 1].split(":", 1)[1]
+        for index, arg in enumerate(plan[:-1]) if arg == "--tmpfs"
+    }
+    covers[PRIVATE_TMPFS_TARGET] = PRIVATE_TMPFS_SPEC
+    return covers
+
+
+def _assert_runtime_controls(container: dict[str, Any], server: ManagedServer, *, pids_limit: int) -> None:
+    """Fail closed unless the daemon applied the typed runtime profile."""
+    host_config = container.get("HostConfig")
+    config = container.get("Config")
+    if not isinstance(host_config, dict) or not isinstance(config, dict):
+        raise BrokerError("container runtime controls unavailable")
+    host_values = cast(dict[str, object], host_config)
+    config_values = cast(dict[str, object], config)
+    tmpfs = host_values.get("Tmpfs")
+    bindings = host_values.get("PortBindings")
+    if (host_values.get("ReadonlyRootfs") is not True or
+        host_values.get("PidsLimit") != pids_limit or
+        not isinstance(tmpfs, dict) or
+        cast(dict[str, object], tmpfs).get(PRIVATE_TMPFS_TARGET) != PRIVATE_TMPFS_SPEC or
+        bindings not in (None, {}) or
+        config_values.get("OpenStdin") is not True or
+        config_values.get("Tty") is True):
+        raise BrokerError("container runtime control mismatch")
+    health = config_values.get("Healthcheck")
+    if isinstance(health, dict) and cast(dict[str, object], health).get("Test") not in (None, ["NONE"]):
+        raise BrokerError("container healthcheck policy mismatch")
+    user = runtime_user(server.server_id)
+    if user is not None and config_values.get("User") != user:
+        raise BrokerError("container user mismatch")
+
+
 def _spawn(server: ManagedServer) -> None:
     policy = ready()  # re-read host mounts/data-root before every new container
     resource_policy = _resource_policy()
     limits = _resolved_limits(server, resource_policy)
+    pids_limit = _pids_limit()
     reference = image_reference(server.source)
     instance_id = str(uuid.uuid4())
-    args = ["run", "-d", "-i", "--pull=never", "--init", "--name", _name(server.server_id),
+    args = ["run", "-d", "-i", "--pull=never", "--init", "--read-only", "--name", _name(server.server_id),
             "--label", f"percival.mcp-docker.server-id={server.server_id}",
             "--label", "percival.mcp-docker.owner=percival",
             "--label", "percival.mcp-docker.managed-by=percival-broker",
             "--label", f"percival.mcp-docker.instance-id={instance_id}",
             f"--network={server.host.network}", "--cap-drop=ALL",
             "--security-opt=no-new-privileges",
+            "--tmpfs", f"{PRIVATE_TMPFS_TARGET}:{PRIVATE_TMPFS_SPEC}",
+            f"--pids-limit={pids_limit}",
             *resource_policy.docker_args(limits),
             *policy.docker_args(server.host.mounts, server.host.app_mounts)]
+    user = runtime_user(server.server_id)
+    if user is not None:
+        args += ["--user", user]
     for key, value in _resolved_env(server.host).items():
         args += ["-e", f"{key}={value}"]
     docker(*args, reference)
@@ -411,6 +483,7 @@ def _spawn(server: ManagedServer) -> None:
         raise BrokerError("container resource limit mismatch")
     if limits.cpus is not None and host_values.get("NanoCpus") != int(limits.cpus * 1_000_000_000):
         raise BrokerError("container resource limit mismatch")
+    _assert_runtime_controls(container, server, pids_limit=pids_limit)
     if server.host.mounts == []:
         actual_mounts = container.get("Mounts")
         if not isinstance(actual_mounts, list) or any(
@@ -453,10 +526,13 @@ def _start_stopped(server: ManagedServer, container: dict[str, Any]) -> None:
         host_config.get("NetworkMode") != server.host.network or
         host_config.get("CapDrop") != ["ALL"] or
         host_config.get("Init") is not True or
+        host_config.get("ReadonlyRootfs") is not True or
+        host_config.get("PidsLimit") != _pids_limit() or
         not isinstance(raw_security_options, list) or
         "no-new-privileges" not in cast(list[object], raw_security_options) or
         host_config.get("Privileged") is True):
         raise BrokerError("stopped MCP container configuration mismatch")
+    _assert_runtime_controls(container, server, pids_limit=cast(int, host_config.get("PidsLimit")))
 
     # A container created without a bound predates the resource ceiling and
     # must not be resumed unbounded. Refusing here sends it through an
@@ -487,7 +563,7 @@ def _start_stopped(server: ManagedServer, container: dict[str, Any]) -> None:
         mounts.append(
             f"type=bind,src={mount['Source']},dst={mount['Target']},bind-recursive=disabled{readonly_option}"
         )
-    covers = dict(plan[index + 1].split(":", 1) for index, arg in enumerate(plan[:-1]) if arg == "--tmpfs")
+    covers = _expected_tmpfs(plan)
     tmpfs = host_config.get("Tmpfs")
     if sorted(mounts) != expected_mounts or (tmpfs if tmpfs is not None else {}) != covers:
         raise BrokerError("stopped MCP container mount policy mismatch")
@@ -1108,7 +1184,7 @@ def action(op: str, server_id: str, data: dict[str, Any]) -> dict[str, Any]:
             if not server.host.persistent or not server.active:
                 raise BrokerError("persistent active server required")
             if _running(server_id):
-                docker("stop", _name(server_id))
+                docker("stop", "--time", str(stop_timeout_s(server_id)), _name(server_id))
         elif op == "start":
             if not server.host.persistent or not server.active:
                 raise BrokerError("persistent active server required")
