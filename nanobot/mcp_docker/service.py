@@ -30,6 +30,8 @@ from nanobot.config.mcp_docker import (
     DockerServer,
     ManagedAppReference,
     McpDockerConfig,
+    OfficialReleaseRecord,
+    OfficialServerLifecycle,
     TrustedCatalogConfig,
 )
 from nanobot.config.schema import Config
@@ -37,6 +39,23 @@ from nanobot.mcp_docker.broker import BrokerError
 from nanobot.mcp_docker.catalog import CatalogError, load_catalog_snapshot, resolve_app_profile
 from nanobot.mcp_docker.client import BrokerRejectedError, BrokerUnavailableError
 from nanobot.mcp_docker.contracts import SpawnResources
+from nanobot.mcp_docker.official_set import (
+    OFFICIAL_SERVERS,
+    RELEASE_ID,
+    OfficialSetError,
+    apply_data_source,
+    apply_secret_reference,
+    composition_sha256,
+    host_for_registration,
+    local_digest,
+    migration_confirmation,
+    missing_requirements,
+    official_server,
+    project_lifecycle,
+    registration_confirmation,
+    state_relative_secret,
+    validate_composition,
+)
 from nanobot.webui.settings_services import WebUISettingsConfig
 
 # The whole list must stay inside the browser read budget (20 s) even when a
@@ -66,6 +85,11 @@ def _redact(host: DockerHostConfig) -> dict[str, Any]:
         if entry.kind == "secret":
             result["env"][name]["value"] = REDACTED_SECRET
             result["env"][name]["maskHint"] = _mask(entry.value)
+    mounts = result.get("appMounts")
+    if isinstance(mounts, list):
+        for item in mounts:
+            if isinstance(item, dict) and item.get("kind") == "secret":
+                item["source"] = REDACTED_SECRET
     return result
 
 
@@ -171,6 +195,8 @@ class DockerMcpService:
                 **({"observationStale": True} if observation.get("observationStale") is True else {}),
                 **({"observationError": observation["observationError"]}
                    if observation.get("observationError") else {}),
+                **({"lifecycle": self._lifecycle_projection(key, server, section, docker_state)}
+                   if key in OFFICIAL_SERVERS else {}),
             }
         return {
             "schemaVersion": section.schema_version,
@@ -188,6 +214,11 @@ class DockerMcpService:
             "appReleases": {
                 server_id: release.model_dump(mode="json", by_alias=True)
                 for server_id, release in section.app_releases.items()
+            },
+            "officialRelease": None if section.official_release is None else {
+                "releaseId": section.official_release.release_id,
+                "compositionSha256": section.official_release.composition_sha256,
+                "boundRevision": section.official_release.bound_revision,
             },
         }
 
@@ -860,6 +891,8 @@ class DockerMcpService:
                     if (isinstance(action, str) and action in {
                         "install", "configure", "disable-tool", "enable-tool", "activate",
                         "deactivate", "update-image", "restart", "start", "stop", "exclude", "restore",
+                        "register-official-set", "configure-official", "test-official",
+                        "store-official-secret",
                     } and isinstance(correlation_id, str) and re.fullmatch(r"[0-9a-f]{32}", correlation_id)):
                         phase = "committed" if result.startswith("committed-") else "failed"
                         self._audit(action, server_id, phase, revision, correlation_id)
@@ -930,6 +963,8 @@ class DockerMcpService:
             "install", "configure", "disable-tool", "enable-tool", "activate", "acquire",
             "deactivate", "update-image", "restart", "start", "stop", "exclude", "restore",
             "migrate-schema", "restore-schema-v1", "register-catalog",
+            "register-official-set", "configure-official", "test-official",
+            "store-official-secret",
         }
         phases = {"started", "committed", "failed", "compensation-failed"}
         events: list[dict[str, Any]] = []
@@ -1099,6 +1134,10 @@ class DockerMcpService:
                     self._validate_app_host(section, release, host)
             if action == "update-image" and server_id in section.app_releases:
                 raise DomainError(409, "catalog-managed images must be updated from a trusted catalog release")
+            if action == "update-image" and server_id in OFFICIAL_SERVERS:
+                raise DomainError(409, "official pins are replaced by the verified composition")
+            if action == "activate" and server_id in OFFICIAL_SERVERS and current is not None:
+                self._require_official_retest(section, server_id, current)
             scope_changes: list[str] = []
             if action == "configure" and current is not None and host is not None:
                 previous_host = section.configurations[server_id]
@@ -1201,6 +1240,14 @@ class DockerMcpService:
                         current.tools_disabled = sorted(names)
                     if action in {"activate", "deactivate"}:
                         current.active = action == "activate"
+                    if action == "deactivate":
+                        current.tools = []
+                        self._record_official_shutdown(section, server_id, result.get("shutdown"))
+                    if action == "activate" and server_id in section.official_lifecycle:
+                        life = section.official_lifecycle[server_id]
+                        life.intent = "enabled"
+                        life.problem_code = None
+                        life.last_test_revision = current.revision
                     current.state = ("configured-disabled" if not current.active else
                                      "stopped-persistent" if action == "stop" else
                                      "running" if result.get("running") else "pending-broker")
@@ -1366,6 +1413,507 @@ class DockerMcpService:
                     "state": server.state, "running": bool(result.get("running"))}
 
         return self.config.run_serialized(transaction)
+
+    def _lifecycle_projection(
+        self, server_id: str, server: DockerServer, section: McpDockerConfig, docker_state: object,
+    ) -> dict[str, object]:
+        observed = docker_state if isinstance(docker_state, str) and docker_state in {
+            "running", "stopped", "container-missing", "image-missing", "unknown",
+        } else "unknown"
+        life = section.official_lifecycle.get(server_id) or OfficialServerLifecycle()
+        shutdown = None
+        if life.shutdown_observed is not None or life.shutdown_signal is not None:
+            shutdown = {
+                "observed": life.shutdown_observed is True,
+                "graceful": life.shutdown_graceful is True,
+                "duringCall": life.shutdown_during_call is True,
+                "signal": life.shutdown_signal,
+            }
+        return project_lifecycle(
+            server_id=server_id,
+            active=server.active,
+            state=server.state,
+            server_revision=server.revision,
+            intent=life.intent,
+            last_test=life.last_test,
+            last_test_revision=life.last_test_revision,
+            problem_code=life.problem_code,
+            missing=missing_requirements(OFFICIAL_SERVERS[server_id], section.configurations[server_id]),
+            docker_observation=observed,
+            shutdown=shutdown,
+        )
+
+    @staticmethod
+    def _require_official_retest(
+        section: McpDockerConfig, server_id: str, current: DockerServer,
+    ) -> None:
+        life = section.official_lifecycle.get(server_id)
+        if (life is None or life.last_test != "passed" or life.last_test_revision != current.revision or
+            missing_requirements(OFFICIAL_SERVERS[server_id], section.configurations[server_id])):
+            raise DomainError(409, "official server must pass its configuration test before activation")
+
+    @staticmethod
+    def _record_official_shutdown(
+        section: McpDockerConfig, server_id: str, shutdown: object,
+    ) -> None:
+        if server_id not in OFFICIAL_SERVERS:
+            return
+        life = section.official_lifecycle.setdefault(server_id, OfficialServerLifecycle())
+        life.intent = "disabled"
+        if not isinstance(shutdown, dict):
+            life.shutdown_observed = False
+            life.shutdown_graceful = False
+            life.shutdown_during_call = None
+            life.shutdown_signal = None
+            return
+        observed = shutdown.get("observed") is True
+        signal = shutdown.get("signal")
+        life.shutdown_observed = observed
+        life.shutdown_graceful = observed and shutdown.get("graceful") is True
+        life.shutdown_during_call = shutdown.get("duringCall") is True
+        life.shutdown_signal = signal if signal in {"EOF", "SIGTERM", "SIGKILL"} else None
+
+    def register_official_set(
+        self,
+        *,
+        expected_revision: int,
+        expected_confirmation: str,
+        composition: object,
+        installation_id: str | None = None,
+    ) -> dict[str, Any]:
+        """Register the official release without starting containers.
+
+        The installer acquires the pins. This operation revalidates the local
+        identity and refuses any ID or digest outside that release. A conflicting
+        record or foreign container is reported and left unchanged.
+        """
+        if type(expected_revision) is not int or expected_revision < 0:
+            raise DomainError(400, "expected_revision must be a nonnegative integer")
+        try:
+            validate_composition(composition)
+        except OfficialSetError as exc:
+            raise DomainError(400, "composition is not the official release") from exc
+        if self.recover_pending():
+            raise DomainError(503, "an MCP Docker transition is unresolved; inspect recovery before registration")
+
+        def transaction(path: Path) -> dict[str, Any]:
+            from nanobot.config.loader import load_config, save_config
+
+            config = load_config(path)
+            section = config.tools.mcp_docker
+            if section.revision != expected_revision:
+                raise DomainError(409, "Docker MCP revision conflict")
+            if self._has_pending_unresolved():
+                raise DomainError(503, "an MCP Docker transition is unresolved; inspect recovery before registration")
+            self._require_official_confirmation(section, expected_revision, expected_confirmation, installation_id)
+            changes = self._classify_official(section)
+            conflicts = [item for item in changes if item["change"] == "conflict"]
+            if conflicts:
+                raise DomainError(409, "official server id conflicts with an existing record: " +
+                                  ", ".join(item["serverId"] for item in conflicts))
+            for item in OFFICIAL_SERVERS.values():
+                verified = self.broker.action("verify-local", "broker", {
+                    "reference": item.acquisition, "platform": "linux/amd64",
+                })
+                if (verified.get("repositoryDigest") != local_digest(item.acquisition) or
+                    verified.get("platform") != "linux/amd64" or verified.get("pulled") != "false"):
+                    raise DomainError(502, "broker did not revalidate the local pin")
+            if (section.schema_version == 2 and section.official_release is not None and
+                section.official_release.composition_sha256 == composition_sha256() and
+                all(item["change"] == "unchanged" for item in changes)):
+                return {
+                    "status": "unchanged", "revision": section.revision,
+                    "installationId": section.installation_id, "changes": changes,
+                }
+            if section.schema_version == 1:
+                self._migrate_schema_locked(path, section)
+            correlation_id = uuid.uuid4().hex
+            self._audit("register-official-set", "catalog", "started", section.revision, correlation_id)
+            try:
+                self._apply_official_records(section, changes)
+            except (BrokerUnavailableError, BrokerRejectedError, BrokerError):
+                self._audit("register-official-set", "catalog", "failed", section.revision, correlation_id)
+                raise
+            section.revision += 1
+            section.official_release = OfficialReleaseRecord(
+                release_id=RELEASE_ID,
+                composition_sha256=composition_sha256(),
+                installation_id=section.installation_id or "",
+                bound_revision=section.revision,
+                registered_at=datetime.now(UTC).isoformat(),
+            )
+            save_config(config, path)
+            self._audit("register-official-set", "catalog", "committed", section.revision, correlation_id)
+            return {
+                "status": "registered", "revision": section.revision,
+                "installationId": section.installation_id,
+                "compositionSha256": composition_sha256(),
+                "changes": changes,
+            }
+
+        return self.config.run_serialized(transaction)
+
+    def _require_official_confirmation(
+        self, section: McpDockerConfig, revision: int, confirmation: str, installation_id: str | None,
+    ) -> None:
+        if section.schema_version == 1:
+            if confirmation != migration_confirmation(revision):
+                raise DomainError(400, "type the official migration confirmation bound to this revision")
+            return
+        if section.installation_id is None or installation_id != section.installation_id:
+            raise DomainError(400, "official confirmation must bind this installation and revision")
+        if confirmation != registration_confirmation(section.installation_id, revision):
+            raise DomainError(400, "official confirmation must bind this installation and revision")
+
+    def _classify_official(self, section: McpDockerConfig) -> list[dict[str, str]]:
+        changes: list[dict[str, str]] = []
+        for server_id, official in OFFICIAL_SERVERS.items():
+            owner = self.broker.action("inspect-owner", server_id, {})
+            container = owner.get("container")
+            if container not in {"absent", "owned", "foreign"}:
+                raise DomainError(502, "broker ownership check was not revalidated")
+            current = section.servers.get(server_id)
+            if container == "foreign" or (container == "owned" and current is None):
+                changes.append({"serverId": server_id, "change": "conflict"})
+                continue
+            if current is None:
+                changes.append({"serverId": server_id, "change": "register"})
+                continue
+            source = current.source
+            same_repo = source.type == "pinned-image" and (
+                source.reference.startswith(official.repository + "@") or
+                source.reference.startswith(official.repository + ":")
+            )
+            if not same_repo:
+                changes.append({"serverId": server_id, "change": "conflict"})
+            elif source.reference in {official.acquisition, local_digest(official.acquisition)}:
+                changes.append({"serverId": server_id, "change": "unchanged"})
+            else:
+                changes.append({"serverId": server_id, "change": "image-replacement"})
+        return changes
+
+    def _apply_official_records(self, section: McpDockerConfig, changes: list[dict[str, str]]) -> None:
+        by_id = {item["serverId"]: item["change"] for item in changes}
+        for server_id, official in OFFICIAL_SERVERS.items():
+            change = by_id[server_id]
+            source = DockerImageSource(type="pinned-image", reference=local_digest(official.acquisition))
+            if change == "register":
+                section.servers[server_id] = DockerServer(
+                    server_id=server_id, source=source, active=False, tools=[], state="installed",
+                )
+                section.configurations[server_id] = host_for_registration(official)
+                section.official_lifecycle[server_id] = OfficialServerLifecycle()
+                continue
+            if change == "unchanged":
+                section.official_lifecycle.setdefault(server_id, OfficialServerLifecycle())
+                continue
+            current = section.servers[server_id]
+            previous = current.source.model_dump(mode="json")
+            status = self.broker.action("status", server_id, {})
+            if status.get("registered") is True:
+                self.broker.action("deactivate", server_id, {})
+                try:
+                    self.broker.action("update-image", server_id, {"source": source.model_dump(mode="json")})
+                except (BrokerUnavailableError, BrokerRejectedError, BrokerError):
+                    try:
+                        self.broker.action("update-image", server_id, {"source": previous})
+                    except (BrokerUnavailableError, BrokerRejectedError, BrokerError):
+                        self._audit("register-official-set", server_id, "compensation-failed",
+                                    section.revision, uuid.uuid4().hex)
+                    raise
+            current.source = source
+            current.active = False
+            current.tools = []
+            current.state = "installed"
+            life = section.official_lifecycle.setdefault(server_id, OfficialServerLifecycle())
+            if life.intent != "disabled":
+                life.intent = "unset"
+            life.last_test = "untested"
+            life.last_test_revision = None
+            life.problem_code = None
+
+    def _migrate_schema_locked(self, path: Path, section: McpDockerConfig) -> None:
+        raw = path.read_bytes() if path.exists() else b"{}\n"
+        backup_id = datetime.now(UTC).strftime("schema-v1-%Y%m%dT%H%M%SZ-") + uuid.uuid4().hex[:12]
+        backup_dir = self.root / "backups" / backup_id
+        backup_dir.mkdir(parents=True, mode=0o700)
+        os.chmod(backup_dir, 0o700)
+        snapshot = backup_dir / "config-v1.json"
+        fd = os.open(snapshot, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(raw)
+            handle.flush()
+            os.fsync(handle.fileno())
+        manifest = {
+            "schemaVersion": 1, "action": "migrate-schema",
+            "source_revision": section.revision, "sha256": hashlib.sha256(raw).hexdigest(),
+        }
+        manifest_fd = os.open(backup_dir / "manifest.json", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(manifest_fd, "w", encoding="utf-8") as handle:
+            json.dump(manifest, handle, sort_keys=True)
+            handle.flush()
+            os.fsync(handle.fileno())
+        section.schema_version = 2
+        section.installation_id = str(uuid.uuid4())
+
+    def configure_official(
+        self,
+        *,
+        server_id: str,
+        expected_revision: int,
+        expected_server_revision: int,
+        expected_confirmation: str,
+        data_source: str | None = None,
+        environment: dict[str, str] | None = None,
+        secret_files: dict[str, str] | None = None,
+    ) -> dict[str, Any]:
+        """Apply typed app parameters. Do not publish tools until the next test."""
+        official = self._official_target(server_id, expected_confirmation)
+        environment = {} if environment is None else environment
+        secret_files = {} if secret_files is None else secret_files
+        if not isinstance(environment, dict) or not isinstance(secret_files, dict):
+            raise DomainError(400, "official configuration fields are invalid")
+        if self.recover_pending():
+            raise DomainError(503, "an MCP Docker transition is unresolved; inspect recovery before configuration")
+
+        def transaction(path: Path) -> dict[str, Any]:
+            from nanobot.config.loader import load_config, save_config
+
+            config = load_config(path)
+            section = config.tools.mcp_docker
+            current = self._official_current(section, server_id, expected_revision, expected_server_revision)
+            try:
+                host = self._official_host(official, section.configurations[server_id],
+                                           data_source, environment or {}, secret_files or {})
+            except (OfficialSetError, ValidationError, ValueError) as exc:
+                raise DomainError(400, "installation configuration does not satisfy the official profile") from exc
+            correlation_id = uuid.uuid4().hex
+            self._audit("configure-official", server_id, "started", section.revision, correlation_id)
+            if current.active:
+                self.broker.action("deactivate", server_id, {})
+            current.active = False
+            current.tools = []
+            current.state = "installed"
+            section.configurations[server_id] = host
+            life = section.official_lifecycle.setdefault(server_id, OfficialServerLifecycle())
+            life.last_test = "untested"
+            life.last_test_revision = None
+            life.problem_code = None
+            current.revision += 1
+            section.revision += 1
+            save_config(config, path)
+            self._audit("configure-official", server_id, "committed", section.revision, correlation_id)
+            return {"revision": section.revision, "server": server_id, "state": current.state}
+
+        return self.config.run_serialized(transaction)
+
+    def test_official(
+        self,
+        *,
+        server_id: str,
+        expected_revision: int,
+        expected_server_revision: int,
+        expected_confirmation: str,
+        publish: bool = False,
+    ) -> dict[str, Any]:
+        """Validate mounts and one safe call before any tool is published."""
+        official = self._official_target(server_id, expected_confirmation)
+        if type(publish) is not bool:
+            raise DomainError(400, "publish must be a boolean")
+        if self.recover_pending():
+            raise DomainError(503, "an MCP Docker transition is unresolved; inspect recovery before testing")
+
+        def transaction(path: Path) -> dict[str, Any]:
+            from nanobot.config.loader import load_config, save_config
+
+            config = load_config(path)
+            section = config.tools.mcp_docker
+            current = self._official_current(section, server_id, expected_revision, expected_server_revision)
+            host = section.configurations[server_id]
+            missing = missing_requirements(official, host)
+            if missing:
+                raise DomainError(400, "official server is still awaiting configuration")
+            if current.active:
+                raise DomainError(409, "deactivate the official server before retesting")
+            arguments = {"query": "synthetic"} if official.probe_tool == "research_quick_search" else {}
+            correlation_id = uuid.uuid4().hex
+            self._audit("test-official", server_id, "started", section.revision, correlation_id)
+            try:
+                result = self.broker.action("probe", server_id, {
+                    "source": current.source.model_dump(mode="json"),
+                    "configuration": host.broker_payload(),
+                    "tool": official.probe_tool,
+                    "arguments": arguments,
+                    "leave_running": publish,
+                })
+            except (BrokerUnavailableError, BrokerRejectedError, BrokerError):
+                self._mark_official_problem(section, current, "test-failed")
+                section.revision += 1
+                save_config(config, path)
+                self._audit("test-official", server_id, "failed", section.revision, correlation_id)
+                raise
+            tools = result.get("tools")
+            if result.get("ok") is not True or not isinstance(tools, list) or official.probe_tool not in tools:
+                self._mark_official_problem(section, current, "test-failed")
+                section.revision += 1
+                save_config(config, path)
+                self._audit("test-official", server_id, "failed", section.revision, correlation_id)
+                raise DomainError(502, "official server test did not pass")
+            current.revision += 1
+            life = section.official_lifecycle.setdefault(server_id, OfficialServerLifecycle())
+            life.last_test = "passed"
+            life.last_test_revision = current.revision
+            life.problem_code = None
+            if publish:
+                current.active = True
+                current.tools = [name for name in tools if isinstance(name, str)]
+                current.state = "running"
+                life.intent = "enabled"
+            else:
+                current.active = False
+                current.tools = []
+                current.state = "installed"
+            section.revision += 1
+            save_config(config, path)
+            self._audit("test-official", server_id, "committed", section.revision, correlation_id)
+            return {
+                "revision": section.revision, "server": server_id, "state": current.state,
+                "published": publish, "lastTest": life.last_test,
+            }
+
+        return self.config.run_serialized(transaction)
+
+    def store_official_secret(
+        self,
+        *,
+        server_id: str,
+        field: str,
+        value: str,
+        expected_revision: int,
+        expected_server_revision: int,
+        expected_confirmation: str,
+    ) -> dict[str, Any]:
+        """Store one WebUI secret as a private file and keep only its reference."""
+        official = self._official_target(server_id, server_id)
+        if expected_confirmation != f"secret:{server_id}:{field}@{expected_revision}":
+            raise DomainError(400, "secret confirmation must bind the app, field and revision")
+        if not any(item.field == field for item in official.secrets):
+            raise DomainError(400, "secret field is not allowed for this app")
+        if not isinstance(value, str) or not value.strip() or "\x00" in value or len(value) > 8192:
+            raise DomainError(400, "secret value rejected")
+        if self.recover_pending():
+            raise DomainError(503, "an MCP Docker transition is unresolved; inspect recovery before storing a secret")
+
+        def transaction(path: Path) -> dict[str, Any]:
+            from nanobot.config.loader import load_config, save_config
+
+            config = load_config(path)
+            section = config.tools.mcp_docker
+            current = self._official_current(section, server_id, expected_revision, expected_server_revision)
+            if section.installation_id is None:
+                raise DomainError(409, "migrate MCP Docker config to schema version 2 first")
+            try:
+                local, source = state_relative_secret(path.parent, server_id, field)
+                host = apply_secret_reference(official, section.configurations[server_id], field, source)
+            except (OfficialSetError, ValidationError, ValueError) as exc:
+                raise DomainError(400, "secret reference was rejected") from exc
+            local.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            os.chmod(local.parent, 0o700)
+            if local.parent.parent != path.parent:
+                os.chmod(local.parent.parent, 0o700)
+            try:
+                os.unlink(local)
+            except FileNotFoundError:
+                pass
+            fd = os.open(local, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o444)
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                handle.write(value)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.chmod(local, 0o444)
+            correlation_id = uuid.uuid4().hex
+            self._audit("store-official-secret", server_id, "started", section.revision, correlation_id)
+            if current.active:
+                self.broker.action("deactivate", server_id, {})
+            current.active = False
+            current.tools = []
+            current.state = "installed"
+            section.configurations[server_id] = host
+            life = section.official_lifecycle.setdefault(server_id, OfficialServerLifecycle())
+            life.last_test = "untested"
+            life.last_test_revision = None
+            life.problem_code = None
+            current.revision += 1
+            section.revision += 1
+            save_config(config, path)
+            self._audit("store-official-secret", server_id, "committed", section.revision, correlation_id)
+            return {"revision": section.revision, "server": server_id, "field": field}
+
+        return self.config.run_serialized(transaction)
+
+    @staticmethod
+    def _official_target(server_id: str, confirmation: str):
+        if confirmation != server_id:
+            raise DomainError(400, "confirmation must equal server_id")
+        try:
+            return official_server(server_id)
+        except OfficialSetError as exc:
+            raise DomainError(404, "server is not in the official release") from exc
+
+    def _official_current(
+        self, section: McpDockerConfig, server_id: str, expected_revision: int, expected_server_revision: int,
+    ) -> DockerServer:
+        if type(expected_revision) is not int or type(expected_server_revision) is not int:
+            raise DomainError(400, "expected revisions must be nonnegative integers")
+        if section.revision != expected_revision:
+            raise DomainError(409, "Docker MCP revision conflict")
+        if section.schema_version != 2 or section.official_release is None:
+            raise DomainError(409, "register the official release before configuring a bundled server")
+        current = section.servers.get(server_id)
+        if current is None or current.revision != expected_server_revision:
+            raise DomainError(409, "server revision conflict" if current else "unknown server_id")
+        if self._has_pending_unresolved():
+            raise DomainError(503, "an MCP Docker transition is unresolved; inspect recovery before continuing")
+        return current
+
+    @staticmethod
+    def _official_host(
+        official,
+        current: DockerHostConfig,
+        data_source: str | None,
+        environment: dict[str, str],
+        secret_files: dict[str, str],
+    ) -> DockerHostConfig:
+        host = apply_data_source(official, data_source) if data_source is not None else current
+        if data_source is None and official.data_target is not None and not any(
+            item.target == official.data_target for item in host.app_mounts
+        ):
+            host = host.model_copy(update={"mounts": [], "network": official.network})
+        allowed = {name for name, _value in official.plain_env}
+        if set(environment) - allowed:
+            raise OfficialSetError("environment contains an undeclared variable")
+        env = dict(host.env)
+        for name, value in environment.items():
+            if not isinstance(value, str) or not value or "\x00" in value:
+                raise OfficialSetError("environment value rejected")
+            env[name] = DockerEnvValue(kind="plain", value=value)
+        host = host.model_copy(update={"env": env, "mounts": [], "network": official.network})
+        for field, source in secret_files.items():
+            if not isinstance(field, str) or not isinstance(source, str):
+                raise OfficialSetError("secret reference rejected")
+            host = apply_secret_reference(official, host, field, source)
+        return host
+
+    @staticmethod
+    def _mark_official_problem(section: McpDockerConfig, current: DockerServer, code: str) -> None:
+        current.active = False
+        current.tools = []
+        current.state = "installed"
+        current.revision += 1
+        life = section.official_lifecycle.setdefault(current.server_id, OfficialServerLifecycle())
+        life.last_test = "failed"
+        life.last_test_revision = current.revision
+        life.problem_code = code
 
     @staticmethod
     def _host(value: object, previous: DockerHostConfig | None) -> DockerHostConfig:

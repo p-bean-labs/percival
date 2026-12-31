@@ -578,12 +578,15 @@ async def test_managed_retry_recovers_existing_stopped_container_after_broker_re
             "Image": IMAGE, "State": {"Running": running},
             "Config": {"Labels": {"percival.mcp-docker.server-id": "weather",
                                   "percival.mcp-docker.owner": "percival",
-                                  "percival.mcp-docker.managed-by": "percival-broker", "percival.mcp-docker.instance-id": "123e4567-e89b-42d3-a456-426614174000"}, "Env": []},
+                                  "percival.mcp-docker.managed-by": "percival-broker", "percival.mcp-docker.instance-id": "123e4567-e89b-42d3-a456-426614174000"},
+                       "Env": [], "OpenStdin": True, "Tty": False},
             "HostConfig": {"NetworkMode": "none", "CapDrop": ["ALL"],
                            "SecurityOpt": ["no-new-privileges"], "Init": True,
+                           "ReadonlyRootfs": True, "PidsLimit": 256,
                            "Memory": 1024 * 1024 * 1024,
                            "MemorySwap": 1024 * 1024 * 1024,
-                           "Mounts": None, "Tmpfs": None},
+                           "Mounts": None,
+                           "Tmpfs": {"/tmp": "rw,noexec,nosuid,nodev,size=64m"}},
         }
 
     def docker(*args: str) -> str:

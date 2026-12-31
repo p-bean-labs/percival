@@ -142,7 +142,10 @@ async def test_catalog_and_schema_mutations_always_require_local_operator_consen
     settings = router(path, controller=controller)
     remote = SimpleNamespace(remote_address=("198.51.100.2", 4567))
 
-    for action in ("migrate-schema", "restore-schema-v1", "register-catalog", "install-catalog"):
+    for action in (
+        "migrate-schema", "restore-schema-v1", "register-catalog", "install-catalog",
+        "register-official-set", "configure-official", "test-official", "store-official-secret",
+    ):
         response = await settings.dispatch(
             remote,
             request(action, {}, session_id=session_id),

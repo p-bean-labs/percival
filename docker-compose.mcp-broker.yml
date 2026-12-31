@@ -15,6 +15,7 @@ services:
     environment:
       PERCIVAL_BROKER_EXPECTATION: "sidecar"
       PERCIVAL_BROKER_TOKEN_GID: ${PERCIVAL_BROKER_TOKEN_GID:?Set dedicated token file group GID}
+      PERCIVAL_STATE_HOST_PATH: ${PERCIVAL_STATE_HOST_PATH:?Set absolute persisted host state path}
 
   # One-shot setup and the optional API must see the same instance as the gateway.
   nanobot-cli:
@@ -96,6 +97,9 @@ services:
       PERCIVAL_MCP_MEMORY_LIMIT_MB: ${PERCIVAL_MCP_MEMORY_LIMIT_MB:-1024}
       # Process ceiling for every MCP container. A catalog manifest cannot raise it.
       PERCIVAL_MCP_PIDS_LIMIT: ${PERCIVAL_MCP_PIDS_LIMIT:-256}
+      # Host path of files the manager writes for WebUI secrets. The broker
+      # rejects any other app's file under this root.
+      PERCIVAL_MANAGED_SECRET_ROOT: ${PERCIVAL_STATE_HOST_PATH:?Set absolute persisted host state path}/mcp-docker/secrets
     deploy:
       resources:
         limits:

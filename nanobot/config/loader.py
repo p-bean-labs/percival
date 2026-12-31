@@ -217,7 +217,10 @@ def _save_config_locked(config: Config, path: Path) -> None:
     mcp_value = tools_data.get("mcpDocker") if tools_data is not None else None
     mcp_data = cast(dict[str, Any], mcp_value) if isinstance(mcp_value, dict) else None
     if isinstance(mcp_data, dict) and mcp_data.get("schemaVersion") == 1:
-        for key in ("installationId", "trustedCatalogs", "appReleases"):
+        for key in (
+            "installationId", "trustedCatalogs", "appReleases",
+            "officialRelease", "officialLifecycle",
+        ):
             mcp_data.pop(key, None)
         raw_configurations_value = mcp_data.get("configurations")
         if isinstance(raw_configurations_value, dict):

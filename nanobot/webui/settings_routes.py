@@ -85,7 +85,8 @@ _MCP_DOCKER_ACTIONS = frozenset({
     "install", "configure", "disable-tool", "enable-tool", "activate",
     "deactivate", "update-image", "restart", "start", "stop", "exclude", "restore",
     "migrate-schema", "register-catalog", "install-catalog", "export-capabilities",
-    "restore-schema-v1",
+    "restore-schema-v1", "register-official-set", "configure-official", "test-official",
+    "store-official-secret",
 })
 _MCP_DOCKER_PREFIX = "/api/settings/mcp-docker/"
 _query_first = contracts.query_first
@@ -439,7 +440,10 @@ class WebUISettingsRouter:
             return self._error_response(400, "Invalid action payload")
         if not local and not self.settings.config.load().tools.mcp_docker.allow_remote_admin:
             return self._error_response(403, "Remote administration disabled")
-        if action in {"migrate-schema", "restore-schema-v1", "register-catalog", "install-catalog"} and not local:
+        if action in {
+            "migrate-schema", "restore-schema-v1", "register-catalog", "install-catalog",
+            "register-official-set", "configure-official", "test-official", "store-official-secret",
+        } and not local:
             return self._error_response(403, "This catalog or schema operation requires local operator consent")
         session_id = _read_session_cookie(request.headers)
         try:
@@ -573,6 +577,79 @@ class WebUISettingsRouter:
                 result = await asyncio.to_thread(self._mcp_docker.export_capabilities)
             except DomainError as exc:
                 return self._error_response(exc.status, str(exc))
+            return self._json_response(result)
+        if action == "register-official-set":
+            revision = payload.get("expected_revision")
+            confirmation = payload.get("expected_confirmation")
+            installation_id = payload.get("installation_id")
+            if (type(revision) is not int or not isinstance(confirmation, str) or
+                (installation_id is not None and not isinstance(installation_id, str))):
+                return self._error_response(400, "official registration requires a bound confirmation")
+            try:
+                result = await asyncio.to_thread(
+                    self._mcp_docker.register_official_set,
+                    expected_revision=revision,
+                    expected_confirmation=confirmation,
+                    composition=payload.get("composition"),
+                    installation_id=installation_id,
+                )
+            except DomainError as exc:
+                return self._error_response(exc.status, str(exc))
+            except (BrokerRejectedError, BrokerError):
+                return self._error_response(502, "Docker MCP broker rejected official registration")
+            except BrokerUnavailableError:
+                return self._error_response(503, "Docker MCP broker unavailable")
+            return self._json_response(result)
+        if action in {"configure-official", "test-official", "store-official-secret"}:
+            server_id = payload.get("server_id")
+            revision = payload.get("expected_revision")
+            server_revision = payload.get("expected_server_revision")
+            confirmation = payload.get("expected_confirmation")
+            if (not isinstance(server_id, str) or type(revision) is not int or
+                type(server_revision) is not int or not isinstance(confirmation, str)):
+                return self._error_response(400, "official operation requires server, revisions and confirmation")
+            try:
+                if action == "configure-official":
+                    result = await asyncio.to_thread(
+                        self._mcp_docker.configure_official,
+                        server_id=server_id,
+                        expected_revision=revision,
+                        expected_server_revision=server_revision,
+                        expected_confirmation=confirmation,
+                        data_source=payload.get("data_source"),
+                        environment=payload.get("environment") or {},
+                        secret_files=payload.get("secret_files") or {},
+                    )
+                elif action == "test-official":
+                    result = await asyncio.to_thread(
+                        self._mcp_docker.test_official,
+                        server_id=server_id,
+                        expected_revision=revision,
+                        expected_server_revision=server_revision,
+                        expected_confirmation=confirmation,
+                        publish=payload.get("publish") is True,
+                    )
+                else:
+                    value = payload.get("value")
+                    field = payload.get("field")
+                    if not isinstance(field, str) or not isinstance(value, str):
+                        return self._error_response(400, "secret field is not allowed for this app")
+                    result = await asyncio.to_thread(
+                        self._mcp_docker.store_official_secret,
+                        server_id=server_id,
+                        field=field,
+                        value=value,
+                        expected_revision=revision,
+                        expected_server_revision=server_revision,
+                        expected_confirmation=confirmation,
+                    )
+            except DomainError as exc:
+                return self._error_response(exc.status, str(exc))
+            except (BrokerRejectedError, BrokerError):
+                return self._error_response(502, "Docker MCP broker rejected the official operation")
+            except BrokerUnavailableError:
+                return self._error_response(503, "Docker MCP broker unavailable")
+            result["mcp_runtime"] = await self._reload_mcp_runtime()
             return self._json_response(result)
         try:
             result = await asyncio.to_thread(self._mcp_docker.act, action, dict(payload))

@@ -35,6 +35,11 @@ from nanobot.mcp_docker.contracts import (
     SpawnResources,
 )
 from nanobot.mcp_docker.mount_policy import MountPolicy
+from nanobot.mcp_docker.official_set import (
+    EOF_FIRST,
+    authorize_official_secrets,
+    local_digest,
+)
 from nanobot.mcp_docker.resource_policy import (
     ResourcePolicyError,
     SpawnResourcePolicy,
@@ -56,7 +61,8 @@ DOCKER = "/usr/bin/docker"
 PROTOCOL = "2025-03-26"
 ADMIN = frozenset({"install", "configure", "disable-tool", "enable-tool", "activate",
                    "deactivate", "update-image", "restart", "start", "stop", "exclude", "reconcile", "recover",
-                   "hydrate", "status", "observe", "health", "acquire"})
+                   "hydrate", "status", "observe", "health", "acquire", "verify-local",
+                   "inspect-owner", "probe"})
 MCP = frozenset({
     "initialize", "notifications/initialized", "notifications/cancelled", "tools/list", "tools/call",
     "resources/list", "resources/templates/list", "resources/read",
@@ -275,6 +281,38 @@ def _acquire(reference_value: object, platform_value: object) -> dict[str, str]:
     return {"repositoryDigest": source.reference, "imageId": image_id, "platform": actual_platform}
 
 
+def _verify_local(reference_value: object, platform_value: object) -> dict[str, str]:
+    """Revalidate a pin the installer already acquired. Never pull."""
+    if not isinstance(reference_value, str) or not isinstance(platform_value, str):
+        raise BrokerError("invalid local image verification", 400)
+    try:
+        source = DockerImageSource(type="pinned-image", reference=local_digest(reference_value))
+        policy = load_acquisition_policy()
+        policy.authorize(source.reference, platform_value)
+    except (ValidationError, AcquisitionPolicyError, ValueError) as exc:
+        raise BrokerError("local image rejected by broker policy", 403) from exc
+    image_reference(source)
+    inspected = docker(
+        "image", "inspect", "--format", "{{.Id}}|{{.Os}}/{{.Architecture}}", source.reference,
+    )
+    image_id, separator, actual_platform = inspected.partition("|")
+    if not separator or not re.fullmatch(r"sha256:[0-9a-f]{64}", image_id) or actual_platform != platform_value:
+        raise BrokerError("local image platform or identity did not match policy", 503)
+    return {"repositoryDigest": source.reference, "imageId": image_id, "platform": actual_platform, "pulled": "false"}
+
+
+def _ownership(server_id: str) -> dict[str, str]:
+    """Report a foreign container without removing or adopting it."""
+    container = _inspect(server_id)
+    if container is None:
+        return {"container": "absent"}
+    labels = container.get("Config", {})
+    label_map = labels.get("Labels") if isinstance(labels, dict) else None
+    if not isinstance(label_map, dict) or not _owned_labels(server_id, cast(dict[str, object], label_map)):
+        return {"container": "foreign"}
+    return {"container": "owned"}
+
+
 def _name(server_id: str) -> str:
     return "percival-mcp-" + server_id
 
@@ -327,6 +365,78 @@ def _validate_mcp_response_id(request: dict[str, Any], response: dict[str, Any])
 def _remove(server_id: str) -> None:
     if _inspect(server_id) is not None:
         docker("rm", "-f", _name(server_id))  # never -v
+
+
+def _call_in_progress(server_id: str) -> bool:
+    with _LOCK:
+        return any(key[0] == server_id for key in _REQUESTS)
+
+
+def _exit_observation(server_id: str) -> tuple[bool, int | None]:
+    container = _inspect(server_id)
+    state = container.get("State") if container else None
+    if not isinstance(state, dict):
+        return False, None
+    values = cast(dict[str, object], state)
+    code = values.get("ExitCode")
+    return values.get("Running") is True, code if isinstance(code, int) else None
+
+
+def _send_stdin_eof(server_id: str, timeout: int) -> None:
+    """Close the container stdin. A timeout is not an observed exit."""
+    try:
+        subprocess.run(
+            [DOCKER, "attach", "--sig-proxy=false", _name(server_id)],
+            input="", text=True, timeout=timeout, capture_output=True, check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return
+
+
+def observe_shutdown(server_id: str) -> dict[str, object]:
+    """Stop with the app deadline and record the exit before calling it graceful.
+
+    Khan closes stdin first. Every app then gets SIGTERM for its own grace.
+    SIGKILL is the only escalation, and it is never reported as graceful.
+    A stop that overlaps an in-flight call is recorded, not hidden.
+    """
+    during_call = _call_in_progress(server_id)
+    running, code = _exit_observation(server_id)
+    if not running:
+        return {
+            "duringCall": during_call, "observed": False, "graceful": False,
+            "signal": None, "exitCode": code,
+        }
+    timeout = stop_timeout_s(server_id)
+    signal: str | None = None
+    if server_id in EOF_FIRST:
+        _send_stdin_eof(server_id, min(timeout, 5))
+        running, code = _exit_observation(server_id)
+        if not running:
+            signal = "EOF"
+    if running:
+        try:
+            docker("stop", "--time", str(timeout), _name(server_id), timeout=timeout + 20)
+        except BrokerError:
+            pass
+        running, code = _exit_observation(server_id)
+        if not running:
+            signal = "SIGTERM"
+    if running:
+        try:
+            docker("kill", _name(server_id))
+        except BrokerError:
+            pass
+        running, code = _exit_observation(server_id)
+        signal = "SIGKILL"
+    observed = not running
+    return {
+        "duringCall": during_call,
+        "observed": observed,
+        "graceful": observed and signal in {"EOF", "SIGTERM"},
+        "signal": signal,
+        "exitCode": code,
+    }
 
 
 def _resolved_env(host: DockerHostConfig) -> dict[str, str]:
@@ -444,6 +554,15 @@ def _spawn(server: ManagedServer) -> None:
     pids_limit = _pids_limit()
     reference = image_reference(server.source)
     instance_id = str(uuid.uuid4())
+    host_root = getattr(policy, "host_root", None)
+    if isinstance(host_root, Path):
+        try:
+            authorize_official_secrets(
+                server.server_id, server.host.app_mounts,
+                host_root=host_root, secret_root=os.environ.get("PERCIVAL_MANAGED_SECRET_ROOT"),
+            )
+        except ValueError as exc:
+            raise BrokerError("secret bind rejected", 400) from exc
     args = ["run", "-d", "-i", "--pull=never", "--init", "--read-only", "--name", _name(server.server_id),
             "--label", f"percival.mcp-docker.server-id={server.server_id}",
             "--label", "percival.mcp-docker.owner=percival",
@@ -995,6 +1114,64 @@ def _managed_server_from_state(server_id: str, state: object) -> ManagedServer:
     return server
 
 
+def _probe(server_id: str, data: dict[str, Any]) -> dict[str, Any]:
+    """Start from a local pin, call one safe tool, and stop unless asked to stay up.
+
+    ``--pull=never`` is in every spawn. A foreign container is preserved.
+    """
+    if set(data) != {"source", "configuration", "tool", "arguments", "leave_running"}:
+        raise BrokerError("unsupported probe fields", 400)
+    try:
+        source = DockerImageSource.model_validate(data["source"])
+        host = DockerHostConfig.model_validate(data["configuration"])
+        tool = data["tool"]
+        arguments = data["arguments"]
+        leave = data["leave_running"]
+        encoded = json.dumps(arguments)
+        if (not isinstance(tool, str) or not tool or type(leave) is not bool or
+            not isinstance(arguments, dict) or len(encoded) > 512):
+            raise ValueError("invalid probe")
+    except (KeyError, ValidationError, ValueError, TypeError) as exc:
+        raise BrokerError("invalid probe", 400) from exc
+    image_reference(source)
+    if _ownership(server_id)["container"] == "foreign":
+        raise BrokerError("container name owned by another application", 409)
+    with _LOCK:
+        if _inspect(server_id) is not None:
+            raise BrokerError("probe refuses an existing container", 409)
+        server = ManagedServer(server_id, source, host)
+        server.active = True
+        _STORE[server_id] = server
+    try:
+        _spawn(server)
+        tools = _discover(server_id)
+        if tool not in tools:
+            raise BrokerError("probe tool is not published by the server", 400)
+        response = _exchange(server_id, {
+            "jsonrpc": "2.0", "id": 4, "method": "tools/call",
+            "params": {"name": tool, "arguments": arguments},
+        })
+        if not isinstance(response, dict) or "error" in response:
+            raise BrokerError("probe call failed", 502)
+        server.tools = tools
+        if leave:
+            return {"ok": True, "running": True, "tools": tools, "shutdown": {
+                "observed": False, "graceful": False, "duringCall": False, "signal": None,
+            }}
+        shutdown = observe_shutdown(server_id)
+        server.active = False
+        server.tools = []
+        _remove(server_id)
+        with _LOCK:
+            _STORE.pop(server_id, None)
+        return {"ok": True, "running": False, "tools": tools, "shutdown": shutdown}
+    except Exception:
+        _remove(server_id)
+        with _LOCK:
+            _STORE.pop(server_id, None)
+        raise
+
+
 def action(op: str, server_id: str, data: dict[str, Any]) -> dict[str, Any]:
     if op not in ADMIN or not SERVER_ID.fullmatch(server_id):
         raise BrokerError("unsupported broker action", 400)
@@ -1023,6 +1200,16 @@ def action(op: str, server_id: str, data: dict[str, Any]) -> dict[str, Any]:
         if set(data) != {"reference", "platform"}:
             raise BrokerError("unsupported catalog acquisition fields", 400)
         return _acquire(data.get("reference"), data.get("platform"))
+    if op == "verify-local":
+        if set(data) != {"reference", "platform"}:
+            raise BrokerError("unsupported local verification fields", 400)
+        return _verify_local(data.get("reference"), data.get("platform"))
+    if op == "inspect-owner":
+        if data:
+            raise BrokerError("unsupported ownership fields", 400)
+        return _ownership(server_id)
+    if op == "probe":
+        return _probe(server_id, data)
     fields = {"install": {"source", "configuration", "resources"}, "configure": {"configuration"},
               "update-image": {"source"}, "disable-tool": {"tool"}, "enable-tool": {"tool"},
               "reconcile": {"source", "configuration", "active", "tools_disabled"},
@@ -1173,8 +1360,11 @@ def action(op: str, server_id: str, data: dict[str, Any]) -> dict[str, Any]:
                 raise BrokerError("unknown raw tool name", 400)
             (server.disabled.add if op == "disable-tool" else server.disabled.discard)(tool)
         elif op == "deactivate":
+            shutdown = observe_shutdown(server_id)
             server.active = False
+            server.tools = []
             _remove(server_id)
+            return {"running": False, "tools": [], "shutdown": shutdown}
         elif op == "activate":
             server.active = True
             if _inspect(server_id) is None:

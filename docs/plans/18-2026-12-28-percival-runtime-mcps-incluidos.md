@@ -1,6 +1,6 @@
 # Percival 18 — Preparar o runtime e as imagens dos MCPs incluídos
 
-**Data** 2026-12-28 · **Revisão** 2026-12-31 · **Estado** imagens de origem homologadas, integração planejada · **Primeiro alvo** Linux x86-64
+**Data** 2026-12-28 · **Revisão** 2026-12-31 · **Estado** fases 1–3 no checkout; integração das imagens ainda não exercitada · **Primeiro alvo** Linux x86-64
 
 Preparar Notes, Khan Calendar, AgentMail e Deep Research para a instalação padrão do Percival.
 O gestor nativo registra os quatro servidores. Notes e Khan iniciam com dados locais novos.
@@ -305,7 +305,7 @@ promoção.
 
 ## Fase 3 — Provisionamento e lifecycle no gestor
 
-- [ ] **3.1 · Registrar o conjunto oficial.** Acrescentar uma operação tipada ao caminho de
+- [x] **3.1 · Registrar o conjunto oficial.** Acrescentar uma operação tipada ao caminho de
   provisionamento do gestor que valide a composição entregue pelo instalador e aceite somente
   os IDs e pins oficiais daquela release. O Plano 19 define a entrega da composição em entrada
   protegida contra escrita do workspace e da sessão do agente. Reusar CAS, journal, rótulos
@@ -317,14 +317,14 @@ promoção.
   Vincular a confirmação à instalação e à revisão migrada. Se um ID estiver associado a outro
   servidor ou dono, informar o conflito e preservar o registro.
   [Serviço do gestor](../../nanobot/mcp_docker/service.py) · [Modelo persistido](../../nanobot/mcp_docker/contracts.py)
-- [ ] **3.2 · Registrar e ativar em etapas distintas.** Permitir que um servidor adquirido seja
+- [x] **3.2 · Registrar e ativar em etapas distintas.** Permitir que um servidor adquirido seja
   registrado sem tentativa de startup enquanto faltar configuração. Validar os mounts e a
   conectividade antes de publicar suas ferramentas. Distinguir **Aguardando configuração**
   (faltam requisitos), **Pronto** (teste de uso passou), **Desativado** (escolha persistida)
   e **Com problema** (falha de operação ou validação). Manter o status do último teste separado
   da intenção de ativar. A projeção do Plano 20 combina intenção e observação do broker e omite
   credenciais, valores de ambiente e caminhos privados.
-- [ ] **3.3 · Configurar, testar e desativar.** Reusar transições autorizadas do gestor para
+- [x] **3.3 · Configurar, testar e desativar.** Reusar transições autorizadas do gestor para
   aplicar parâmetros tipados, testar e ativar. Ligar a desativação à remoção das ferramentas do
   runtime e ao encerramento do contêiner. Aplicar os prazos por app, com EOF quando previsto,
   SIGTERM e escalonamento limitado. Observar saída durante uma chamada e registrar o resultado
@@ -333,13 +333,39 @@ promoção.
   desativar. Para reativar, testar novamente a configuração aplicável. Para substituir um pin
   oficial, aplicar a composição verificada, com CAS, classificação de mudança e recuperação.
   Manter a preferência pela desativação durante troca de imagem e reinício do gateway.
-- [ ] **3.4 · Isolar a entrega de segredos.** Definir a fronteira entre a configuração local
+- [x] **3.4 · Isolar a entrega de segredos.** Definir a fronteira entre a configuração local
   autenticada do Plano 20 e o gestor que armazena referências. Para valores cadastrados na
   WebUI, implementar uma operação restrita a app e campo permitidos, com destino gerado e
   arquivos privados fora dos mounts do workspace e das tools. Manter o caminho já suportado
   de referenciar um arquivo do operador. O broker deve permitir apenas os binds individuais
   autenticados para os destinos declarados, com validação da raiz e acesso somente leitura
   pelo UID efetivo. Provar acesso pelo app e recusa a app ou sessão sem autorização.
+
+  **Execução — 2026-12-31.** `register_official_set` aceita só a composição
+  `2026-12-31.plan18`. A confirmação ata a revisão e, no schema 2, a instalação.
+  No schema 1 a mesma operação faz o backup da migração e cria a instalação.
+  Um ID com outra origem, ou um contêiner de outro dono, responde conflito e
+  não altera o registro. O registro não chama `install`, `probe` nem `activate`.
+  O broker só cria contêiner na prova ou na ativação, com `--pull=never`.
+  A entrega da composição em entrada protegida do instalador continua no Plano 19.
+
+  A projeção distingue Aguardando configuração, Pronto, Desativado e Com problema.
+  Pronto exige intenção habilitada e teste passado na revisão atual. O último
+  teste fica separado da intenção. A listagem omite valor de segredo e caminho
+  do arquivo privado. Desativar zera as ferramentas, preserva configuração e
+  pin, e grava a parada observada. EOF do Khan precede SIGTERM; SIGKILL não é
+  chamado de gracioso. Reativar sem novo teste é recusado. Troca de pin oficial
+  desativa antes, classifica `image-replacement` e não grava a config se a
+  compensação do broker falhar. Servidor inativo não é retomado no boot do gateway.
+
+  Segredo da WebUI só entra por app e campo declarados, em arquivo `0444` sob
+  `mcp-docker/secrets/<server>/<field>`, fora do workspace. O config guarda a
+  referência, não o valor. Arquivo do operador continua aceito fora dessa raiz.
+  O broker recusa o arquivo gerenciado de outro app e um modo gravável. A rota
+  exige consentimento local elevado; sessão remota recebe 403. O modo `0444` é
+  legível pelo UID do app e também por outros UIDs do host: não houve `chown`
+  para o UID da imagem. A prova desta fase é fixture. As quatro imagens não
+  foram exercitadas pelo gestor; isso permanece na fase 4.
 
 ## Fase 4 — Provar o contrato de cada imagem pelo gestor
 

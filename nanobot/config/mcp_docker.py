@@ -13,11 +13,14 @@ from nanobot.mcp_docker.contracts import (
     DockerServer,
     ManagedAppReference,
     McpDockerConfig,
+    OfficialReleaseRecord,
+    OfficialServerLifecycle,
     TrustedCatalogConfig,
 )
 
 __all__ = [
     "ENV_NAME", "IMAGE_ID", "REDACTED_SECRET", "REPO_DIGEST", "SERVER_ID",
     "DockerEnvValue", "DockerAppMount", "DockerHostConfig", "DockerImageSource", "DockerServer",
-    "ManagedAppReference", "McpDockerConfig", "TrustedCatalogConfig",
+    "ManagedAppReference", "McpDockerConfig", "OfficialReleaseRecord",
+    "OfficialServerLifecycle", "TrustedCatalogConfig",
 ]

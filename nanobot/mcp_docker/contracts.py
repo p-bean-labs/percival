@@ -211,6 +211,49 @@ class DockerServer(Base):
         return value
 
 
+class OfficialReleaseRecord(Base):
+    """Schema-2 binding between an installation and the official composition."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    release_id: str
+    composition_sha256: str
+    installation_id: str
+    bound_revision: int = Field(ge=0)
+    registered_at: str
+
+    @model_validator(mode="after")
+    def check_binding(self) -> OfficialReleaseRecord:
+        if (not SHA256.fullmatch(self.composition_sha256) or
+            not re.fullmatch(r"[0-9a-f-]{36}", self.installation_id) or
+            not re.fullmatch(r"[A-Za-z0-9._-]{1,64}", self.release_id)):
+            raise ValueError("invalid official release binding")
+        return self
+
+
+class OfficialServerLifecycle(Base):
+    """Persisted choice and last test. Observation is not stored here."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    intent: Literal["unset", "enabled", "disabled"] = "unset"
+    last_test: Literal["untested", "passed", "failed"] = "untested"
+    last_test_revision: int | None = Field(default=None, ge=0)
+    problem_code: str | None = None
+    shutdown_observed: bool | None = None
+    shutdown_graceful: bool | None = None
+    shutdown_during_call: bool | None = None
+    shutdown_signal: str | None = None
+
+    @model_validator(mode="after")
+    def check_codes(self) -> OfficialServerLifecycle:
+        if self.problem_code is not None and not re.fullmatch(r"[a-z0-9-]{1,40}", self.problem_code):
+            raise ValueError("invalid official problem code")
+        if self.shutdown_signal is not None and self.shutdown_signal not in {"EOF", "SIGTERM", "SIGKILL"}:
+            raise ValueError("invalid official shutdown signal")
+        return self
+
+
 class McpDockerConfig(Base):
     model_config = ConfigDict(extra="forbid")
 
@@ -222,6 +265,8 @@ class McpDockerConfig(Base):
     installation_id: str | None = None
     trusted_catalogs: dict[str, TrustedCatalogConfig] = Field(default_factory=dict)
     app_releases: dict[str, ManagedAppReference] = Field(default_factory=dict)
+    official_release: OfficialReleaseRecord | None = None
+    official_lifecycle: dict[str, OfficialServerLifecycle] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def check_servers(self) -> McpDockerConfig:
@@ -233,11 +278,16 @@ class McpDockerConfig(Base):
             raise ValueError("app release references must belong to installed servers")
         if self.schema_version == 1 and (
             self.installation_id is not None or self.trusted_catalogs or self.app_releases or
+            self.official_release is not None or self.official_lifecycle or
             any(host.app_mounts for host in self.configurations.values())
         ):
             raise ValueError("catalog features require MCP config schema version 2")
         if self.schema_version == 2 and (self.installation_id is None or not re.fullmatch(r"[0-9a-f-]{36}", self.installation_id)):
             raise ValueError("MCP config schema version 2 requires an installation ID")
+        if set(self.official_lifecycle) - set(self.servers):
+            raise ValueError("official lifecycle must belong to installed servers")
+        if self.official_release is not None and self.official_release.installation_id != self.installation_id:
+            raise ValueError("official release is not bound to this installation")
         if any(key != catalog.catalog_id for key, catalog in self.trusted_catalogs.items()):
             raise ValueError("catalog ID and registry key disagree")
         return self

@@ -277,7 +277,8 @@ _WEBUI_MUTATION_PATHS = {
             "install", "configure", "disable-tool", "enable-tool", "activate",
             "deactivate", "update-image", "restart", "start", "stop", "exclude", "restore",
             "migrate-schema", "register-catalog", "install-catalog", "export-capabilities",
-            "restore-schema-v1",
+            "restore-schema-v1", "register-official-set", "configure-official", "test-official",
+            "store-official-secret",
         )
     },
 }
