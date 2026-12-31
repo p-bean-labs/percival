@@ -66,3 +66,7 @@ Notas de precisão sobre estes arquivos:
 - `phase4-deepresearch-2048.json` registra sete chamadas sintéticas com
   2 GiB e 256 processos. Todas passaram em 49,127 s. Os picos observados
   foram 429 MiB, 27 processos e um worker.
+
+- `phase4-managed-active-stop.json` registra a parada pela API tipada do
+  broker durante pesquisa sintética com worker ativo. A desativação levou
+  0,486 s, com SIGTERM e saída 143. A busca após recriação passou.

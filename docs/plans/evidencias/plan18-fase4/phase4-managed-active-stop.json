@@ -1,0 +1,12 @@
+{
+  "deactivateElapsedS": 0.486,
+  "shutdown": {
+    "duringCall": true,
+    "observed": true,
+    "graceful": true,
+    "signal": "SIGTERM",
+    "exitCode": 143
+  },
+  "callHTTP": 200,
+  "recovery": true
+}

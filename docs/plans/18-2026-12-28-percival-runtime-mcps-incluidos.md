@@ -517,8 +517,9 @@ promoção.
   1. **Deep Research.** A carga sintética serializada coube em 1 GiB.
      Com limite de 2 GiB e 256 processos, as sete chamadas passaram em
      49,127 s, com pico amostrado de 429 MiB, 27 processos e um worker.
-     Falta exercitar os limites de fila e worker sob carga e comprovar a parada gerenciada dentro do prazo durante uma
-     chamada ativa. A parada direta e a coleta após cancelamento já têm prova.
+     O broker atualizado cancela as chamadas em curso antes de desativar.
+     Com worker ativo, SIGTERM encerrou em 0,486 s e a busca após recriação
+     passou. Falta exercitar os limites de fila e worker sob carga.
   2. **Khan Calendar.** O broker passa a usar SIGTERM com 15 s de graça, pois
      o perfil gerenciado não entrega EOF via attach. A API tipada do broker atualizado confirmou
      SIGTERM em 0,309 s, saída 143 e recriação com 12 ferramentas.

@@ -110,6 +110,8 @@ def _admit_mcp_request(server: ManagedServer, payload: dict[str, Any], session: 
         timeout = _MCP_SHORT_REQUEST_TIMEOUT_S
     request = _MCPRequest(time.monotonic() + timeout)
     with _LOCK:
+        if server.deactivating:
+            raise BrokerError("MCP server is deactivating", 409)
         if deduplicated:
             if key in _REQUESTS:
                 raise DuplicateRequestError()
@@ -132,7 +134,29 @@ def _admit_mcp_request(server: ManagedServer, payload: dict[str, Any], session: 
         if acquired:
             server.lock.release()
         with _LOCK:
-            _REQUESTS.pop(key, None)
+            if deduplicated:
+                _REQUESTS.pop(key, None)
+
+
+@contextmanager
+def _manager_lock(server: ManagedServer, *, deactivate: bool):
+    if not deactivate:
+        with server.lock:
+            yield False
+        return
+    with _LOCK:
+        if server.deactivating:
+            raise BrokerError("MCP server is already deactivating", 409)
+        server.deactivating = True
+        pending = [request for key, request in _REQUESTS.items() if key[0] == server.server_id]
+        for request in pending:
+            request.cancelled.set()
+    try:
+        with server.lock:
+            yield bool(pending)
+    finally:
+        with _LOCK:
+            server.deactivating = False
 
 
 class BrokerError(Exception):
@@ -1114,6 +1138,7 @@ class ManagedServer:
         self.prompts_supported = False
         self.lock = threading.RLock()
         self.transport_uncertain = False
+        self.deactivating = False
         self.observation_cache: dict[str, Any] | None = None
         self.observation_cache_at = 0.0
 
@@ -1316,7 +1341,7 @@ def action(op: str, server_id: str, data: dict[str, Any]) -> dict[str, Any]:
                 return {"running": False, "tools": []}
             raise BrokerError("unknown server_id", 404)
     assert server is not None
-    with server.lock:
+    with _manager_lock(server, deactivate=op == "deactivate") as interrupted:
         # Any manager intent can change connectivity/configuration. Invalidate
         # before attempting it, including failed mutations and restarts.
         server.observation_cache = None
@@ -1395,9 +1420,12 @@ def action(op: str, server_id: str, data: dict[str, Any]) -> dict[str, Any]:
             (server.disabled.add if op == "disable-tool" else server.disabled.discard)(tool)
         elif op == "deactivate":
             shutdown = observe_shutdown(server_id)
+            if interrupted:
+                shutdown["duringCall"] = True
             server.active = False
             server.tools = []
             _remove(server_id)
+            server.transport_uncertain = False
             return {"running": False, "tools": [], "shutdown": shutdown}
         elif op == "activate":
             server.active = True
