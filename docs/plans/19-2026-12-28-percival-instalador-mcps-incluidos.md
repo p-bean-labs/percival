@@ -701,7 +701,7 @@ tipadas do gestor dentro do gateway.
   confirmação no passo de migração, antes de alterar o estado. Uma confirmação aplicável pode
   ser reusada na retomada. Sem autorização, preservar a geração anterior.
 
-  **Execução — 2026-12-31 (IaC `f451b26`).** O `manager_driver.py` sela
+  **Execução — 2026-12-31 (IaC `f451b26`, assets `94f2cd8`).** O `manager_driver.py` sela
   `official-set.json`, `receipt.json` e `delivery.json` em diretório `0555`, com
   arquivos `0444`, hashes da composição/recibo, identidade da instalação/Engine/projeto,
   autorização do bootstrap e binds dedicados de dados. O Compose monta essa entrada
