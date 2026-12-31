@@ -620,6 +620,41 @@ promoção.
   ou socket deve aparecer como incompatibilidade acionável.
   [Homologação conjunta](19-2026-12-28-percival-instalador-mcps-incluidos.md#fase-9--homologação-por-sistema)
 
+### Matriz de pré-qualificação — 2026-12-31
+
+| Alvo | Backend | SO e arquitetura observados | Engine (servidor) / Compose / Desktop | Estado da sessão |
+| --- | --- | --- | --- | --- |
+| Linux x86-64 | Engine nativo, contexto `default` | Omarchy 4.6.3, kernel 7.3.10-6-omarchy, x86_64 | 29.10.1 / v5.8.1 / não aplicável | Engine atende ao gate do par. Integração local da Fase 4 disponível. Sessão de host limpo da Fase 9 pendente. |
+| macOS Apple Silicon | Desktop local com VM Linux e emulação amd64 | A medir em host arm64 | A medir, incluindo backend da VM e configuração de emulação | Sessão pendente. |
+| Windows 11 x64 | Desktop local com WSL 2 e containers Linux | A medir em host x64 | A medir pelo daemon do contexto selecionado | Sessão pendente. |
+
+O contexto adicional `desktop-linux` no host Omarchy aponta para um socket ausente e
+o serviço de usuário está inativo. A evidência Linux veio do Engine nativo.
+O perfil candidato usa Engine servidor **29.10.1** pelo gate de distribuição da Fase 2.
+A exigência OCI é `linux/amd64` para gateway, broker, Notes, Khan Calendar, AgentMail
+e Deep Research nos três alvos. Os quatro pins MCP estão na Fase 1. Registrar os
+digests do gateway e do broker, a plataforma observada das seis imagens e os hashes
+do asset e da composição a partir do bundle da sessão. Os builds locais da Fase 4
+sustentam a prova de desenvolvimento. A identidade da candidata depende do bundle
+da Fase 9.
+
+### Casos para a sessão conjunta
+
+| Caso | Fixture e prova a registrar |
+| --- | --- |
+| Contexto e identidade | Capturar versão do servidor e backend, comparar a identidade vista pelo cliente e pelo broker e inspecionar o socket Linux exclusivo do broker. Com Engine incompatível ou socket inacessível, verificar mensagem acionável antes da ativação. |
+| Rede e autorização | Usar token descartável do instalador, provar recusa sem token e prontidão autenticada. Conferir loopback do gateway, ausência de portas MCP publicadas, rede por perfil e limites efetivos dos contêineres. |
+| Compartilhamento | Usar raiz descartável fora do estado protegido. Registrar caminho do cliente, caminho canônico visível ao daemon e mount observado pelo broker. Exercitar ACLs e aliases reais do backend e a recusa de alias apontando para raiz protegida. Confirmar escrita como UID 65532 no Notes e UID 1000 no Khan. |
+| Instalação e configuração | Escrever nota e evento sintéticos e ler pelo gestor. Partir de AgentMail e Deep Research pendentes, aplicar a configuração do Plano 20, verificar arquivos privados em leitura para UID 1000 e executar leitura do AgentMail e busca rápida do Deep Research. Usar os cenários sintéticos da Fase 4. |
+| Reinício e reexecução | Desativar um MCP, reiniciar o Desktop e reexecutar o mesmo asset. Reler nota e evento e confirmar a intenção dos MCPs ativos e a desativação preservada. No Linux, aplicar o mesmo caso ao Engine nativo. |
+
+Vincular cada resultado à ficha canônica da IaC na rodada correspondente da Fase 9.
+A qualificação Desktop permanece pendente até haver evidência em macOS Apple Silicon
+e Windows 11 x64 com os respectivos assets da candidata e o fluxo do Plano 20.
+
+[Evidência local da Fase 4](evidencias/plan18-fase4/README.md) ·
+[Ficha da IaC](../../../positronic-bean-IaC/docs/plans/02-percival-instalacao-maquina-usuario.md#aceite-e-registro-por-release)
+
 ## Aceite do plano
 
 - [x] A conferência inicial registra a execução e o alinhamento dos quatro planos individuais,

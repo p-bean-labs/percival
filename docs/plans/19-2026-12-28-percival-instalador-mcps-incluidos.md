@@ -27,7 +27,8 @@ mesma rodada de homologação de cada sistema. Suporte é registrado por perfil 
 Para os ensaios de migração e recuperação, reutilizar os casos de persistência
 de Notes e Khan após recriação, recuperação do AgentMail via backup no schema 2
 e timeout e cancelamento do Deep Research. A integração local por
-digest está concluída na Fase 4 do Plano 18. A qualificação Desktop usa a Fase 5.
+digest está concluída na Fase 4 do Plano 18. A Fase 5 reúne a matriz preliminar e os casos de runtime para a sessão conjunta.
+[Matriz da Fase 5](18-2026-12-28-percival-runtime-mcps-incluidos.md#matriz-de-pré-qualificação--2026-12-31).
 [Evidências do gestor](evidencias/plan18-fase4/README.md).
 
 ## Fase 1 — Bundle e aquisição
