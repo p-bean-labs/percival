@@ -1,0 +1,132 @@
+{
+  "attempt0": {
+    "keyKind": "am-prefixed",
+    "outcome": {
+      "ok": false,
+      "error": "BrokerUnavailableError: broker rejected probe (HTTP 503): MCP server closed transport",
+      "elapsedS": 2.583,
+      "mailGetStatus": {
+        "ok": false,
+        "isError": false,
+        "elapsedS": 0.001,
+        "keyInMessage": false,
+        "preview": ""
+      },
+      "deactivate": true
+    },
+    "logsCapturedChars": 265,
+    "keyAppearsInLogs": false,
+    "logsPreviewRedacted": "Api-Version: 1.57\nContent-Type: application/json\nDocker-Experimental: false\nOstype: linux\nServer: Docker/29.10.1 (linux)\nDate: Thu, 31 Dec 2026 17:15:11 GMT\nContent-Length: 72\nConnection: close\n{\"message\":\"No such container: percival-mcp-pblabs-percival-agentmail\"}",
+    "lifecycle": {
+      "serverId": "pblabs-percival-agentmail",
+      "status": "disabled",
+      "label": "Desativado",
+      "intent": "disabled",
+      "lastTest": "failed",
+      "lastTestRevision": 19,
+      "needsRetest": false,
+      "missing": [],
+      "problemCode": null,
+      "observationUnavailable": false,
+      "shutdown": {
+        "observed": false,
+        "graceful": false,
+        "duringCall": false,
+        "signal": null
+      }
+    }
+  },
+  "attempt1": {
+    "keyKind": "non-am",
+    "outcome": {
+      "ok": false,
+      "error": "BrokerUnavailableError: broker rejected probe (HTTP 503): MCP server closed transport",
+      "elapsedS": 2.19,
+      "mailGetStatus": {
+        "ok": false,
+        "isError": false,
+        "elapsedS": 0.001,
+        "keyInMessage": false,
+        "preview": ""
+      },
+      "deactivate": true
+    },
+    "logsCapturedChars": 265,
+    "keyAppearsInLogs": false,
+    "logsPreviewRedacted": "Api-Version: 1.57\nContent-Type: application/json\nDocker-Experimental: false\nOstype: linux\nServer: Docker/29.10.1 (linux)\nDate: Thu, 31 Dec 2026 17:15:16 GMT\nContent-Length: 72\nConnection: close\n{\"message\":\"No such container: percival-mcp-pblabs-percival-agentmail\"}",
+    "lifecycle": {
+      "serverId": "pblabs-percival-agentmail",
+      "status": "disabled",
+      "label": "Desativado",
+      "intent": "disabled",
+      "lastTest": "failed",
+      "lastTestRevision": 23,
+      "needsRetest": false,
+      "missing": [],
+      "problemCode": null,
+      "observationUnavailable": false,
+      "shutdown": {
+        "observed": false,
+        "graceful": false,
+        "duringCall": false,
+        "signal": null
+      }
+    }
+  },
+  "am-prefixed": {
+    "outcome": {
+      "ok": false,
+      "error": "BrokerUnavailableError: broker rejected probe (HTTP 503): MCP server closed transport",
+      "elapsedS": 2.307
+    },
+    "logsChars": 608,
+    "keyAppearsInLogs": false,
+    "logs": "55\nM2026-12-31 17:15:56,980 - percival_agentmail_mcp - INFO - Starting server...\n\n68\n`2026-12-31 17:15:56,986 - percival_agentmail_mcp.config - INFO - Loaded AgentMail configuration\n\n64\n\\2026-12-31 17:15:57,006 - percival_agentmail_mcp - INFO - Initializing AgentMail MCP server\n\n65\n]2026-12-31 17:15:57,024 - percival_agentmail_mcp - INFO - Termination signal handlers active\n\n6c\nd2026-12-31 17:15:57,397 - percival_agentmail_mcp - ERROR - AgentMail health check failed (HTTP 403)\n\n7e\nv2026-12-31 17:15:57,399 - percival_agentmail_mcp - ERROR - AgentMail MCP server stopped unexpectedly (ExceptionGroup)\n\n0\n",
+    "lifecycle": {
+      "serverId": "pblabs-percival-agentmail",
+      "status": "disabled",
+      "label": "Desativado",
+      "intent": "disabled",
+      "lastTest": "failed",
+      "lastTestRevision": 27,
+      "needsRetest": false,
+      "missing": [],
+      "problemCode": null,
+      "observationUnavailable": false,
+      "shutdown": {
+        "observed": false,
+        "graceful": false,
+        "duringCall": false,
+        "signal": null
+      }
+    }
+  },
+  "non-am": {
+    "outcome": {
+      "ok": false,
+      "error": "BrokerUnavailableError: broker rejected probe (HTTP 503): MCP server closed transport",
+      "elapsedS": 2.049
+    },
+    "logsChars": 608,
+    "keyAppearsInLogs": false,
+    "logs": "55\nM2026-12-31 17:16:00,250 - percival_agentmail_mcp - INFO - Starting server...\n\n68\n`2026-12-31 17:16:00,259 - percival_agentmail_mcp.config - INFO - Loaded AgentMail configuration\n\n64\n\\2026-12-31 17:16:00,279 - percival_agentmail_mcp - INFO - Initializing AgentMail MCP server\n\n65\n]2026-12-31 17:16:00,294 - percival_agentmail_mcp - INFO - Termination signal handlers active\n\n6c\nd2026-12-31 17:16:00,443 - percival_agentmail_mcp - ERROR - AgentMail health check failed (HTTP 403)\n\n7e\nv2026-12-31 17:16:00,446 - percival_agentmail_mcp - ERROR - AgentMail MCP server stopped unexpectedly (ExceptionGroup)\n\n0\n",
+    "lifecycle": {
+      "serverId": "pblabs-percival-agentmail",
+      "status": "disabled",
+      "label": "Desativado",
+      "intent": "disabled",
+      "lastTest": "failed",
+      "lastTestRevision": 31,
+      "needsRetest": false,
+      "missing": [],
+      "problemCode": null,
+      "observationUnavailable": false,
+      "shutdown": {
+        "observed": false,
+        "graceful": false,
+        "duringCall": false,
+        "signal": null
+      }
+    }
+  }
+}

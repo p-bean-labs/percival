@@ -430,6 +430,7 @@ def test_deep_research_accepts_only_declared_endpoint_and_retriever(tmp_path: Pa
             "INFERENCE_BASE_URL": "http://172.17.0.2:8765/v1",
             "RETRIEVER": "searx",
             "SEARX_URL": "http://172.17.0.2:8765",
+            "PERCIVAL_RESEARCH_TIMEOUT_S": "12",
         },
     )
     assert configured["server"] == server_id
@@ -437,6 +438,7 @@ def test_deep_research_accepts_only_declared_endpoint_and_retriever(tmp_path: Pa
     assert host.env["INFERENCE_BASE_URL"].value == "http://172.17.0.2:8765/v1"
     assert host.env["RETRIEVER"].value == "searx"
     assert host.env["SEARX_URL"].value == "http://172.17.0.2:8765"
+    assert host.env["PERCIVAL_RESEARCH_TIMEOUT_S"].value == "12"
     # The declared default stays in place; the endpoint is optional.
     assert host.env["INFERENCE_LLM"].value == "openai:gpt-4o-mini"
     assert host.network == "bridge"

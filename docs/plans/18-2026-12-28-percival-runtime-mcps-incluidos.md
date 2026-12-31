@@ -1,6 +1,6 @@
 # Percival 18 — Preparar o runtime e as imagens dos MCPs incluídos
 
-**Data** 2026-12-28 · **Revisão** 2026-12-31 · **Estado** fases 1–3 no checkout; integração das imagens ainda não exercitada · **Primeiro alvo** Linux x86-64
+**Data** 2026-12-28 · **Revisão** 2026-12-31 · **Estado** fases 1–3 no checkout; fase 4 em andamento (parcial) · **Primeiro alvo** Linux x86-64
 
 Preparar Notes, Khan Calendar, AgentMail e Deep Research para a instalação padrão do Percival.
 O gestor nativo registra os quatro servidores. Notes e Khan iniciam com dados locais novos.
@@ -402,6 +402,169 @@ promoção.
   observações de lifecycle por digest e perfil para futura reconciliação com as fichas e o
   índice. Entregar ao Plano 19 as evidências de integração e os casos aplicáveis de
   migração, atualização e recuperação.
+
+  **Progresso parcial — 2026-12-31 (pausa para registro).** A fase 4 continua
+  aberta. As evidências coletadas até aqui estão em
+  [plan18-fase4](evidencias/plan18-fase4/). Nenhuma imagem foi publicada e nada
+  foi enviado a remoto.
+
+  *O que já foi implementado e corrigido no código:*
+
+  - `f09ee422` — `initialize` usa o orçamento da app e não o prazo curto do
+    método que vem depois; cada fase mede o próprio prazo. O cliente HTTP do
+    broker dimensiona o prazo por operação (`probe`/`activate` do AgentMail:
+    300 s; `verify-local`: 90 s). O wrapper de 180 s passa a valer para o id
+    oficial `pblabs-percival-deep-research` (antes só valia para `deep-research`).
+    O segredo gerenciado sai da raiz de estado para uma raiz própria
+    (`PERCIVAL_MANAGED_SECRET_ROOT`), porque o broker trata a raiz de estado como
+    caminho protegido e recusa app mount que a reabra. Diretórios do segredo em
+    `0710` com o grupo `PERCIVAL_BROKER_TOKEN_GID` para o broker inspecionar o
+    arquivo `0444`. Khan usa as variáveis que a imagem lê de fato
+    (`KHAN_DEFAULT_CALENDAR` no lugar de `KHAN_CALENDAR`, mais
+    `KHAN_ENABLE_LOCK=true`); orçamento de EOF do Khan em 15 s. Defaults
+    declarados em `plain_env` passam a valer também para apps sem bind de dados.
+    Env opcionais do Deep Research para a prova sintética. O
+    `Dockerfile.mcp-broker` passou a copiar `official_set.py` (faltava; a imagem do
+    broker do HEAD da fase 3 não importaria).
+  - `213ddafc` — `verify-local`/`image_reference` aceitam o RepoDigest do Docker
+    Hub sem `docker.io/` (o Engine grava `pbeanlabs/…@sha256:…`, o pin oficial usa
+    `docker.io/…`).
+  - `2bb0e819` — o `_spawn` rejeitava todo bind quando `mounts` era `[]`, inclusive
+    os `app_mounts` declarados: nenhum servidor com `/vault`, `/data` ou segredo
+    subia (`minimum host access has unexpected binds`). Corrigido por
+    `_assert_app_mounts`: só binds declarados com origem, destino e leitura exatos,
+    e todo `app_mount` declarado presente.
+  - `c5741602` revertido em `d9f21ad7` — tentativa de criar contêineres com
+    `--attach stdin` (ver dificuldades abaixo). O broker usado nas provas abaixo é
+    `percival-mcp-broker:plan18-fase4` a partir de `d9f21ad7` (ID
+    `sha256:49c3e56e…`). `tests/mcp_docker` passou com 202 testes antes do revert e
+    202 depois dele, com os fixtures alinhados.
+  - Sem commit até esta pausa: `PERCIVAL_RESEARCH_TIMEOUT_S` nas envs opcionais do
+    Deep Research (para reproduzir o timeout de worker da ficha sem esperar 90 s).
+
+  *O que já foi provado pelo gestor (Engine 29.10.1, broker em `d9f21ad7`):*
+
+  - Registro oficial (`2026-12-31.plan18`): os quatro IDs registrados em Aguardando
+    configuração, sem contêiner e com o `missing` correto. `test_official` sem
+    configuração é recusado sem criar contêiner.
+  - **Notes** (`ed0e0ff2…`, `0.1.5`): perfil efetivo `65532:65532`, único bind
+    `/vault` gravável, rede `none`, `ReadonlyRootfs`, tmpfs `/tmp` de 64 MiB, 256
+    pids, sem credenciais, 12 tools. `notes_get_status` 0,042 s; nota sintética
+    gravada e lida; persistência após recriação e reativação; SIGKILL na janela de
+    escrita deixou a vizinha íntegra e nenhum arquivo parcial (nas 3 tentativas a
+    chamada recebeu 409 antes de concluir); `restart` recuperou e a nota continuou
+    legível. SIGINT não encerrou o processo em 2 s; a parada pelo gestor usou
+    SIGTERM (0,34 s, observada como graciosa). `activate` sem novo teste depois de
+    desativar é recusado; retestar e publicar volta para Pronto. Uso em repouso:
+    ~51 MiB, 4 tarefas.
+  - **Khan** (`7c6c9084…`, `0.4.4`): perfil `1000:1000`, único bind `/data`
+    gravável, rede `none`, `KHAN_WORKSPACE_DIR=/data`, lock habilitado, calendário
+    `nanobot`, fuso `America/Sao_Paulo` (confirmado por `khan_get_status` em
+    0,044 s), 12 tools. Evento sintético criado, persistido após desativação e
+    recriação. Após SIGKILL no meio de uma criação, o relato mostrou o evento
+    anterior uma vez e o evento interrompido zero vezes. `restart` recuperou o
+    contêiner (2,1 s). **O EOF não foi entregue:** as paradas terminaram por
+    SIGTERM depois de esperar o orçamento de 15 s (desativar: 15,4 s).
+  - **AgentMail** (`addc49e7…`, `0.5.1`; pull anônimo feito nesta sessão): perfil
+    `1000:1000`, rede `bridge`, 32 tools e apenas os dois binds de segredo
+    somente leitura nos destinos declarados. Segredos entregues pelo gestor em
+    arquivos `0444` sob diretórios `0710` com o grupo do broker; config guarda só a
+    referência e a listagem não expõe valor nem caminho. Leitura real no provedor
+    (caixa Positronic existente, reutilizada do contêiner Percival em produção, sem
+    envio): `mail_get_status` online e API alcançável (`api_latency_ms` 421), e
+    `mail_get_inbox_info` com sucesso. Chave inválida: health check HTTP 403 nos
+    logs, chave ausente dos logs, gestor recebe `503 MCP server closed transport`
+    (falha sanitizada, o servidor não sobe). Bind apontando para arquivo de segredo
+    de outro app é recusado pelo broker (`secret bind rejected`), sem contêiner.
+    Restaurar o segredo original pelo gestor voltou para Pronto. Parada por SIGTERM
+    levou 2,5–2,6 s (reserva de 10 s comporta).
+  - **Khan — recuperação após interrupção de reteste:** depois do `restart` o Khan
+    ficou em Aguardando configuração (`needsRetest=true`, `intent=enabled`), porque
+    a revisão mudou e invalidou o último teste. Como `test_official` recusa retestar
+    enquanto o servidor está ativo, o caminho funcionou foi `deactivate` (15,4 s)
+    seguido de `test_official` com publicação (2,14 s), que devolveu o Khan para
+    Pronto (bloco `khanRecovery` da evidência do AgentMail).
+  - **Deep Research funcional** (`a5bc2bcb…`, `3.1.2`): provado com serviços
+    sintéticos (SearX + fontes HTML + OpenAI-compatível em contêiner descartável na
+    bridge padrão) e chave sintética, com `INFERENCE_LLM=openai:fixture`,
+    `INFERENCE_BASE_URL`, `RETRIEVER=searx` e `SEARX_URL` configurados pelo gestor.
+    Passou sob o teto padrão de **1024 MiB e 256 processos**: 5 tools, template
+    `research://{topic}`, 4 prompts; `research_quick_search` 0,052 s com envelope;
+    `research_deep` 7,7 s (fixture); fontes 0,041 s e contexto 0,042 s com
+    `[SECURITY WARNING:…]`; `research_write_report` 7,6 s com relatório em
+    Markdown como texto; `resources/read` ok. Controles efetivos: `1000:1000`,
+    raiz somente leitura, bridge, tmpfs 64 MiB, e **apenas o bind do segredo** em
+    `/app/.secrets/inference_api_key` (nenhum `/app/logs` ou `/app/reports`).
+    Uso após as chamadas: 208,9 MiB e 16 tarefas.
+
+  *O que falta fazer:*
+
+  1. **Dimensionamento do Deep Research pelo gestor** (caixa própria da fase
+     segue desmarcada): um script de medição chegou a ser executado, mas o
+     processo morreu no limite de 10 minutos da ferramenta de execução antes de
+     gravar os resultados. Refazer em partes menores: carga integrada concorrente
+     sob tetos de 2 GiB/256 pids, serialização das chamadas pelo lock do broker,
+     fila + worker dentro de 150 s do broker, 180 s do wrapper e 190 s da leitura
+     HTTP, timeout de worker (12 s, como na ficha) e cancelamento com coleta do
+     worker e chamada seguinte, e SIGTERM durante chamada ativa (orçamento de 10 s
+     da origem e de 15 s do broker). Concluir a reconciliação do teto de 1 GiB.
+  2. **EOF-first do Khan:** decidir o contrato gerenciado à luz do que se mediu
+     (ver dificuldades). Hoje o comportamento real é SIGTERM após 15 s de espera,
+     com `graceful=true` pelo SIGTERM. Precisa reconciliar com a ficha e o índice.
+  3. **Ensaios complementares pedidos:** AgentMail com provedor sem resposta
+     (92,53 s na origem) não foi reproduzido — exigiria bloquear o acesso ao provedor
+     sem tocar no resto. Retorno à revisão anterior de pin (o perfil usa
+     `restore_backup`, hoje só para backups de `update-image`/`exclude`; provado
+     apenas o retorno do segredo). Fechar evidência por digest e perfil e a entrega
+     formal ao Plano 19 (migração, atualização e recuperação).
+  4. **Aceite do plano além da fase 4:** smoke de leitura do Notes pelo loop de
+     prompts do agente (não feito; exigiria gateway completo com provider de
+     modelo). O aceite de Desktop continua na fase 5.
+
+  *Dificuldades e achados (para quem retomar):*
+
+  - **Credenciais do Docker Desktop:** `docker pull`/`docker build` com a config
+    padrão travam no helper `desktop`, que falha com `gpg: public key decryption
+    failed: Timeout`. Para builds e pulls anônimos usei `DOCKER_CONFIG=/tmp/docker-anon`
+    contendo `{}`.
+  - **Broker escuta só em loopback:** publicar a porta no contêiner de gateway não
+    entrega conexões externas a ele (`Connection: reset`). A solução foi rodar o
+    driver no mesmo namespace de rede do gateway (`--network container:…`), com o
+    Python do host montado. `ready()` exige inspecionar um contêiner de gateway com
+    bind de estado exato.
+  - **GIDs e permissões no host (sem sudo):** não há `groupadd` sem senha, então a
+    prova local usou o GID 966 (grupo `docker`, do qual bill é membro) como grupo do
+    token e das pastas de segredo. Funciona para o broker (`--group-add 966`), mas
+    **não é um grupo dedicado**: qualquer processo do grupo `docker` acessa. Na
+    instalação real o instalador precisa provisionar GID dedicado. O vault do Notes
+    (`0700`, dono `65532`) não é legível por `bill`; foi inspecionado por um
+    contêiner auxiliar root.
+  - **Rede `bridge` até o host:** contêineres na bridge padrão não alcançaram um
+    servidor HTTP em `172.17.0.1` (timeout) neste host. A fixture sintética
+    precisou rodar em contêiner na própria bridge padrão (IP dinâmico; a bridge
+    padrão não aceita IP fixo). A fixture usada está em `/tmp/plan18-fase4/fixture.py`
+    (fora do repositório; recriar se for refazer).
+  - **EOF por `docker attach` não chega ao processo com o spawn atual:** o broker
+    cria contêineres com `-i`, que dá `OpenStdin=true` mas `AttachStdin=false`. Com
+    `AttachStdin=false`, o `docker attach` só acompanha stdout/stderr e **não lê o
+    stdin local**: provado com contêineres de teste onde nem fechar o pipe do
+    cliente, nem pty, nem fechar a conexão via API de attach entregou EOF (`cat`
+    continuava vivo). `docker run -i` e `docker exec -i` entregam EOF normalmente.
+    Com `--attach stdin` (`AttachStdin=true`), o EOF passou a ser entregue e o
+    processo saiu com código 0 — mas todo `attach` do broker passa a anexar stdin, e
+    quando o attach da chamada termina o servidor recebe EOF e morre
+    (`MCP server closed transport` no probe). Por isso a mudança foi revertida.
+    Corrigir isso de verdade exige o broker manter um canal de stdin próprio por
+    contêiner ou usar outro mecanismo de parada graciosa.
+  - **Limites do broker e do gestor encontrados em runtime:** corpo HTTP do
+    broker limitado a 64 KiB (`invalid payload size` numa escrita de nota grande —
+    usar notas menores nas provas). Reiniciar um servidor oficial pelo gestor
+    incrementa a revisão, invalida `last_test_revision` e derruba a projeção para
+    Aguardando configuração (`needsRetest=true`) mesmo com intenção habilitada; e
+    `test_official` exige `active=false` (desativar antes). Depois de `deactivate`,
+    `activate` sem novo teste é recusado. A leitura de `mail_get_status` com chave
+    inválida não deixa o AgentMail vivo: o health check no startup derruba o
+    servidor antes de o probe concluir.
 
 ## Fase 5 — Qualificar o runtime em Docker Desktop
 

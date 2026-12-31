@@ -149,7 +149,9 @@ DEEP_RESEARCH = OfficialServer(
     # The endpoint and the retriever are optional: the image defaults to the
     # public OpenAI endpoint and DuckDuckGo. A gateway or an isolated synthetic
     # service declares them here instead of widening the profile elsewhere.
-    optional_env=("INFERENCE_BASE_URL", "RETRIEVER", "SEARX_URL"),
+    optional_env=(
+        "INFERENCE_BASE_URL", "RETRIEVER", "SEARX_URL", "PERCIVAL_RESEARCH_TIMEOUT_S",
+    ),
 )
 
 OFFICIAL_SERVERS: dict[str, OfficialServer] = {

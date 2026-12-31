@@ -1,0 +1,569 @@
+{
+  "beforeConfigure": {
+    "lifecycle": {
+      "serverId": "pblabs-percival-agentmail",
+      "status": "awaiting-configuration",
+      "label": "Aguardando configuração",
+      "intent": "unset",
+      "lastTest": "untested",
+      "lastTestRevision": null,
+      "needsRetest": false,
+      "missing": [
+        "agentmail-api-key",
+        "agentmail-inbox-id"
+      ],
+      "problemCode": null,
+      "observationUnavailable": false
+    },
+    "containerPresent": false
+  },
+  "configureWithoutSecrets": {
+    "ok": true,
+    "result": {
+      "revision": 19,
+      "server": "pblabs-percival-agentmail",
+      "state": "installed"
+    },
+    "elapsedS": 0.017,
+    "label": "configure (no secrets)"
+  },
+  "afterConfigureWithoutSecrets": {
+    "lifecycle": {
+      "serverId": "pblabs-percival-agentmail",
+      "status": "awaiting-configuration",
+      "label": "Aguardando configuração",
+      "intent": "unset",
+      "lastTest": "untested",
+      "lastTestRevision": null,
+      "needsRetest": false,
+      "missing": [
+        "agentmail-api-key",
+        "agentmail-inbox-id"
+      ],
+      "problemCode": null,
+      "observationUnavailable": false
+    },
+    "containerPresent": false
+  },
+  "testWithoutSecrets": {
+    "ok": false,
+    "error": "DomainError: official server is still awaiting configuration",
+    "elapsedS": 0.003,
+    "label": "test_official",
+    "containerPresentAfter": false,
+    "lifecycle": {
+      "serverId": "pblabs-percival-agentmail",
+      "status": "awaiting-configuration",
+      "label": "Aguardando configuração",
+      "intent": "unset",
+      "lastTest": "untested",
+      "lastTestRevision": null,
+      "needsRetest": false,
+      "missing": [
+        "agentmail-api-key",
+        "agentmail-inbox-id"
+      ],
+      "problemCode": null,
+      "observationUnavailable": false
+    }
+  },
+  "secretsPresent": {
+    "apiKey": true,
+    "inboxId": true
+  },
+  "storeApiKey": {
+    "ok": true,
+    "result": {
+      "revision": 20,
+      "server": "pblabs-percival-agentmail",
+      "field": "agentmail_api_key"
+    },
+    "elapsedS": 0.026,
+    "label": "store_official_secret api_key"
+  },
+  "storeInboxId": {
+    "ok": true,
+    "result": {
+      "revision": 21,
+      "server": "pblabs-percival-agentmail",
+      "field": "agentmail_inbox_id"
+    },
+    "elapsedS": 0.013,
+    "label": "store_official_secret inbox_id"
+  },
+  "managedFiles": {
+    "dirMode": "0o710",
+    "dirGid": 966,
+    "files": [
+      "agentmail_api_key",
+      "agentmail_inbox_id"
+    ],
+    "modes": {
+      "agentmail_api_key": "0o444",
+      "agentmail_inbox_id": "0o444"
+    }
+  },
+  "afterSecretsLifecycle": {
+    "serverId": "pblabs-percival-agentmail",
+    "status": "awaiting-configuration",
+    "label": "Aguardando configuração",
+    "intent": "unset",
+    "lastTest": "untested",
+    "lastTestRevision": null,
+    "needsRetest": false,
+    "missing": [],
+    "problemCode": null,
+    "observationUnavailable": false
+  },
+  "redaction": {
+    "secretInList": false,
+    "managedPathInList": false
+  },
+  "testWithSecrets": {
+    "ok": true,
+    "result": {
+      "revision": 22,
+      "server": "pblabs-percival-agentmail",
+      "state": "installed",
+      "published": false,
+      "lastTest": "passed"
+    },
+    "elapsedS": 4.741,
+    "label": "test_official (real provider)"
+  },
+  "afterTestWithoutPublish": {
+    "containerPresent": false,
+    "lifecycle": {
+      "serverId": "pblabs-percival-agentmail",
+      "status": "awaiting-configuration",
+      "label": "Aguardando configuração",
+      "intent": "unset",
+      "lastTest": "passed",
+      "lastTestRevision": 5,
+      "needsRetest": false,
+      "missing": [],
+      "problemCode": null,
+      "observationUnavailable": false
+    }
+  },
+  "publish": {
+    "ok": true,
+    "result": {
+      "revision": 23,
+      "server": "pblabs-percival-agentmail",
+      "state": "running",
+      "published": true,
+      "lastTest": "passed"
+    },
+    "elapsedS": 2.131,
+    "label": "test_official publish (real provider)"
+  },
+  "lifecycleAfterPublish": {
+    "serverId": "pblabs-percival-agentmail",
+    "status": "ready",
+    "label": "Pronto",
+    "intent": "enabled",
+    "lastTest": "passed",
+    "lastTestRevision": 6,
+    "needsRetest": false,
+    "missing": [],
+    "problemCode": null,
+    "observationUnavailable": false
+  },
+  "effectiveControls": {
+    "id": "cdc7f22182a1",
+    "imageId": "sha256:addc49e7fd7b7e00937f7cccd49af2fa4d98aaa868337b8b1409b93b3d65c934",
+    "name": "/percival-mcp-pblabs-percival-agentmail",
+    "state": "running",
+    "user": "1000:1000",
+    "envKeys": [
+      "AGENTMAIL_API_KEY_FILE",
+      "AGENTMAIL_INBOX_ID_FILE",
+      "AGENTMAIL_MAX_RESULTS",
+      "AGENTMAIL_TIMEOUT",
+      "HOME",
+      "PATH",
+      "PYTHONDONTWRITEBYTECODE",
+      "PYTHONFAULTHANDLER",
+      "PYTHONUNBUFFERED"
+    ],
+    "labels": {
+      "percival.mcp-docker.managed-by": "percival-broker",
+      "percival.mcp-docker.owner": "percival",
+      "percival.mcp-docker.server-id": "pblabs-percival-agentmail"
+    },
+    "openStdin": true,
+    "tty": false,
+    "healthcheck": null,
+    "exposedPorts": [],
+    "readOnlyRootfs": true,
+    "networkMode": "bridge",
+    "capDrop": [
+      "ALL"
+    ],
+    "capAdd": null,
+    "securityOpt": [
+      "no-new-privileges"
+    ],
+    "init": true,
+    "memory": 1073741824,
+    "memorySwap": 1073741824,
+    "pidsLimit": 256,
+    "nanoCpus": 0,
+    "portBindings": {},
+    "tmpfs": {
+      "/tmp": "rw,noexec,nosuid,nodev,size=64m"
+    },
+    "binds": [
+      {
+        "source": "/home/bill/plan18-fase4-secrets/pblabs-percival-agentmail/agentmail_api_key",
+        "destination": "/app/.secrets/agentmail_api_key",
+        "mode": "",
+        "rw": false,
+        "type": "bind"
+      },
+      {
+        "source": "/home/bill/plan18-fase4-secrets/pblabs-percival-agentmail/agentmail_inbox_id",
+        "destination": "/app/.secrets/agentmail_inbox_id",
+        "mode": "",
+        "rw": false,
+        "type": "bind"
+      }
+    ]
+  },
+  "toolsList": {
+    "ok": true,
+    "elapsedS": 0.053,
+    "count": 32,
+    "names": [
+      "mail_create_calendar_event",
+      "mail_create_draft",
+      "mail_delete_calendar_event",
+      "mail_delete_message",
+      "mail_delete_thread",
+      "mail_forward_message",
+      "mail_get_attachment",
+      "mail_get_calendar",
+      "mail_get_calendar_event",
+      "mail_get_draft",
+      "mail_get_inbox_info",
+      "mail_get_status",
+      "mail_get_thread",
+      "mail_get_version",
+      "mail_list_calendar_agenda",
+      "mail_list_calendar_events",
+      "mail_list_drafts",
+      "mail_list_inbox_events",
+      "mail_list_messages",
+      "mail_list_threads",
+      "mail_mark_thread_read",
+      "mail_read_message",
+      "mail_reply_all_message",
+      "mail_reply_to_message",
+      "mail_respond_to_calendar_event",
+      "mail_send_draft",
+      "mail_send_email",
+      "mail_update_calendar_event",
+      "mail_update_draft",
+      "mail_update_inbox",
+      "mail_update_message",
+      "mail_update_thread"
+    ]
+  },
+  "mail_get_status_real": {
+    "ok": true,
+    "isError": false,
+    "elapsedS": 0.468,
+    "mentionsOnlineOrStatus": true,
+    "textPreview": "{\n  \"status\": \"online\",\n  \"service\": \"Percival AgentMail MCP Server\",\n  \"api_reachable\": true,\n  \"api_latency_ms\": 421,\n  \"api_error\": null\n}"
+  },
+  "mail_get_inbox_info_real": {
+    "ok": true,
+    "isError": false,
+    "elapsedS": 0.227,
+    "bytes": 158
+  },
+  "stats": {
+    "memoryMiB": 48.7,
+    "pids": 4
+  },
+  "deactivate": {
+    "ok": true,
+    "result": {
+      "revision": 24,
+      "server": "pblabs-percival-agentmail",
+      "state": "configured-disabled",
+      "backup": null
+    },
+    "elapsedS": 2.59,
+    "label": "deactivate"
+  },
+  "afterDeactivate": {
+    "containerPresent": false,
+    "lifecycle": {
+      "serverId": "pblabs-percival-agentmail",
+      "status": "disabled",
+      "label": "Desativado",
+      "intent": "disabled",
+      "lastTest": "passed",
+      "lastTestRevision": 6,
+      "needsRetest": true,
+      "missing": [],
+      "problemCode": null,
+      "observationUnavailable": false,
+      "shutdown": {
+        "observed": true,
+        "graceful": true,
+        "duringCall": false,
+        "signal": "SIGTERM"
+      }
+    }
+  },
+  "storeInvalidKey": {
+    "ok": true,
+    "result": {
+      "revision": 25,
+      "server": "pblabs-percival-agentmail",
+      "field": "agentmail_api_key"
+    },
+    "elapsedS": 0.018,
+    "label": "store_official_secret (synthetic invalid)"
+  },
+  "testWithInvalidKey": {
+    "ok": false,
+    "error": "BrokerUnavailableError: broker rejected probe (HTTP 503): MCP server closed transport",
+    "elapsedS": 2.066,
+    "label": "test_official with invalid key"
+  },
+  "lifecycleAfterInvalidTest": {
+    "serverId": "pblabs-percival-agentmail",
+    "status": "disabled",
+    "label": "Desativado",
+    "intent": "disabled",
+    "lastTest": "failed",
+    "lastTestRevision": 9,
+    "needsRetest": false,
+    "missing": [],
+    "problemCode": null,
+    "observationUnavailable": false,
+    "shutdown": {
+      "observed": true,
+      "graceful": true,
+      "duringCall": false,
+      "signal": "SIGTERM"
+    }
+  },
+  "publishInvalidKey": {
+    "ok": false,
+    "error": "BrokerUnavailableError: broker rejected probe (HTTP 503): MCP server closed transport",
+    "elapsedS": 2.073,
+    "label": "test_official publish with invalid key"
+  },
+  "foreignManagedSecretFile": {
+    "ok": true,
+    "result": {
+      "revision": 28,
+      "server": "pblabs-percival-agentmail",
+      "state": "installed"
+    },
+    "elapsedS": 0.01,
+    "label": "configure with another app's managed secret path"
+  },
+  "testForeignManagedSecret": {
+    "ok": false,
+    "error": "BrokerRejectedError: broker rejected probe (HTTP 400): secret bind rejected",
+    "elapsedS": 0.344,
+    "label": "test_official with foreign managed secret"
+  },
+  "containerAfterForeignSecret": false,
+  "restoreOriginalSecret": {
+    "ok": true,
+    "result": {
+      "revision": 30,
+      "server": "pblabs-percival-agentmail",
+      "field": "agentmail_api_key"
+    },
+    "elapsedS": 0.015,
+    "label": "store_official_secret original"
+  },
+  "retestAfterRestore": {
+    "ok": true,
+    "result": {
+      "revision": 31,
+      "server": "pblabs-percival-agentmail",
+      "state": "installed",
+      "published": false,
+      "lastTest": "passed"
+    },
+    "elapsedS": 4.55,
+    "label": "test_official after restore"
+  },
+  "publishAfterRestore": {
+    "ok": true,
+    "result": {
+      "revision": 32,
+      "server": "pblabs-percival-agentmail",
+      "state": "running",
+      "published": true,
+      "lastTest": "passed"
+    },
+    "elapsedS": 2.354,
+    "label": "test_official publish after restore"
+  },
+  "finalLifecycle": {
+    "serverId": "pblabs-percival-agentmail",
+    "status": "ready",
+    "label": "Pronto",
+    "intent": "enabled",
+    "lastTest": "passed",
+    "lastTestRevision": 15,
+    "needsRetest": false,
+    "missing": [],
+    "problemCode": null,
+    "observationUnavailable": false,
+    "shutdown": {
+      "observed": true,
+      "graceful": true,
+      "duringCall": false,
+      "signal": "SIGTERM"
+    }
+  },
+  "finalControls": {
+    "id": "6eb77e5b8150",
+    "imageId": "sha256:addc49e7fd7b7e00937f7cccd49af2fa4d98aaa868337b8b1409b93b3d65c934",
+    "name": "/percival-mcp-pblabs-percival-agentmail",
+    "state": "running",
+    "user": "1000:1000",
+    "envKeys": [
+      "AGENTMAIL_API_KEY_FILE",
+      "AGENTMAIL_INBOX_ID_FILE",
+      "AGENTMAIL_MAX_RESULTS",
+      "AGENTMAIL_TIMEOUT",
+      "HOME",
+      "PATH",
+      "PYTHONDONTWRITEBYTECODE",
+      "PYTHONFAULTHANDLER",
+      "PYTHONUNBUFFERED"
+    ],
+    "labels": {
+      "percival.mcp-docker.managed-by": "percival-broker",
+      "percival.mcp-docker.owner": "percival",
+      "percival.mcp-docker.server-id": "pblabs-percival-agentmail"
+    },
+    "openStdin": true,
+    "tty": false,
+    "healthcheck": null,
+    "exposedPorts": [],
+    "readOnlyRootfs": true,
+    "networkMode": "bridge",
+    "capDrop": [
+      "ALL"
+    ],
+    "capAdd": null,
+    "securityOpt": [
+      "no-new-privileges"
+    ],
+    "init": true,
+    "memory": 1073741824,
+    "memorySwap": 1073741824,
+    "pidsLimit": 256,
+    "nanoCpus": 0,
+    "portBindings": {},
+    "tmpfs": {
+      "/tmp": "rw,noexec,nosuid,nodev,size=64m"
+    },
+    "binds": [
+      {
+        "source": "/home/bill/plan18-fase4-secrets/pblabs-percival-agentmail/agentmail_api_key",
+        "destination": "/app/.secrets/agentmail_api_key",
+        "mode": "",
+        "rw": false,
+        "type": "bind"
+      },
+      {
+        "source": "/home/bill/plan18-fase4-secrets/pblabs-percival-agentmail/agentmail_inbox_id",
+        "destination": "/app/.secrets/agentmail_inbox_id",
+        "mode": "",
+        "rw": false,
+        "type": "bind"
+      }
+    ]
+  },
+  "mailStatusFinal": {
+    "ok": true,
+    "isError": false,
+    "elapsedS": 0.221
+  },
+  "deactivateFinal": {
+    "ok": true,
+    "result": {
+      "revision": 33,
+      "server": "pblabs-percival-agentmail",
+      "state": "configured-disabled",
+      "backup": null
+    },
+    "elapsedS": 2.544,
+    "label": "deactivate final"
+  },
+  "khanRecovery": {
+    "before": {
+      "serverId": "pblabs-percival-khan-calendar",
+      "status": "awaiting-configuration",
+      "label": "Aguardando configuração",
+      "intent": "enabled",
+      "lastTest": "passed",
+      "lastTestRevision": 5,
+      "needsRetest": true,
+      "missing": [],
+      "problemCode": null,
+      "observationUnavailable": false,
+      "shutdown": {
+        "observed": true,
+        "graceful": true,
+        "duringCall": false,
+        "signal": "SIGTERM"
+      }
+    },
+    "deactivate": {
+      "ok": true,
+      "result": {
+        "revision": 34,
+        "server": "pblabs-percival-khan-calendar",
+        "state": "configured-disabled",
+        "backup": null
+      },
+      "elapsedS": 15.41,
+      "label": "khan deactivate"
+    },
+    "retestPublish": {
+      "ok": true,
+      "result": {
+        "revision": 35,
+        "server": "pblabs-percival-khan-calendar",
+        "state": "running",
+        "published": true,
+        "lastTest": "passed"
+      },
+      "elapsedS": 2.138,
+      "label": "khan test_official publish"
+    },
+    "after": {
+      "serverId": "pblabs-percival-khan-calendar",
+      "status": "ready",
+      "label": "Pronto",
+      "intent": "enabled",
+      "lastTest": "passed",
+      "lastTestRevision": 8,
+      "needsRetest": false,
+      "missing": [],
+      "problemCode": null,
+      "observationUnavailable": false,
+      "shutdown": {
+        "observed": true,
+        "graceful": true,
+        "duringCall": false,
+        "signal": "SIGTERM"
+      }
+    }
+  }
+}

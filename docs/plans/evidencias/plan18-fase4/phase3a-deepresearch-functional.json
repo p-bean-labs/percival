@@ -1,0 +1,266 @@
+{
+  "beforeConfig": {
+    "lifecycle": {
+      "serverId": "pblabs-percival-deep-research",
+      "status": "awaiting-configuration",
+      "label": "Aguardando configuração",
+      "intent": "unset",
+      "lastTest": "untested",
+      "lastTestRevision": null,
+      "needsRetest": false,
+      "missing": [
+        "inference-api-key"
+      ],
+      "problemCode": null,
+      "observationUnavailable": false
+    },
+    "containerPresent": false
+  },
+  "configureEnvOnly": {
+    "ok": true,
+    "result": {
+      "revision": 52,
+      "server": "pblabs-percival-deep-research",
+      "state": "installed"
+    },
+    "elapsedS": 0.016,
+    "label": "configure (endpoint/retriever, sem segredo)"
+  },
+  "lifecycleWithEnvOnly": {
+    "serverId": "pblabs-percival-deep-research",
+    "status": "awaiting-configuration",
+    "label": "Aguardando configuração",
+    "intent": "unset",
+    "lastTest": "untested",
+    "lastTestRevision": null,
+    "needsRetest": false,
+    "missing": [
+      "inference-api-key"
+    ],
+    "problemCode": null,
+    "observationUnavailable": false
+  },
+  "storeKey": {
+    "ok": true,
+    "result": {
+      "revision": 53,
+      "server": "pblabs-percival-deep-research",
+      "field": "inference_api_key"
+    },
+    "elapsedS": 0.022,
+    "label": "store_official_secret inference_api_key"
+  },
+  "lifecycleAfterKey": {
+    "serverId": "pblabs-percival-deep-research",
+    "status": "awaiting-configuration",
+    "label": "Aguardando configuração",
+    "intent": "unset",
+    "lastTest": "untested",
+    "lastTestRevision": null,
+    "needsRetest": false,
+    "missing": [],
+    "problemCode": null,
+    "observationUnavailable": false
+  },
+  "configureAll": {
+    "ok": true,
+    "result": {
+      "revision": 54,
+      "server": "pblabs-percival-deep-research",
+      "state": "installed"
+    },
+    "elapsedS": 0.017,
+    "label": "configure all env"
+  },
+  "testWithoutPublish": {
+    "ok": true,
+    "result": {
+      "revision": 55,
+      "server": "pblabs-percival-deep-research",
+      "state": "installed",
+      "published": false,
+      "lastTest": "passed"
+    },
+    "elapsedS": 10.471,
+    "label": "test_official (quick_search synthetic)"
+  },
+  "afterTestNoPublish": {
+    "containerPresent": false,
+    "lifecycle": {
+      "serverId": "pblabs-percival-deep-research",
+      "status": "awaiting-configuration",
+      "label": "Aguardando configuração",
+      "intent": "unset",
+      "lastTest": "passed",
+      "lastTestRevision": 4,
+      "needsRetest": false,
+      "missing": [],
+      "problemCode": null,
+      "observationUnavailable": false
+    }
+  },
+  "publish": {
+    "ok": true,
+    "result": {
+      "revision": 56,
+      "server": "pblabs-percival-deep-research",
+      "state": "running",
+      "published": true,
+      "lastTest": "passed"
+    },
+    "elapsedS": 7.967,
+    "label": "test_official publish"
+  },
+  "lifecycleAfterPublish": {
+    "serverId": "pblabs-percival-deep-research",
+    "status": "ready",
+    "label": "Pronto",
+    "intent": "enabled",
+    "lastTest": "passed",
+    "lastTestRevision": 5,
+    "needsRetest": false,
+    "missing": [],
+    "problemCode": null,
+    "observationUnavailable": false
+  },
+  "effectiveControls": {
+    "id": "d8528d93b250",
+    "imageId": "sha256:a5bc2bcbb1f8da32d16322d65a0f5541dd6a46672bd002aa0eed1b4c46af99cd",
+    "name": "/percival-mcp-pblabs-percival-deep-research",
+    "state": "running",
+    "user": "1000:1000",
+    "envKeys": [
+      "DOCKER_CONTAINER",
+      "INFERENCE_API_KEY_FILE",
+      "INFERENCE_BASE_URL",
+      "INFERENCE_LLM",
+      "LITELLM_LOCAL_MODEL_COST_MAP",
+      "LOG_LEVEL",
+      "MCP_TRANSPORT",
+      "PATH",
+      "PORT",
+      "PYTHONDONTWRITEBYTECODE",
+      "PYTHONFAULTHANDLER",
+      "PYTHONUNBUFFERED",
+      "RETRIEVER",
+      "SEARX_URL",
+      "TIKTOKEN_CACHE_DIR",
+      "VIRTUAL_ENV"
+    ],
+    "labels": {
+      "percival.mcp-docker.managed-by": "percival-broker",
+      "percival.mcp-docker.owner": "percival",
+      "percival.mcp-docker.server-id": "pblabs-percival-deep-research"
+    },
+    "openStdin": true,
+    "tty": false,
+    "healthcheck": null,
+    "exposedPorts": [
+      "8000/tcp"
+    ],
+    "readOnlyRootfs": true,
+    "networkMode": "bridge",
+    "capDrop": [
+      "ALL"
+    ],
+    "capAdd": null,
+    "securityOpt": [
+      "no-new-privileges"
+    ],
+    "init": true,
+    "memory": 1073741824,
+    "memorySwap": 1073741824,
+    "pidsLimit": 256,
+    "nanoCpus": 0,
+    "portBindings": {},
+    "tmpfs": {
+      "/tmp": "rw,noexec,nosuid,nodev,size=64m"
+    },
+    "binds": [
+      {
+        "source": "/home/bill/plan18-fase4-secrets/pblabs-percival-deep-research/inference_api_key",
+        "destination": "/app/.secrets/inference_api_key",
+        "mode": "",
+        "rw": false,
+        "type": "bind"
+      }
+    ]
+  },
+  "toolsList": {
+    "ok": true,
+    "elapsedS": 0.04,
+    "count": 5,
+    "names": [
+      "research_deep",
+      "research_get_context",
+      "research_get_sources",
+      "research_quick_search",
+      "research_write_report"
+    ]
+  },
+  "resourceTemplates": [
+    "research://{topic}"
+  ],
+  "prompts": [
+    "research_health_diagnose",
+    "research_query",
+    "research_quick_brief",
+    "research_synthesis"
+  ],
+  "quick_search": {
+    "ok": true,
+    "isError": false,
+    "elapsedS": 0.052,
+    "hasSecurityEnvelope": true,
+    "bytes": 431
+  },
+  "deep": {
+    "ok": true,
+    "isError": false,
+    "elapsedS": 7.711,
+    "researchIdFound": true,
+    "bytes": 352
+  },
+  "get_sources": {
+    "ok": true,
+    "isError": false,
+    "elapsedS": 0.041,
+    "securityWarning": true,
+    "bytes": 392
+  },
+  "get_context": {
+    "ok": true,
+    "isError": false,
+    "elapsedS": 0.042,
+    "securityWarning": true,
+    "bytes": 21534
+  },
+  "write_report": {
+    "ok": true,
+    "isError": false,
+    "elapsedS": 7.591,
+    "markdownReturned": true,
+    "bytes": 145
+  },
+  "resource_read": {
+    "ok": true,
+    "elapsedS": 0.044,
+    "bytes": 21868
+  },
+  "statsAfterCalls": {
+    "memoryMiB": 208.9,
+    "pids": 16
+  },
+  "finalLifecycle": {
+    "serverId": "pblabs-percival-deep-research",
+    "status": "ready",
+    "label": "Pronto",
+    "intent": "enabled",
+    "lastTest": "passed",
+    "lastTestRevision": 5,
+    "needsRetest": false,
+    "missing": [],
+    "problemCode": null,
+    "observationUnavailable": false
+  }
+}
