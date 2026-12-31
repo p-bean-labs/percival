@@ -580,6 +580,7 @@ def _assert_runtime_controls(container: dict[str, Any], server: ManagedServer, *
         cast(dict[str, object], tmpfs).get(PRIVATE_TMPFS_TARGET) != PRIVATE_TMPFS_SPEC or
         bindings not in (None, {}) or
         config_values.get("OpenStdin") is not True or
+        config_values.get("AttachStdin") is not True or
         config_values.get("Tty") is True):
         raise BrokerError("container runtime control mismatch")
     health = config_values.get("Healthcheck")
@@ -612,7 +613,10 @@ def _spawn(server: ManagedServer) -> None:
         # The host policy refused a source it cannot authorize or inspect. The
         # reason stays inside the broker; the manager gets an actionable class.
         raise BrokerError("host mount policy rejected this configuration", 400) from exc
-    args = ["run", "-d", "-i", "--pull=never", "--init", "--read-only", "--name", _name(server.server_id),
+    # ``--attach stdin`` sets AttachStdin. Without it ``docker attach`` on
+    # Engine 29 only follows stdout/stderr and never delivers EOF, which breaks
+    # EOF-first shutdown. ``run -d`` rejects --attach, so create then start.
+    args = ["create", "-i", "--attach", "stdin", "--pull=never", "--init", "--read-only", "--name", _name(server.server_id),
             "--label", f"percival.mcp-docker.server-id={server.server_id}",
             "--label", "percival.mcp-docker.owner=percival",
             "--label", "percival.mcp-docker.managed-by=percival-broker",
@@ -629,6 +633,11 @@ def _spawn(server: ManagedServer) -> None:
     for key, value in _resolved_env(server.host).items():
         args += ["-e", f"{key}={value}"]
     docker(*args, reference)
+    try:
+        docker("start", _name(server.server_id))
+    except BrokerError:
+        _remove(server.server_id)
+        raise
     if not _running(server.server_id):
         raise BrokerError("MCP container exited during startup")
     # Verify the daemon honored the network, the zero-bind mode and required covers.
