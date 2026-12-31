@@ -1,0 +1,22 @@
+{
+  "elapsedS": 93.166,
+  "result": {
+    "errorType": "BrokerUnavailableError",
+    "message": "broker rejected probe (HTTP 503): MCP server closed transport"
+  },
+  "brokerCalls": [
+    {
+      "operation": "probe",
+      "serverId": "pblabs-percival-agentmail",
+      "elapsedS": 93.166,
+      "ok": false,
+      "errorType": "BrokerUnavailableError"
+    }
+  ],
+  "observations": {
+    "proxyPresent": true,
+    "ReadTimeout": true
+  },
+  "proxyConnections": 3,
+  "credentials": "synthetic"
+}

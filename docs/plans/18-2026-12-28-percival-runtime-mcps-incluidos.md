@@ -376,7 +376,7 @@ promoção.
 | **AgentMail**     | Usar `1000:1000`, bridge com egress ao provedor já no startup e apenas os binds de segredo somente leitura `AGENTMAIL_API_KEY_FILE=/app/.secrets/agentmail_api_key` e `AGENTMAIL_INBOX_ID_FILE=/app/.secrets/agentmail_inbox_id`. Dimensionar `initialize` em toda a cadeia gateway/broker/cliente para três tentativas HTTP, backoff e folga. O prazo curto atual do broker é 18 s. Com timeout HTTP de 30 s, a origem registrou 92,53 s contra o provedor sem resposta. Reservar no mínimo 10 s para parada. Exercitar `mail_get_status`, `mail_get_inbox_info`, configuração ausente, falha sanitizada e retorno à revisão anterior. [Perfil direto](../../../percival-agentmail-mcp/docs/plans/ficha-agentmail-0.5.1.md#perfil-direto) |
 | **Deep Research** | Usar `1000:1000`, bridge com egress para o endpoint de inferência, DuckDuckGo, Yahoo no fallback e páginas fonte. Configurar somente o bind de segredo `INFERENCE_API_KEY_FILE=/app/.secrets/inference_api_key` em leitura. Validar `INFERENCE_BASE_URL` quando aplicável e `INFERENCE_LLM` (padrão `openai:gpt-4o-mini`) por chamada de pesquisa em fixture. Os relatórios retornam como texto, os logs vão a stderr e sessão, contexto e cache ficam em memória. Acompanhar os limites e as provas abaixo. [Perfil direto](../../../percival-deep-research/docs/plans/ficha-percival-deep-research-3.1.2.md#perfil-direto-homologado) · [Política de rede](../../../percival-deep-research/docs/runtime-profile.md#network-policy)       |
 
-- [ ] **Dimensionar Deep Research pelo caminho gerenciado.** Sob tetos de ensaio de 2 GiB e
+- [x] **Dimensionar Deep Research pelo caminho gerenciado.** Sob tetos de ensaio de 2 GiB e
   256 processos, a origem publicada mediu 918,9 MiB e 76 processos. Uma imagem local anterior
   chegou a 1,150 GiB e 100 tarefas. Conciliar o teto padrão de 1 GiB do broker com a
   carga integrada, incluindo relatórios e leituras em cache miss que criam workers fora do
@@ -389,7 +389,7 @@ promoção.
   digest publicado, SIGTERM encerrou o processo e SIGINT deixou o contêiner rodando.
   [Medições e lifecycle](../../../percival-deep-research/docs/plans/ficha-percival-deep-research-3.1.2.md#limites-orçamento-e-parada)
 
-- [ ] **4.1 · Exercitar os quatro perfis no Percival.** Usar os digests conferidos na fase 1
+- [x] **4.1 · Exercitar os quatro perfis no Percival.** Usar os digests conferidos na fase 1
   com o broker qualificado na fase 2. Verificar `initialize`, `tools/list` e os testes da tabela
   pelo caminho do gestor, registrando os controles efetivos de cada container. Usar as operações
   da fase 3 para provar registro pendente sem contêiner, entrega de segredos, ativação,
@@ -403,8 +403,7 @@ promoção.
   índice. Entregar ao Plano 19 as evidências de integração e os casos aplicáveis de
   migração, atualização e recuperação.
 
-  **Progresso parcial — 2026-12-31 (pausa para registro).** A fase 4 continua
-  aberta. As evidências coletadas até aqui estão em
+  **Fase 4 concluída para a integração local.** As evidências por digest estão em
   [plan18-fase4](evidencias/plan18-fase4/). Nenhuma imagem foi publicada e nada
   foi enviado a remoto.
 
@@ -512,23 +511,35 @@ promoção.
   por exclusão e restaurou o pin original com a intenção desativada.
   [Registro do ensaio](evidencias/plan18-fase4/phase4-agentmail-recovery.json).
 
-  *Pendências para homologação:*
+  *Fechamento do contrato integrado:*
 
-  1. **Deep Research.** A carga sintética serializada coube em 1 GiB.
-     Com limite de 2 GiB e 256 processos, as sete chamadas passaram em
-     49,127 s, com pico amostrado de 429 MiB, 27 processos e um worker.
-     O broker atualizado cancela as chamadas em curso antes de desativar.
-     Com worker ativo, SIGTERM encerrou em 0,486 s e a busca após recriação
-     passou. Falta exercitar os limites de fila e worker sob carga.
-  2. **Khan Calendar.** O broker passa a usar SIGTERM com 15 s de graça, pois
-     o perfil gerenciado não entrega EOF via attach. A API tipada do broker atualizado confirmou
-     SIGTERM em 0,309 s, saída 143 e recriação com 12 ferramentas.
-     Reconciliar a diferença em relação ao EOF da ficha de origem.
-  3. **AgentMail.** O gestor restaurou o pin e a intenção após exclusão.
-     Falta exercitar o startup com provedor sem resposta em fixture, incluindo
-     as tentativas e o erro sanitizado.
-  4. **Aceite além da fase 4.** O smoke do Notes pelo loop do agente e o
-     aceite Desktop continuam pendentes nos gates correspondentes.
+  - **Deep Research.** O limite de 1 GiB comportou a carga sintética serializada.
+    Com 2 GiB e 256 processos, as sete chamadas passaram em 49,127 s, com pico
+    amostrado de 429 MiB, 27 processos e um worker. O broker atualizado cancela
+    chamadas em curso antes de desativar. Com worker ativo, SIGTERM encerrou
+    em 0,486 s e a busca após recriação passou. Quatro chamadas lentas com
+    orçamento padrão do worker resultaram em três respostas válidas em
+    49,506 s, 97,604 s e 145,436 s. A quarta recebeu HTTP 503 em 150,007 s.
+    A busca seguinte passou. O prazo do broker inclui a espera pelo lock e pode
+    interromper o worker quando o orçamento restante acabar. Os 30 s de fila
+    e 90 s de worker da ficha descrevem a fila interna da aplicação. O ensaio
+    mostrou serialização no broker e conferiu os prazos de wrapper e leitura
+    de 180 s e 190 s no código. O limite de 1 GiB vale para o perfil gerenciado
+    medido com fixture.
+  - **Khan Calendar.** A ficha direta preserva o ensaio de EOF. No perfil
+    gerenciado, o attach não entrega EOF e o broker usa SIGTERM com 15 s de
+    graça. A API tipada confirmou parada em 0,309 s, saída 143, recriação com
+    12 ferramentas e leitura por `khan_get_status`.
+  - **AgentMail.** O gestor restaurou o pin e a intenção após exclusão. A mesma
+    operação tipada de probe acionada pelo gestor fez três conexões a um
+    proxy sintético sem resposta, confirmou `ReadTimeout` e retornou HTTP 503
+    sanitizado em 93,166 s. O resultado cabe nos 120 s de inicialização e no
+    prazo HTTP da operação. A prova de leitura real permanece a registrada
+    anteriormente, sob as condições da ficha.
+  - **Entrega ao Plano 19.** Reusar as provas de persistência, migração,
+    recuperação de pin e interrupção. O smoke do Notes pelo loop do agente e
+    a qualificação Desktop continuam nos gates correspondentes.
+    [Plano 19](19-2026-12-28-percival-instalador-mcps-incluidos.md).
 
   *Dificuldades e achados (para quem retomar):*
 

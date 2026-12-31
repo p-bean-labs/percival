@@ -1,0 +1,38 @@
+{
+  "brokerBudgetS": 150,
+  "results": [
+    {
+      "index": 0,
+      "http": 200,
+      "elapsedS": 97.604,
+      "isError": false,
+      "error": ""
+    },
+    {
+      "index": 1,
+      "http": 200,
+      "elapsedS": 145.436,
+      "isError": false,
+      "error": ""
+    },
+    {
+      "index": 2,
+      "http": 503,
+      "elapsedS": 150.007,
+      "isError": false,
+      "error": "{\"error\": \"MCP response timed out\"}"
+    },
+    {
+      "index": 3,
+      "http": 200,
+      "elapsedS": 49.506,
+      "isError": false,
+      "error": ""
+    }
+  ],
+  "recovery": {
+    "ok": true,
+    "http": 200,
+    "elapsedS": 0.074
+  }
+}

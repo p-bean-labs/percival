@@ -1,6 +1,6 @@
-# Fase 4 — evidências parciais de integração pelo gestor
+# Fase 4 — evidências de integração pelo gestor
 
-Estado: **parcial** (coletado em 2026-12-31). Não é a qualificação completa da fase.
+Estado: **integração local concluída**. O Plano 18 registra os gates de aceitação do bundle e do Desktop.
 
 Ambiente usado nas provas:
 
@@ -70,3 +70,9 @@ Notas de precisão sobre estes arquivos:
 - `phase4-managed-active-stop.json` registra a parada pela API tipada do
   broker durante pesquisa sintética com worker ativo. A desativação levou
   0,486 s, com SIGTERM e saída 143. A busca após recriação passou.
+
+- `phase4-agentmail-timeout.json` registra três conexões ao proxy sintético
+  sem resposta e falha sanitizada após 93,166 s na API tipada do broker.
+- `phase4-deepresearch-queue.json` registra três respostas válidas em
+  fila sob carga e uma interrupção no prazo de 150 s do broker, seguida
+  de busca bem-sucedida.

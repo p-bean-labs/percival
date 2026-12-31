@@ -26,8 +26,8 @@ mesma rodada de homologação de cada sistema. Suporte é registrado por perfil 
 
 Para os ensaios de migração e recuperação, reutilizar os casos de persistência
 de Notes e Khan após recriação, recuperação do AgentMail via backup no schema 2
-e timeout e cancelamento do Deep Research. As pendências de homologação por
-digest continuam registradas na Fase 4 do Plano 18.
+e timeout e cancelamento do Deep Research. A integração local por
+digest está concluída na Fase 4 do Plano 18. A qualificação Desktop usa a Fase 5.
 [Evidências do gestor](evidencias/plan18-fase4/README.md).
 
 ## Fase 1 — Bundle e aquisição
