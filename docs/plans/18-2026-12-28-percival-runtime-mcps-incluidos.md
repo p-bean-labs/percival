@@ -514,14 +514,15 @@ promoção.
 
   *Pendências para homologação:*
 
-  1. **Deep Research.** A carga sintética serializada coube em 1 GiB. Ainda
-     falta medir com o teto de 2 GiB, exercitar os limites de fila e worker
-     sob carga e comprovar a parada gerenciada dentro do prazo durante uma
+  1. **Deep Research.** A carga sintética serializada coube em 1 GiB.
+     Com limite de 2 GiB e 256 processos, as sete chamadas passaram em
+     49,127 s, com pico amostrado de 429 MiB, 27 processos e um worker.
+     Falta exercitar os limites de fila e worker sob carga e comprovar a parada gerenciada dentro do prazo durante uma
      chamada ativa. A parada direta e a coleta após cancelamento já têm prova.
   2. **Khan Calendar.** O broker passa a usar SIGTERM com 15 s de graça, pois
-     o perfil gerenciado não entrega EOF via attach. O teste do broker passa.
-     Repetir a parada pelo gestor com a imagem atualizada e reconciliar o
-     resultado com a ficha de origem.
+     o perfil gerenciado não entrega EOF via attach. A API tipada do broker atualizado confirmou
+     SIGTERM em 0,309 s, saída 143 e recriação com 12 ferramentas.
+     Reconciliar a diferença em relação ao EOF da ficha de origem.
   3. **AgentMail.** O gestor restaurou o pin e a intenção após exclusão.
      Falta exercitar o startup com provedor sem resposta em fixture, incluindo
      as tentativas e o erro sanitizado.

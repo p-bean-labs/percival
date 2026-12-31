@@ -1,0 +1,14 @@
+{
+  "pin": "docker.io/pbeanlabs/percival-khan-calendar@sha256:7c6c90840714698bba2efd945c9770b41bc0c45d920fdf50ca991dc74fb1607e",
+  "brokerCommit": "94122cde",
+  "elapsedS": 0.309,
+  "shutdown": {
+    "duringCall": false,
+    "observed": true,
+    "graceful": true,
+    "signal": "SIGTERM",
+    "exitCode": 143
+  },
+  "tools": 12,
+  "statusCallOK": true
+}

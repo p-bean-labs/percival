@@ -1,0 +1,161 @@
+{
+  "limits": {
+    "memoryMiB": 2048,
+    "pids": 256,
+    "brokerCommit": "94122cde"
+  },
+  "seedResearch": {
+    "elapsedS": 9.431,
+    "ridFound": true
+  },
+  "concurrency7": {
+    "batchElapsedS": 49.127,
+    "sumOfIndividualS": 205.333,
+    "maxSingleS": 47.484,
+    "allOk": true,
+    "results": [
+      {
+        "label": "deep-2",
+        "clientElapsedS": 7.765,
+        "ok": true,
+        "http": 200,
+        "isError": false,
+        "errorBody": ""
+      },
+      {
+        "label": "report-1",
+        "clientElapsedS": 15.853,
+        "ok": true,
+        "http": 200,
+        "isError": false,
+        "errorBody": ""
+      },
+      {
+        "label": "resource-1",
+        "clientElapsedS": 23.618,
+        "ok": true,
+        "http": 200,
+        "isError": false,
+        "errorBody": ""
+      },
+      {
+        "label": "deep-3",
+        "clientElapsedS": 31.466,
+        "ok": true,
+        "http": 200,
+        "isError": false,
+        "errorBody": ""
+      },
+      {
+        "label": "report-2",
+        "clientElapsedS": 39.553,
+        "ok": true,
+        "http": 200,
+        "isError": false,
+        "errorBody": ""
+      },
+      {
+        "label": "resource-2",
+        "clientElapsedS": 39.594,
+        "ok": true,
+        "http": 200,
+        "isError": false,
+        "errorBody": ""
+      },
+      {
+        "label": "deep-1",
+        "clientElapsedS": 47.484,
+        "ok": true,
+        "http": 200,
+        "isError": false,
+        "errorBody": ""
+      }
+    ],
+    "resources": {
+      "samples": 25,
+      "peakMemoryMiB": 429.0,
+      "maxPids": 27,
+      "maxConcurrentWorkerProcs": 1,
+      "sampleSeries": [
+        {
+          "t": 1.008,
+          "memoryMiB": 213.6,
+          "pids": 16,
+          "workers": 1
+        },
+        {
+          "t": 5.014,
+          "memoryMiB": 309.5,
+          "pids": 27,
+          "workers": 1
+        },
+        {
+          "t": 9.023,
+          "memoryMiB": 220.8,
+          "pids": 16,
+          "workers": 1
+        },
+        {
+          "t": 13.031,
+          "memoryMiB": 310.8,
+          "pids": 27,
+          "workers": 1
+        },
+        {
+          "t": 17.042,
+          "memoryMiB": 220.6,
+          "pids": 16,
+          "workers": 1
+        },
+        {
+          "t": 21.051,
+          "memoryMiB": 311.1,
+          "pids": 27,
+          "workers": 1
+        },
+        {
+          "t": 25.06,
+          "memoryMiB": 223.9,
+          "pids": 16,
+          "workers": 1
+        },
+        {
+          "t": 29.069,
+          "memoryMiB": 314.2,
+          "pids": 27,
+          "workers": 1
+        },
+        {
+          "t": 33.078,
+          "memoryMiB": 244.2,
+          "pids": 16,
+          "workers": 1
+        },
+        {
+          "t": 37.087,
+          "memoryMiB": 322.4,
+          "pids": 27,
+          "workers": 1
+        },
+        {
+          "t": 41.096,
+          "memoryMiB": 226.0,
+          "pids": 16,
+          "workers": 1
+        },
+        {
+          "t": 45.105,
+          "memoryMiB": 316.7,
+          "pids": 27,
+          "workers": 1
+        },
+        {
+          "t": 49.114,
+          "memoryMiB": 181.3,
+          "pids": 15,
+          "workers": 0
+        }
+      ]
+    }
+  }
+}

@@ -60,3 +60,9 @@ Notas de precisão sobre estes arquivos:
   12 s e cancelamento, nenhum worker aparecia e a chamada seguinte funcionou.
   Uma parada Docker com prazo de 10 s durante worker ativo terminou em 0,226 s;
   a chamada retornou 503. Este ensaio direto não substitui a parada pelo gestor.
+
+- `phase4-khan-sigterm.json` registra parada e recriação pela API tipada do
+  broker atualizado. A parada levou 0,309 s, com SIGTERM e saída 143.
+- `phase4-deepresearch-2048.json` registra sete chamadas sintéticas com
+  2 GiB e 256 processos. Todas passaram em 49,127 s. Os picos observados
+  foram 429 MiB, 27 processos e um worker.
