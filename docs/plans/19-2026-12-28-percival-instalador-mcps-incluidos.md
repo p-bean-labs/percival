@@ -1,6 +1,6 @@
 # Percival 19 — Instalar o agente e os MCPs em um único fluxo
 
-**Data** 2026-12-28 · **Revisão** 2026-12-31 · **Estado** planejado · **Alvos** Linux x86-64 primeiro, macOS Apple Silicon e Windows 11 x64 com Docker Desktop
+**Data** 2026-12-28 · **Revisão** 2026-12-31 · **Estado** fase 1 concluída no código e na aquisição local; instalação completa bloqueada pela publicação do broker; demais fases planejadas · **Alvos** Linux x86-64 primeiro, macOS Apple Silicon e Windows 11 x64 com Docker Desktop
 
 O comando oficial instala o agente, o broker, Notes, Khan Calendar, AgentMail e Deep Research.
 A mesma operação baixa e verifica as seis imagens no Docker Hub e provisiona as integrações
@@ -69,7 +69,7 @@ mesma rodada de homologação de cada sistema. Suporte é registrado por perfil 
 
 ## Fase 1 — Bundle e aquisição
 
-- [ ] **1.1 · Versionar o contrato da composição.** Estender o bundle atestado com o conjunto
+- [x] **1.1 · Versionar o contrato da composição.** Estender o bundle atestado com o conjunto
   exato da release. Registrar versão da distribuição, revisões, referência OCI e plataforma do
   core e do broker, e ID estável, repositório, versão, digest OCI e plataforma de cada MCP
   com base nas fichas da fase 1 do Plano 18 e nos
@@ -90,7 +90,60 @@ mesma rodada de homologação de cada sistema. Suporte é registrado por perfil 
   Manter a leitura e a recuperação de bundles e registros anteriores compatíveis.
   As imagens do gateway e da CLI
   continuam compartilhando a mesma referência de core. [Contrato atual do bundle](../../../positronic-bean-IaC/docs/deployment-bundle-v2.md)
-- [ ] **1.2 · Reusar o bootstrap de confiança.** Conferir o hash do script antes de executá-lo.
+**Execução — 2026-12-31 (código, IaC `f37fb34`).** Contrato na IaC, sem alterar
+o contrato do runtime (os pins não mudaram). Detalhes do formato em
+[deployment-bundle-v3.md](../../../positronic-bean-IaC/docs/deployment-bundle-v3.md)
+e conjunto da release em `scripts/release_composition.py`.
+
+- **Bundle schema 3.** `schema_version: 3` com os mesmos campos de manifesto do
+  schema 2 e dois arquivos novos cobertos por hash: `composition.json` e
+  `broker/policy.json`. `release.json` mantém seus sete campos e o core
+  (gateway e CLI) continua numa única `oci_reference`. Cartão com
+  `broker_oci_reference` empacota schema 3; sem ele empacota schema 2.
+  Schemas 1 e 2 seguem lidos, e registros anteriores não mudaram.
+- **Composição registrada.** Versão da distribuição, `product_revision` e
+  `iac_revision`, referência OCI e plataforma do core e do broker, e por MCP
+  `serverId`, `stableId`, `mcpName`, `repository`, `version`, `acquisition`
+  (`repo:tag@sha256:…`), `digest` (OCI), `configDigest` (configuração), SHA de
+  origem, plataforma e o perfil operacional exato (rede, usuário, `dataTarget`,
+  `dataRequirement`, segredos, `env`, `optionalEnv`, `probeTool`, orçamentos de
+  inicialização e parada). Inclui `mcpReleaseId` `2026-12-31.plan18`,
+  `hostMatrix` (Engine 29.10.1, `OSType` linux, Compose maior ou igual a 2,
+  `linux/amd64` e referência ao documento da matriz do Plano 18) e `officialSet`
+  no formato exato de `composition_document()`.
+- **Identidades e hashes.** `officialSetSha256` vale
+  `3c677402178c4b702fa0ad0edc3c881264d4db5bca02abf3e14ce28dc333ca0e` e coincide
+  com `official_set.composition_sha256()` do runtime; é o hash que vincula a
+  confirmação do gestor. A identidade da composição completa é o SHA-256 do JSON
+  canônico de `composition.json`, derivado dos arquivos verificados pelo
+  manifesto. `digest`, `configDigest` e `imageId` local são campos distintos.
+- **Política do broker.** `broker/policy.json` tem o formato de
+  `acquisition_policy.py` (`schema_version` 1, `allowed_repositories` com os
+  quatro repositórios oficiais e `allowed_platforms` `["linux/amd64"]`), derivado
+  só dos insumos da release, nunca do índice. Gravar o arquivo em modo `0444` no
+  host e montá-lo no broker é da Fase 2 (2.1), junto com o Compose do broker.
+- **Tandem.** `tests/test_release_composition.py` (IaC) lê `official_set.py` por
+  AST, sem importar o pacote do Percival, e exige igualdade de `releaseId`,
+  ordem, `officialSet`, hash e de cada campo de perfil com `OfficialServer`. O
+  teste também exige que `hostMatrix.engine` seja igual a
+  `distribution_compose.DISTRIBUTION_ENGINE`. Mudança de pin num lado só falha
+  essa suíte.
+- **Validação.** O unpack confere lista exata de arquivos e SHA-256 de cada um
+  pelo manifesto, o acordo manifesto/`release.json`/`compose/core.yml`/`install.py`
+  do schema 2 e a composição: IDs únicos (`serverId`, `stableId`, `mcpName`),
+  conjunto completo e na ordem oficial, referências `repo:tag@sha256:…` e
+  digests bem formados, plataforma `linux/amd64` em core, broker e MCPs, broker
+  com tag compatível com a versão, `officialSet` e hashes vinculantes,
+  `hostMatrix` e `brokerPolicySha256`. A revisão da receita (`iac_revision`,
+  que identifica o código da receita Compose na IaC) é exigida com 40 hex
+  minúsculos e igual entre manifesto, `release.json` e composição. A receita em
+  si continua sendo renderizada por `distribution_compose.py` a partir de
+  `release.json` e presa às mesmas referências (render com o broker na 2.1). O
+  `bundle.py` importa
+  `release_composition` só ao validar schema 3, para o conjunto de módulos do
+  launcher instalado não mudar.
+
+- [x] **1.2 · Reusar o bootstrap de confiança.** Conferir o hash do script antes de executá-lo.
   No bootstrap, verificar a atestação com a política externa de repositório, workflow e ref e
   conferir o manifesto e seus arquivos. A fase 5 cobre a preparação do verificador e do host.
   Validar a composição e a compatibilidade do Engine existente ou preparado antes do pull e de
@@ -104,7 +157,38 @@ mesma rodada de homologação de cada sistema. Suporte é registrado por perfil 
   instalação. O gerador e `--inspect` devem usar esse contrato, com `--inspect` permanecendo
   somente leitura. [Bootstrap](../../../positronic-bean-IaC/scripts/install_bootstrap.py) ·
   [Preflight](../../../positronic-bean-IaC/scripts/preflight.py)
-- [ ] **1.3 · Baixar os artefatos no Engine selecionado.** Fixar o endpoint e a identidade
+**Execução — 2026-12-31 (código, IaC `f37fb34`).**
+
+- **Confiança reusada.** Os assets continuam conferindo o hash do script antes
+  de executar o bootstrap embutido, e o bundle é verificado com `gh attestation
+  verify` offline com o repositório `p-bean-labs/positronic-apps` (id
+  `1492901350`), o workflow `attest-bundle.yml`, a ref `refs/tags/v<versão>` e a
+  raiz confiável fixada, antes de abrir o arquivo. Manifesto e cada arquivo são
+  conferidos no unpack. Preparação do verificador e do host continua na Fase 5.
+- **Composição e Engine antes do pull e do estado.** A composição é validada no
+  unpack e sua política é revalidada ao ler o payload. O bootstrap valida a
+  receita Compose e aplica `require_broker_distribution_engine` (exige
+  `require_core_engine` mais Engine exatamente `29.10.1` e `OSType=linux`) no
+  contexto selecionado antes de `check_installation(register=True)`, do pull e
+  da etapa protegida. `hostMatrix` diferente da implementada também recusa.
+  Bundles sem composição seguem no caminho do core com o piso 28.0.0
+  (`require_core_engine`). O requisito de `docker compose` v2 ou posterior já
+  é verificado em `requirement_failures`. O instalador nunca define
+  `PERCIVAL_DISPOSABLE_ENGINE29`; o override fica na fixture descartável.
+- **Autorização e inspeção.** A confirmação guiada (`explain_guided`) declara os
+  quatro MCPs pelos IDs estáveis antes do prompt, no mesmo fluxo da senha e das
+  pastas. `--inspect` verifica e descompacta o bundle, imprime a composição
+  (hash da composição, matriz, seis linhas de artefato com digest e plataforma,
+  hashes do `officialSet` e da política) e `engine-gate=accepted` ou
+  `engine-gate=refused (...)`, e termina com `result=inspected`. Segue somente
+  leitura: teste de ponta a ponta confere ausência de registro, estado, diretório
+  privado, claim no daemon e execução do payload.
+- **Gerador.** `bootstrap/install-percival.{sh,ps1}` foram regenerados com
+  `release_composition.py` e `acquisition.py` embutidos; os testes de drift dos
+  assets voltaram a passar. O conjunto de módulos do launcher `percival` não
+  mudou, para um launcher instalado por release anterior continuar reconhecível.
+
+- [x] **1.3 · Baixar os artefatos no Engine selecionado.** Fixar o endpoint e a identidade
   do daemon da instalação. Aplicar o pull anônimo por digest e plataforma ao core, ao broker
   e aos quatro apps. Conferir identidade e plataforma também se o artefato já estiver presente.
   Mostrar o progresso por imagem. Interromper antes de alterar a geração ativa se houver
@@ -112,6 +196,60 @@ mesma rodada de homologação de cada sistema. Suporte é registrado por perfil 
   Entregar os pins locais verificados ao gestor, que inicia os contêineres com `--pull=never`.
   Registrar o erro acionável e permitir que a reexecução reaproveite imagens já conferidas.
   [Aquisição atual](../../../positronic-bean-IaC/scripts/distribution_compose.py:587)
+
+**Execução — 2026-12-31 (código IaC `f37fb34`, evidência na revisão `ea2663c`).**
+
+- **Aquisição.** `scripts/acquisition.py` recebe os seis pins na ordem core,
+  broker, Notes, Khan, AgentMail e Deep Research. O daemon é fixado por
+  `engine_selection` (endpoint e `engine_id` do contexto) e a aquisição confere o
+  id do Engine antes da primeira imagem, depois de cada pull e ao final, parando
+  com erro acionável se o daemon mudou. O pull é anônimo por construção:
+  `docker --host <endpoint> pull --platform linux/amd64 <repo:tag@sha256:…>` com
+  `DOCKER_CONFIG` temporário sem credenciais e sem `DOCKER_AUTH_CONFIG`.
+- **Verificação e reuso.** A inspeção local usa a referência sem tag
+  (`repo@sha256:…`, forma em que o `RepoDigests` aparece). O digest do
+  `RepoDigests` e o repositório precisam bater com o pin e `Os/Architecture` com
+  a plataforma, também quando a imagem já está presente. Imagem já verificada é
+  reutilizada sem pull; numa reexecução as cinco publicadas foram reutilizadas.
+- **Progresso e recusas.** Cada imagem emite linhas
+  `acquisition image=i/6 role=… id=… state=verifying|pulling|verified`, com
+  narração guiada junto. Recusas antes de alterar a geração ativa: digest
+  divergente, imagem ausente depois do pull, falha de acesso (mensagem acionável
+  dizendo que o artefato precisa estar publicado e legível sem login), falha
+  persistente após as tentativas (padrão 2) e mudança de daemon. As recusas de
+  digest divergente, plataforma, ausência, falha persistente e troca de daemon
+  foram provadas na suíte com um duplo do Docker (`tests/test_acquisition.py`);
+  não foram repetidas contra o daemon real para não alterar imagens do host.
+- **Entrega dos pins.** Em sucesso o bootstrap grava
+  `~/.config/pblabs/percival/acquisition.json` de forma atômica e `0444`, com o id
+  do Engine, os hashes da composição e do `officialSet` e os seis `imageId`,
+  `digest`, `platform` e `repoDigests`, e passa o caminho à etapa protegida por
+  `--acquisition`. A etapa valida o recibo antes de varrer o daemon ou tocar no
+  estado (schema, Engine da sessão, hash do `officialSet` e pins oficiais) e
+  recusa com `stage=acquisition` um recibo de outro Engine ou de outra release.
+  O consumo desse recibo pelo gestor, para subir os contêineres com
+  `--pull=never` a partir de entrada somente leitura, é a operação da 2.2.
+- **Prova no Engine real local** (29.10.1, `linux`, id `3ff6ad9a-7b61-4001-847a-8bffd1742cc7`,
+  Compose v5.8.1): [evidência da Fase 1](../../../positronic-bean-IaC/docs/reports/evidence/plan19-fase1/README.md).
+  Pull anônimo por digest e plataforma OK para o core `0.2.5-3b15a6f` e os quatro
+  MCPs homologados; `acquisition.acquire` das cinco confirmou digest e
+  `linux/amd64` e reutilizou todas. Na composição de seis, o core foi verificado
+  e o broker recusado antes de ativação.
+- **Limites abertos da aquisição real.**
+  - `docker.io/pbeanlabs/percival-mcp-broker` não existe no Docker Hub (verificado
+    pelo pull anônimo: `pull access denied … repository does not exist`).
+    Instalação completa das seis imagens pelo Docker Hub fica bloqueada pela
+    publicação e autorização do broker, não pelo código desta fase. O digest de
+    broker usado na evidência foi o do build local do Plano 18, só para exercitar
+    a recusa.
+  - A receita Compose aplicada na Fase 1 continua a do core (gateway e CLI);
+    gateway e broker juntos, token e política montada são da 2.1.
+  - Suíte da IaC em 2026-12-31: 468 testes, 1 falha pré-existente
+    (`test_guided_explanation_comes_before_confirmation`, quebra de linha de um
+    caminho longo por `textwrap`, reproduzida antes destas mudanças) e 11
+    ignorados. As duas falhas pré-existentes de drift dos assets sumiram.
+  - Nenhum bundle schema 3 foi publicado, atestado ou autorizado: o empacotamento
+    foi testado localmente (round-trip de pack e unpack e adulterações).
 
 ## Fase 2 — Ativação e resultado da instalação
 
