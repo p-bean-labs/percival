@@ -738,6 +738,27 @@ A configuração original ficou intacta. O caso cobre a reconciliação na abert
 de uma conexão do runtime. O reinício do daemon, a recuperação de uma sessão já
 aberta e a reexecução do instalador da candidata seguem fora deste ensaio.
 
+### Ensaio do item 5.2 no Docker Desktop para Linux
+
+Docker Desktop 4.103.0 (build 249122), Compose v5.8.1 e Engine 29.10.2
+`linux/amd64` responderam no contexto `desktop-linux` no host Omarchy.
+O ensaio usou um gateway descartável Alpine como namespace de rede e o
+build local do broker já identificado nas verificações Linux.
+
+| Ação | Resultado |
+| --- | --- |
+| 1. Contexto e gate | O Desktop iniciou e criou seu socket Unix. O broker padrão encerrou com código 1 e diagnóstico de versão. O servidor 29.10.2 está fora do gate de distribuição 29.10.1. |
+| 2. Socket e autenticação | O socket Linux da VM era `0660 root:root`. A sondagem sem acesso ao grupo foi recusada. O cliente no contêiner e a CLI no contexto Desktop viram o mesmo ID de daemon. A fixture do broker, com grupo suplementar 0 e override descartável de Engine 29, respondeu 401 sem token e 200 com token em `127.0.0.1:18081`. O gateway descartável tinha somente o bind de estado. |
+| 3. Compartilhamento e política | O daemon recusou a origem em `/tmp` e aceitou a raiz descartável em `/home/bill`. A inspeção do gateway exibiu o caminho do cliente como origem. Um alias para o diretório compartilhado funcionou em bind direto. O inventário montado da VM não resolveu a raiz, o alias comum ou o alias para estado protegido. A política do broker recusou os quatro casos sondados, inclusive a origem comum, por origem indisponível ou de controle. A ACL concedida a UID 65532 permitiu leitura, mas sua remoção no host não revogou a leitura no contêiner: o bind apresentou o arquivo `0600` como pertencente a UID 65532. |
+| 4. Notes e Khan | Contêineres Alpine descartáveis gravaram marcadores pelos UIDs 65532 e 1000, com rede `none`, raiz somente leitura, 64 MiB e 256 processos; o broker recusou a origem compartilhada para seus mounts gerenciados. As provas das ferramentas Notes e Khan e dos limites dos apps permanecem no Engine nativo, na Fase 4. |
+| 5. AgentMail e Deep Research | A incompatibilidade do Engine e a recusa do bind bloquearam o ensaio gerenciado dos arquivos privados e a sessão limpa da candidata no Desktop. Os arquivos de evidência da Fase 4 foram reconferidos pelos 12 hashes do manifesto. Ali constam o estado pendente, os arquivos privados e as chamadas sintéticas no Engine nativo. |
+| 6. Reinício do Desktop | Reiniciei somente o serviço Desktop e reli os dois marcadores em novos contêineres sob os respectivos UIDs. O horário de início do gateway nativo foi preservado. A persistência da intenção dos MCPs no Desktop segue pendente. O ensaio nativo de reinício isolado do broker confirmou o caso desativado. |
+
+Ao final, o Desktop voltou ao estado inativo e o contexto ativo voltou a
+`default`. O item 5.2 aguarda uma combinação com daemon aceito, visibilidade
+canônica das origens no inventário do broker e a sessão conjunta da candidata
+com o Plano 20.
+
 ### Limitações por sistema
 
 - **macOS Apple Silicon:** falta acesso a um host arm64 com Docker Desktop. Medir
