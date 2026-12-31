@@ -285,10 +285,23 @@ promoção.
   aplicada pelo broker é só `network=none` ou `network=bridge`; não há filtro de egress
   mais fino. Notes e Khan ficam em `none`. AgentMail e Deep Research ficam em `bridge`,
   com o egress do perfil declarado e sem uma política de destino aplicada pelo broker.
-- [ ] **2.3 · Preparar a imagem do broker.** Aplicar o fluxo de imagem do Percival ao broker
+- [x] **2.3 · Preparar a imagem do broker.** Aplicar o fluxo de imagem do Percival ao broker
   candidato, com revisão de origem, versão, plataforma, SBOM, scan, digest OCI e prova de pull
   anônimo após publicação autorizada. Usar a combinação broker/gateway qualificada no Plano 19.
   [Distribuição do produto](../releasing.md) · [Contrato de runtime](../agent-runtime-contract.md)
+
+  **Execução — 2026-12-31.** A candidata local é `percival-mcp-broker:plan18-fase2`,
+  revisão `183c53dedd261b26e0e081dbac718237426cc2d9`, plataforma `linux/amd64`, versão
+  OCI `0.2.3-plan18-fase2`. O manifesto é
+  `sha256:55e70618ac13cbe5a9f5356f944da3238a20138631274bed1a11f3d4bac519bd` e a
+  configuração `sha256:12f8fc0fd848871769dad276aad607bd7be775249b637826648ece60e02116c6`.
+  O build usou `--provenance=false`: um export anterior com proveniência do BuildKit
+  trocou o digest do índice sem mudar as camadas. O cliente dentro da imagem é Docker
+  29.9.2. O SBOM CycloneDX 1.7 e o scan Trivy 0.77.0 estão em
+  [broker-plan18-fase2](evidencias/broker-plan18-fase2/README.md). O scan tem 0 CRITICAL
+  e 72 HIGH, na base Debian e no `stdlib` do binário Docker; não há VEX para esta
+  candidata. A publicação não foi autorizada, então o pull anônimo não foi executado.
+  A combinação publicada com o gateway continua sendo do Plano 19.
 
 ## Fase 3 — Provisionamento e lifecycle no gestor
 
