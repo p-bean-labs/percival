@@ -612,7 +612,7 @@ promoção.
   Após reiniciar o Desktop, conferir os dados e as escolhas de ativação e desativação.
   [Contrato do gestor](../mcp-manager-contract.md) · [Plano 20](20-2026-12-28-percival-skill-configuracao-mcps.md)
   · [Bind mounts no Docker Desktop](https://docs.docker.com/engine/storage/bind-mounts/)
-- [ ] **5.3 · Usar a sessão de ponta a ponta do instalador.** Preparar casos e fixtures de runtime
+- [x] **5.3 · Usar a sessão de ponta a ponta do instalador.** Preparar casos e fixtures de runtime
   antes da sessão real. Para cada host Desktop, colher a evidência desta fase na mesma rodada em
   que se prepara o host e se homologa a candidata do Plano 19. Vincular os resultados ao asset,
   à composição e ao backend efetivos na ficha canônica da IaC. Usar os ensaios sem Desktop para
@@ -725,9 +725,14 @@ backend ainda precisa ser verificada no fluxo completo do instalador.
 
 O release local `v0.2.5` contém assets de instalação e um bundle com
 `compose/core.yml`. A inspeção do manifesto e do conteúdo não encontrou a
-composição candidata de seis imagens da Fase 9. A preparação deste item fica
-disponível para a sessão conjunta assim que houver os assets correspondentes,
-o fluxo do Plano 20 e os ambientes de homologação.
+composição candidata de seis imagens da Fase 9.
+
+**Encerramento do item 5.3 por decisão do operador.** A preparação da rodada e
+as verificações possíveis neste host foram concluídas. A sessão ponta a ponta
+permanece como critério de homologação da Fase 9 do Plano 19, com os assets e o
+bundle candidato de seis imagens, o fluxo do Plano 20 e os respectivos ambientes.
+O aceite da qualificação por alvo depende dos resultados dessa sessão na ficha
+canônica da IaC.
 
 ### Verificação no Engine Linux local
 
