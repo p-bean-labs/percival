@@ -1,6 +1,6 @@
 # Percival 20 — Entregar configuração guiada dos MCPs incluídos
 
-**Data** 2026-12-28 · **Estado** planejado · **Primeiro alvo** WebUI e gateway da instalação padrão
+**Data** 2026-12-28 · **Revisão** 2026-12-31 · **Estado** planejado · **Primeiro alvo** WebUI e gateway da instalação padrão
 
 Incluir uma skill nativa que ajuda o cliente a configurar, testar, desativar e reativar Notes,
 Khan Calendar, AgentMail e Deep Research. A skill vem na própria imagem e pode ser invocada na
@@ -11,43 +11,60 @@ O Plano 18 confirma os perfis dos quatro servidores e dá ao gestor o modelo de 
 operações. O Plano 19 os provisiona pelo instalador. Usar fixtures dos perfis conferidos na
 fase 1 do Plano 18 e o contrato tipado do gestor para desenvolver a WebUI e a skill.
 Entregar ambos na imagem de core usada pelo bundle do Plano 19. O aceite integrado usa
-as imagens fixadas nesse bundle e a sessão de homologação correspondente. Reusar o empacotamento de skills do Plano 16 e as configurações autenticadas
-do gestor. [Conferência inicial do Plano 18](18-2026-12-28-percival-runtime-mcps-incluidos.md#fase-1--verificar-a-execução-e-o-alinhamento-dos-planos-individuais)
+as imagens fixadas nesse bundle e a sessão de homologação correspondente. Reusar o empacotamento
+de skills do Plano 16 e as configurações autenticadas do gestor.
+[Conferência inicial do Plano 18](18-2026-12-28-percival-runtime-mcps-incluidos.md#fase-1--verificar-a-execução-e-o-alinhamento-dos-planos-individuais)
 · [Plano 19](19-2026-12-28-percival-instalador-mcps-incluidos.md) · [Plano 16](16-2026-12-27-percival-dependencias-skills-docker.md) ·
 [Rotas MCP Docker](../../nanobot/webui/settings_routes.py:413)
 
 ## Fase 1 — Estado e configuração na WebUI
 
-- [ ] **1.1 · Projetar o estado do gestor.** Publicar para a WebUI e para a skill a mesma
-  projeção autenticada por ID estável, com nome, estado, requisitos pendentes, último teste e
-  motivo acionável quando aplicável. A projeção representa a instalação real e deve distinguir
-  **Aguardando configuração**, **Pronto**, **Desativado** e **Com problema**. Em instalações
-  legadas sem o conjunto, apresentar a indisponibilidade com base na capacidade opcional
-  anunciada pelo gateway. Usar o contrato da WebUI para negociar essa capacidade e preservar
-  as operações existentes. Prontidão depende da verificação MCP aplicável e a projeção também
-  informa quando ela está pendente.
+- [ ] **1.1 · Projetar o estado do gestor.** Usar uma projeção do estado do gestor por ID
+  estável para a WebUI autenticada e a consulta de leitura da skill no gateway. Incluir nome,
+  estado, requisitos pendentes, último teste e motivo acionável quando aplicável. Distinguir
+  **Aguardando configuração**, **Pronto**, **Desativado** e **Com problema**. Vincular o último
+  teste à revisão exercitada e informar quando a configuração ativa ainda precisa ser testada.
+  Se a observação estiver indisponível, sinalizar isso e conservar a intenção registrada.
+  Negociar a capacidade opcional pelo contrato da WebUI e manter o protocolo base. Se o host
+  oferecer a função e ainda não tiver o conjunto oficial, informar que falta provisioná-lo.
+  Quando faltar a capacidade, limitar a indisponibilidade à área afetada.
+  [Contrato da WebUI](../../nanobot/webui/client_contract.py) · [Guia de compatibilidade](../../.agent/review-guide.md)
 - [ ] **1.2 · Oferecer configuração pelo gerenciador existente.** Acrescentar à área MCP a visão
-  dos quatro apps, com a ação apropriada a cada estado. Permitir usar o vault/calendário novos
-  ou selecionar uma raiz existente de forma explícita. Mostrar qual caixa ou configuração de
-  inferência está pendente em termos redigidos. Vincular a autorização, a sessão e a revisão de
-  configuração às ações de testar, salvar, ativar e desativar. Limitar a resposta e as mensagens
-  de falha a informações que o operador possa usar com segurança.
-- [ ] **1.3 · Entregar credenciais fora do chat.** Receber a chave do AgentMail e o identificador
-  da caixa e a chave de inferência em configuração local autenticada e elevada. Expor o
-  campo de segredo de busca apenas para perfis qualificados que exigirem essa configuração.
-  Ligar o formulário à operação restrita da fase 3 do Plano 18. O gestor persiste referências e
-  usa os binds somente leitura do perfil. O workspace, as tools do modelo, rotas de status,
-  export, logs e transcripts ficam fora desse caminho de dados. Gravar a nova revisão de
-  credenciais em arquivos privados e aplicar por CAS com uma nova montagem. Preservar a
-  revisão anterior até validar a mudança e reverter se a ativação falhar. Verificar com
-  valores sintéticos que respostas e auditoria omitem os segredos.
-- [ ] **1.4 · Confirmar disponibilidade e desativação.** Só marcar **Pronto** após o teste de
-  configuração e a chamada MCP aplicável. Para Notes e Khan, usar leitura de fixture. Para
-  AgentMail, verificar o status da caixa de teste. Para Deep Research, reproduzir o caminho de
-  inferência e busca do perfil entregue com dados de teste. Reusar os casos de serviço da
-  fase 4 do Plano 18 para a verificação de prontidão. Ao desativar, atualizar a listagem e a disponibilidade
-  de ferramentas na sessão já aberta. Preservar dados e referências de credenciais. Ao reativar,
-  validar a configuração ainda aplicável antes de voltar a expor as ferramentas.
+  dos quatro apps, com a ação apropriada a cada estado. Permitir usar o vault e o calendário
+  provisionados ou selecionar explicitamente uma raiz existente na máquina do gateway.
+  Passar a seleção ao gestor para validar mount, permissões e formato antes de abrir a raiz.
+  Para Khan, conferir o layout do workspace, o calendário e o fuso escolhidos antes de
+  iniciar o escritor. Para AgentMail, indicar se falta a chave ou o identificador da caixa,
+  sem mostrar seus valores. Para Deep Research, oferecer chave de inferência, modelo no
+  formato `provider:model` em `INFERENCE_LLM` (padrão `openai:gpt-4o-mini`) e endpoint
+  OpenAI-compatible opcional em `INFERENCE_BASE_URL`, exigido quando o perfil de inferência
+  selecionado depender de um endpoint explícito. Validar a combinação
+  endpoint/modelo conforme o perfil do Plano 18. O perfil inicial usa DuckDuckGo com
+  fallback para Yahoo e dispensa credencial de busca. Limitar as entradas ao contrato tipado
+  do app. [Configuração do Deep Research](../../../pblabs-mcp-index/servers/deep-research/README.md)
+- [ ] **1.3 · Entregar credenciais fora do chat.** Receber a chave e o identificador da caixa
+  do AgentMail e a chave do Deep Research em configuração local autenticada e elevada.
+  Usar o canal WebSocket autenticado das mutações da WebUI e vincular a ação à sessão, ao
+  host, ao ID e à revisão. Ligar o formulário à operação restrita da fase 3 do Plano 18.
+  O gestor persiste referências e monta os arquivos individuais em leitura com
+  `AGENTMAIL_API_KEY_FILE`, `AGENTMAIL_INBOX_ID_FILE` e `INFERENCE_API_KEY_FILE`.
+  Gravar a nova revisão em arquivos privados e aplicar por CAS com as novas montagens.
+  Preservar a revisão anterior até validar a mudança e restaurá-la se a ativação falhar.
+  Mostrar a falha da tentativa com o estado observado da revisão efetiva. Verificar com
+  valores sintéticos que status, respostas, exportações, auditoria, logs, workspace,
+  contexto do agente e transcripts ficam livres de valores secretos e caminhos privados
+  de credenciais.
+- [ ] **1.4 · Confirmar disponibilidade e desativação.** Usar as operações autorizadas do
+  gestor para testar, salvar, ativar e desativar. Confirmar **Pronto** após `initialize`,
+  `tools/list` e a chamada MCP aplicável. Para Notes e Khan, usar leitura de fixture.
+  Para AgentMail, verificar o status e a leitura segura da caixa com double e reusar a
+  evidência de provedor conforme o Plano 18. Para Deep Research, exigir que busca e
+  inferência funcionem no pipeline com serviços sintéticos. Observar separadamente rejeição
+  de credencial, provedor indisponível e falha de configuração. Usar os prazos por app da
+  fase 4 do Plano 18 e mostrar o teste em andamento até o resultado do gestor. Ao desativar,
+  atualizar a listagem e retirar as ferramentas da sessão já aberta. Preservar dados e
+  referências de credenciais. Ao reativar, validar a configuração aplicável antes de voltar
+  a expor as ferramentas.
   [Gerenciador](../../nanobot/mcp_docker/service.py) · [Projeção das ferramentas](../../nanobot/agent/tools/mcp.py)
 
 ## Fase 2 — Skill nativa e template
@@ -57,16 +74,19 @@ do gestor. [Conferência inicial do Plano 18](18-2026-12-28-percival-runtime-mcp
   “configure minha caixa de e-mail” e “desative o Deep Research”. Consultar o estado pelo
   gateway e encaminhar à ação autenticada correspondente. A skill orienta a ação e pode ler
   o status autorizado. O usuário confirma as mutações no gerenciador, sob a sessão com
-  elevação. A skill nunca pede valores de credenciais na conversa. A skill precisa permanecer disponível quando um ou todos
-  os MCPs estiverem pendentes ou desativados. Verificar carregamento na imagem de distribuição e
-  invocação com e sem nome explícito. [Carregador de skills](../../nanobot/agent/skills.py) ·
+  elevação. A skill encaminha o usuário à WebUI para informar segredos. A consulta de status
+  usa a projeção redigida do gateway e funciona com todos os MCPs pendentes ou desativados.
+  A skill deve conter as instruções necessárias na imagem de distribuição. Verificar
+  carregamento e invocação com e sem nome explícito.
+  [Carregador de skills](../../nanobot/agent/skills.py) ·
   [Empacotamento](../../pyproject.toml:145) · [Skill operacional de referência](../../nanobot/skills/mcp-docker-operations/SKILL.md)
 - [ ] **2.2 · Atualizar o template `AGENTS.md`.** Nomear os quatro servidores, explicar como
   acionar a skill e orientar o agente a informar uma pendência que afete o pedido. Manter as
   instruções de projeto existentes e o sincronizador que cria apenas arquivos ausentes.
-  Usar o sinal do gateway no contexto da sessão para que o aviso também funcione quando o
-  template padrão é omitido ou o projeto usa um `AGENTS.md` próprio. O estado corrente vem
-  da projeção do gestor. [Template](../../nanobot/templates/AGENTS.md) ·
+  Usar a orientação permanente das capacidades do agente e o estado efetivo da sessão vindos
+  do gateway. Assim o aviso também funciona quando o template padrão é omitido ou o projeto
+  usa um `AGENTS.md` próprio. [Template](../../nanobot/templates/AGENTS.md) ·
+  [Capacidades no contexto](../../nanobot/templates/agent/capabilities.md) ·
   [Contexto do agente](../../nanobot/agent/context.py:237) · [Sincronizador](../../nanobot/utils/helpers.py:967)
 - [ ] **2.3 · Apresentar a próxima ação ao cliente.** Mostrar as pendências relevantes no
   primeiro acesso à WebUI e quando o cliente pede uma tarefa que depende da integração.
@@ -78,20 +98,26 @@ do gestor. [Conferência inicial do Plano 18](18-2026-12-28-percival-runtime-mcp
 ## Fase 3 — Aceite pelo fluxo real do cliente
 
 - [ ] Em uma instalação nova do Plano 19, abrir a WebUI e comprovar a skill presente, Notes e
-  Khan prontos, e os dois serviços externos identificados como pendentes. Configurar um desses
-  apps pela WebUI antes de escolher um provedor para o agente. Depois de configurar um provedor
-  de teste para o chat, configurar o outro app pela orientação da skill. Exercitar credencial
-  inválida e provedor indisponível e verificar a possibilidade de corrigir e retomar. Confirmar
-  no chat que o aviso muda quando a integração fica pronta.
-- [ ] Pedir a desativação em uma sessão já aberta. Confirmar a ação autenticada, conferir que o
-  gestor encerra o container, que as tools deixam de ser oferecidas e que os dados são
-  preservados. Reiniciar a instância, reexecutar a mesma instalação e atualizar para outra
-  composição. Conferir que a escolha se mantém nos três casos e que uma reativação explícita
-  devolve o serviço após o teste de prontidão.
-- [ ] Verificar que a experiência funciona com o template original, com `AGENTS.md` próprio e
-  em um projeto selecionado. Exercitar chamada sem elevação, revisão obsoleta, sessão sem
-  autorização para configurar, cliente anterior contra gateway novo e cliente novo contra
-  gateway sem a capacidade. Conferir que os controles restantes continuam utilizáveis.
-  Registrar os resultados da
-  WebUI, do agente e do gestor por caso. Referenciar a mesma prova na ficha de homologação
-  do Plano 19 quando a candidata exata for a mesma.
+  Khan prontos, e os dois serviços externos pendentes sem contêiner. Configurar um deles pela
+  WebUI antes de escolher um provedor para o agente. Depois de configurar um provedor de teste
+  para o chat, configurar o outro pela orientação da skill. Usar os serviços sintéticos e os
+  casos de falha do Plano 18. Exercitar uma troca de credencial inválida após uma ativação
+  válida e conferir o retorno à revisão utilizável. No Deep Research, conferir a seleção do
+  modelo padrão e validar uma combinação customizada de endpoint e modelo em fixture.
+  Confirmar no chat que o aviso muda quando a integração fica pronta.
+- [ ] Em fixtures de Notes e Khan, selecionar explicitamente raízes existentes válidas,
+  conferir que o gestor abre os dados preservados e provar a recusa de raiz incompatível ou
+  sem permissão. Pedir a desativação em uma sessão já aberta. Confirmar a ação autenticada,
+  conferir o encerramento do contêiner, a retirada das tools e a preservação dos dados.
+  Reusar a prova da mesma candidata no Plano 19 para restart, reexecução e atualização.
+  Conferir que a escolha se mantém e que a reativação explícita devolve o serviço após o teste
+  de prontidão.
+- [ ] Verificar o template original, o `AGENTS.md` próprio e um projeto selecionado. Exercitar
+  as recusas para sessão sem elevação, revisão obsoleta e tentativa de entrega de credencial
+  fora do canal local autorizado. Testar cliente atual e gateway atual, cliente anterior
+  compatível contra gateway novo e cliente novo contra gateway compatível sem a capacidade,
+  verificando bootstrap, leitura e mutação. Conferir a retomada da sessão depois de reinício
+  do host e que uma resposta atrasada de outro host não muda o estado selecionado nem permite
+  salvar segredos nele. Conferir que os controles restantes continuam utilizáveis.
+  Registrar os resultados da WebUI, do agente e do gestor por caso. Referenciar a mesma prova
+  na ficha de homologação do Plano 19 quando a candidata exata for a mesma.
