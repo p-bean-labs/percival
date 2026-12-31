@@ -345,7 +345,7 @@ def _ownership(server_id: str) -> dict[str, str]:
     if container is None:
         return {"container": "absent"}
     labels = container.get("Config", {})
-    label_map = labels.get("Labels") if isinstance(labels, dict) else None
+    label_map = cast(dict[str, object], labels).get("Labels") if isinstance(labels, dict) else None
     if not isinstance(label_map, dict) or not _owned_labels(server_id, cast(dict[str, object], label_map)):
         return {"container": "foreign"}
     return {"container": "owned"}
@@ -557,14 +557,19 @@ def _assert_app_mounts(container: dict[str, Any], server: ManagedServer) -> None
         raise BrokerError("minimum host access has unexpected binds")
     seen: set[str] = set()
     for item in cast(list[object], actual):
-        if not isinstance(item, dict) or item.get("Type") != "bind":
+        if not isinstance(item, dict):
             continue
-        target = item.get("Destination")
-        mount = declared.get(cast(str, target)) if isinstance(target, str) else None
-        rw_ok = item.get("RW") is (not mount.read_only) if mount is not None else False
-        if mount is None or item.get("Source") != mount.source or not rw_ok:
+        actual_mount = cast(dict[str, object], item)
+        if actual_mount.get("Type") != "bind":
+            continue
+        target = actual_mount.get("Destination")
+        if not isinstance(target, str):
             raise BrokerError("minimum host access has unexpected binds")
-        seen.add(cast(str, target))
+        mount = declared.get(target)
+        if (mount is None or actual_mount.get("Source") != mount.source
+            or actual_mount.get("RW") is not (not mount.read_only)):
+            raise BrokerError("minimum host access has unexpected binds")
+        seen.add(target)
     if seen != set(declared):
         raise BrokerError("declared app mount is missing from the container")
 
@@ -1210,7 +1215,7 @@ def _probe(server_id: str, data: dict[str, Any]) -> dict[str, Any]:
             "jsonrpc": "2.0", "id": 4, "method": "tools/call",
             "params": {"name": tool, "arguments": arguments},
         })
-        if not isinstance(response, dict) or "error" in response:
+        if "error" in response:
             raise BrokerError("probe call failed", 502)
         server.tools = tools
         if leave:

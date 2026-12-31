@@ -898,3 +898,36 @@ Plano 20 e persistência dos dados e das escolhas de ativação após reinício.
 - **Escopo pendente.** A integração da candidata exige o asset e a composição
   exatos de seis imagens e o fluxo de configuração do Plano 20. A homologação
   por sistema permanece na [Fase 9 do Plano 19](19-2026-12-28-percival-instalador-mcps-incluidos.md#fase-9--homologação-por-sistema).
+
+### Revalidação dos gates locais — 2026-12-31
+
+- **Tipagem.** Instalei as dependências de canal usadas pela CI além das
+  dependências do lockfile. Com essa preparação, os diagnósticos de imports
+  ausentes desapareceram. Corrigi as fronteiras dos dados recebidos do Docker,
+  das respostas do broker e da configuração oficial. O `basedpyright`
+  terminou com zero erros e avisos. O código testado tem como base
+  `0f5820c0`, com SHA-256
+  `f8e8afc971798c07464e9bc342368ffa38f8c9e97db313acd08bf6c703fa31c9`
+  do diff dos três módulos em `nanobot/mcp_docker`.
+- **Testes do produto.** O Ruff, a checagem de dependências e os 342 testes focados passaram. Os 166 testes
+  da CLI passaram em uma cópia descartável com diretório de build gravável.
+  A suíte paralela teve 9.443 aprovados, 50 ignorados e oito falhas. Com as dependências de canal instaladas, o teste de contrato dos campos de
+  canais passou. As falhas restantes foram reproduzidas em `c7fb2c98` no
+  mesmo ambiente. São seis casos de escopo no WebSocket, um de instruções
+  de contexto do agente e um de vinculação de contexto na execução de
+  ferramenta. A suíte ampla ainda bloqueia o aceite de gates.
+- **Imagem local do broker.** O Dockerfile gerou o manifesto
+  `sha256:19fe46bb2df97c3195ad22ddc02c72f4ae6c5d9bdf9e3b4306de0580610a1331`
+  para `linux/amd64`, com configuração
+  `sha256:cdb01b794900c0a26e6a74a3fb4df0821bb2e691d4f6a809a7f3ce4cba597b2e`.
+  No Engine 29.10.1, com gateway e token descartáveis, o health respondeu
+  HTTP 401 sem token e 200 com token em loopback. O Trivy 0.77.0, com banco
+  local de 2026-12-30, registrou 0 CRITICAL, 71 HIGH e zero achados de
+  segredo. O SBOM CycloneDX tem 96 componentes. O scan foi feito sobre a
+  imagem local e não substitui a triagem da candidata de distribuição.
+- **Bundle e sessão por sistema.** O checkout de `positronic-apps` em
+  `b17117c` ainda tem `v0.2.5` como release local mais recente. A composição
+  inspecionada tem gateway e CLI com a mesma imagem de produto. O asset de
+  seis imagens e o fluxo de cliente do Plano 20 seguem pendentes. As
+  fichas de origem dos quatro MCPs e a verificação preliminar da IaC
+  continuam aplicáveis aos respectivos digests e à revisão `0539aef`.

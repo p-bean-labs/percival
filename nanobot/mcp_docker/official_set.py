@@ -13,6 +13,7 @@ import os
 import stat
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
+from typing import Literal
 
 from nanobot.mcp_docker.contracts import DockerAppMount, DockerEnvValue, DockerHostConfig
 
@@ -52,7 +53,7 @@ class OfficialServer:
     stable_id: str
     repository: str
     acquisition: str
-    network: str
+    network: Literal["none", "bridge"]
     user: str
     data_target: str | None
     data_requirement: str | None
@@ -256,7 +257,8 @@ def authorize_official_secrets(
         if official is not None and mount.target not in declared:
             raise ValueError("secret bind is not a declared destination")
         if root and (_inside(mount.source, root) or mount.source == root):
-            expected_field = declared.get(mount.target).field if mount.target in declared else None
+            secret = declared.get(mount.target)
+            expected_field = secret.field if secret is not None else None
             expected = (
                 managed_secret_source(root, server_id, expected_field)
                 if expected_field is not None else None

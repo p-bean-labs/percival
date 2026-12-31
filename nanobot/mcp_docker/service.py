@@ -42,6 +42,7 @@ from nanobot.mcp_docker.contracts import SpawnResources
 from nanobot.mcp_docker.official_set import (
     OFFICIAL_SERVERS,
     RELEASE_ID,
+    OfficialServer,
     OfficialSetError,
     apply_data_source,
     apply_secret_reference,
@@ -89,9 +90,11 @@ def _redact(host: DockerHostConfig) -> dict[str, Any]:
             result["env"][name]["maskHint"] = _mask(entry.value)
     mounts = result.get("appMounts")
     if isinstance(mounts, list):
-        for item in mounts:
-            if isinstance(item, dict) and item.get("kind") == "secret":
-                item["source"] = REDACTED_SECRET
+        for item in cast(list[object], mounts):
+            if isinstance(item, dict):
+                mount = cast(dict[str, object], item)
+                if mount.get("kind") == "secret":
+                    mount["source"] = REDACTED_SECRET
     return result
 
 
@@ -1432,7 +1435,7 @@ class DockerMcpService:
             "running", "stopped", "container-missing", "image-missing", "unknown",
         } else "unknown"
         life = section.official_lifecycle.get(server_id) or OfficialServerLifecycle()
-        shutdown = None
+        shutdown: dict[str, object] | None = None
         if life.shutdown_observed is not None or life.shutdown_signal is not None:
             shutdown = {
                 "observed": life.shutdown_observed is True,
@@ -1477,12 +1480,13 @@ class DockerMcpService:
             life.shutdown_during_call = None
             life.shutdown_signal = None
             return
-        observed = shutdown.get("observed") is True
-        signal = shutdown.get("signal")
+        payload = cast(dict[str, object], shutdown)
+        observed = payload.get("observed") is True
+        signal = payload.get("signal")
         life.shutdown_observed = observed
-        life.shutdown_graceful = observed and shutdown.get("graceful") is True
-        life.shutdown_during_call = shutdown.get("duringCall") is True
-        life.shutdown_signal = signal if signal in {"EOF", "SIGTERM", "SIGKILL"} else None
+        life.shutdown_graceful = observed and payload.get("graceful") is True
+        life.shutdown_during_call = payload.get("duringCall") is True
+        life.shutdown_signal = signal if isinstance(signal, str) and signal in {"EOF", "SIGTERM", "SIGKILL"} else None
 
     def register_official_set(
         self,
@@ -1675,8 +1679,8 @@ class DockerMcpService:
         expected_server_revision: int,
         expected_confirmation: str,
         data_source: str | None = None,
-        environment: dict[str, str] | None = None,
-        secret_files: dict[str, str] | None = None,
+        environment: object = None,
+        secret_files: object = None,
     ) -> dict[str, Any]:
         """Apply typed app parameters. Do not publish tools until the next test."""
         official = self._official_target(server_id, expected_confirmation)
@@ -1694,8 +1698,13 @@ class DockerMcpService:
             section = config.tools.mcp_docker
             current = self._official_current(section, server_id, expected_revision, expected_server_revision)
             try:
-                host = self._official_host(official, section.configurations[server_id],
-                                           data_source, environment or {}, secret_files or {})
+                host = self._official_host(
+                    official,
+                    section.configurations[server_id],
+                    data_source,
+                    cast(dict[object, object], environment),
+                    cast(dict[object, object], secret_files),
+                )
             except (OfficialSetError, ValidationError, ValueError) as exc:
                 raise DomainError(400, "installation configuration does not satisfy the official profile") from exc
             correlation_id = uuid.uuid4().hex
@@ -1777,7 +1786,7 @@ class DockerMcpService:
             life.problem_code = None
             if publish:
                 current.active = True
-                current.tools = [name for name in tools if isinstance(name, str)]
+                current.tools = [name for name in cast(list[object], tools) if isinstance(name, str)]
                 current.state = "running"
                 life.intent = "enabled"
             else:
@@ -1799,7 +1808,7 @@ class DockerMcpService:
         *,
         server_id: str,
         field: str,
-        value: str,
+        value: object,
         expected_revision: int,
         expected_server_revision: int,
         expected_confirmation: str,
@@ -1864,7 +1873,7 @@ class DockerMcpService:
         return self.config.run_serialized(transaction)
 
     @staticmethod
-    def _official_target(server_id: str, confirmation: str):
+    def _official_target(server_id: str, confirmation: str) -> OfficialServer:
         if confirmation != server_id:
             raise DomainError(400, "confirmation must equal server_id")
         try:
@@ -1890,11 +1899,11 @@ class DockerMcpService:
 
     @staticmethod
     def _official_host(
-        official,
+        official: OfficialServer,
         current: DockerHostConfig,
         data_source: str | None,
-        environment: dict[str, str],
-        secret_files: dict[str, str],
+        environment: dict[object, object],
+        secret_files: dict[object, object],
     ) -> DockerHostConfig:
         host = apply_data_source(official, data_source) if data_source is not None else current
         if data_source is None and official.data_target is not None and not any(
@@ -1912,7 +1921,7 @@ class DockerMcpService:
             if name not in env:
                 env[name] = DockerEnvValue(kind="plain", value=value)
         for name, value in environment.items():
-            if not isinstance(value, str) or not value or "\x00" in value:
+            if not isinstance(name, str) or not isinstance(value, str) or not value or "\x00" in value:
                 raise OfficialSetError("environment value rejected")
             env[name] = DockerEnvValue(kind="plain", value=value)
         host = host.model_copy(update={"env": env, "mounts": [], "network": official.network})
