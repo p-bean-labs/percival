@@ -62,8 +62,8 @@ mesma rodada de homologação de cada sistema. Suporte é registrado por perfil 
   autorização do bootstrap. Reusar a exclusão de escritores da etapa protegida e a operação
   tipada do Plano 18. O gateway permanece escritor da configuração quando ativo. Preparar
   dados novos de Notes e Khan somente para instalações elegíveis, em caminhos dedicados e com
-  acesso para os UIDs esperados. Criar a raiz dedicada de relatórios do Deep Research quando
-  o gestor preparar a primeira ativação. Em upgrade, respeitar instâncias e escolhas existentes e
+  acesso para os UIDs esperados. Aplicar o perfil sem volume de dados do Deep Research, que
+  retorna relatórios como texto. Em upgrade, respeitar instâncias e escolhas existentes e
   apresentar conflitos de ID ou de ownership para resolução explícita. Em upgrade de schema 1,
   consultar o estado e pedir autorização para a migração na confirmação da instalação quando
   já for possível identificar a revisão. Caso a revisão só seja conhecida depois, pedir a
@@ -99,7 +99,8 @@ mesma rodada de homologação de cada sistema. Suporte é registrado por perfil 
   gateway e do broker. Se houver mudança de dados, parar os escritores envolvidos e verificar
   o backup correspondente antes da migração. Exercitar interrupção entre o commit de um app e
   a consolidação da geração. Reconciliar o journal antes de retomar. Exigir preservação do vault,
-  do calendário, dos relatórios e dos arquivos privados em cada ação aplicável.
+  do calendário, dos arquivos privados e de outros dados persistentes já configurados em
+  cada ação aplicável.
 - [ ] **3.3 · Recuperar com a geração preservada.** Manter receita, composição e imagens anteriores
   para recuperação sem novo pull. Separar retorno de imagem e restauração de dados por app.
   Exercitar retorno ao último conjunto aceito, incluindo o upgrade a partir do perfil público
