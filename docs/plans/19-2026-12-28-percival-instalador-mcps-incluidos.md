@@ -657,7 +657,7 @@ Percival permanece `6ddd0f1a` e os scripts da IaC permanecem na revisão `f37fb3
     Engine do host não foram tocados. Homologação por alvo e publicação continuam na
     Fase 9 / gates de release.
 
-- [ ] **2.1 · Renderizar o Compose.** Incluir gateway e broker com referências imutáveis, socket
+- [x] **2.1 · Renderizar o Compose.** Incluir gateway e broker com referências imutáveis, socket
   exclusivo do broker, canal autenticado em loopback e mounts mínimos. Provisionar e verificar
   o token com grupo dedicado no contexto efetivo de UID/GID dos dois serviços.
   Provisionar a raiz de segredos fora do estado protegido e do workspace, com as
@@ -669,6 +669,19 @@ Percival permanece `6ddd0f1a` e os scripts da IaC permanecem na revisão `f37fb3
   exclusivamente pelo gestor.
   [Receita atual](../../../positronic-bean-IaC/scripts/distribution_compose.py) ·
   [Diagnóstico do token](15-2026-12-27-percival-diagnostico-broker-mcp-docker.md)
+
+  **Execução — 2026-12-31 (IaC `9fcb8c5`).** A receita agora materializa o par gateway/broker
+  com referências OCI imutáveis, `network_mode: service:nanobot-gateway`, portas somente no
+  gateway em loopback e socket Docker exclusivo do broker. O bootstrap resolve o grupo privado
+  do usuário, lê o GID real do socket, provisiona token `0640`, política `0444`, raiz de segredos
+  e entrada do gestor fora de estado/`Work`, e recusa sobreposições ou permissões divergentes.
+  O Compose valida o token e os binds individuais somente leitura, o broker usa `user 65532:65532`,
+  `group_add`, `cap_drop ALL`, `no-new-privileges`, limites e healthcheck; o gateway mantém
+  WebUI/TUI, `Work`, autenticação e KG. Lifecycle, activation e recovery reconhecem o broker como
+  sidecar e param/reiniciam o par sem tratá-lo como escritor adicional. Assets foram regenerados.
+  Verificação: `build_install_assets.py --check`, `py_compile`, `git diff --check` e 52 testes
+  focados de Compose/recovery passaram. A suíte ampla permanece limitada pelos testes de rede do
+  sandbox; a publicação/pull do broker é gate posterior de release.
 - [ ] **2.2 · Integrar a operação do gestor.** Entregar a composição verificada em entrada somente
   leitura e protegida contra escrita da sessão do agente. Vincular o pedido à instalação e à
   autorização do bootstrap. Reusar a exclusão de escritores da etapa protegida e a operação
