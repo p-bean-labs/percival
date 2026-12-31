@@ -442,3 +442,19 @@ def test_deep_research_accepts_only_declared_endpoint_and_retriever(tmp_path: Pa
     # The declared default stays in place; the endpoint is optional.
     assert host.env["INFERENCE_LLM"].value == "openai:gpt-4o-mini"
     assert host.network == "bridge"
+
+
+def test_exclude_restore_preserves_official_lifecycle(tmp_path: Path) -> None:
+    domain = _service(tmp_path)
+    registered = _register(domain)
+    excluded = domain.act("exclude", {
+        "server_id": NOTES_ID, "expected_revision": registered["revision"],
+        "expected_server_revision": 0, "expected_confirmation": NOTES_ID,
+    })
+    section = load_config(tmp_path / "config.json").tools.mcp_docker
+    assert NOTES_ID not in section.servers
+    assert NOTES_ID not in section.official_lifecycle
+    domain.restore_backup(Path(excluded["backup"]), excluded["revision"], NOTES_ID)
+    section = load_config(tmp_path / "config.json").tools.mcp_docker
+    assert NOTES_ID in section.servers
+    assert section.official_lifecycle[NOTES_ID].intent == "unset"

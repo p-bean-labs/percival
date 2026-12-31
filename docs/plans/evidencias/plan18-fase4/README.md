@@ -45,3 +45,18 @@ Notas de precisão sobre estes arquivos:
   Pronto foi provado logo depois, no fim do `phase2-agentmail.json` (campo
   `khanRecovery`): `deactivate` seguido de `test_official` com publicação levou
   o Khan de `awaiting-configuration` de volta para `ready` (Pronto).
+
+- `phase3b-deepresearch-sizing.json`: ensaio sintético parcial de 2026-12-31.
+  Sete chamadas serializadas terminaram em 57,153 s, com pico amostrado de
+  432,7 MiB e 28 processos. O timeout de 12 s e a chamada seguinte foram
+  observados; o cancelamento recebeu HTTP 202 e a chamada seguinte funcionou.
+  O contador de workers retornou zero mesmo durante a chamada e não comprova
+  sua coleta. A desativação aguardou 43,139 s e ocorreu após a chamada terminar.
+  O ensaio foi interrompido na etapa seguinte porque o driver não dispõe do
+  executável Docker; a parada direta em 10 s não foi medida.
+
+- `phase4-worker-lifecycle.json`: repetição com consulta Docker corrigida para
+  incluir PID. Um worker foi observado durante cada chamada; após timeout de
+  12 s e cancelamento, nenhum worker aparecia e a chamada seguinte funcionou.
+  Uma parada Docker com prazo de 10 s durante worker ativo terminou em 0,226 s;
+  a chamada retornou 503. Este ensaio direto não substitui a parada pelo gestor.

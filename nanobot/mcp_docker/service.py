@@ -1017,6 +1017,8 @@ class DockerMcpService:
             "action": action,
             "server_id": server_id,
             "source_revision": section.revision,
+            "official_lifecycle": section.official_lifecycle[server_id].model_dump(mode="json", by_alias=True)
+            if server_id in section.official_lifecycle else None,
             "server": section.servers[server_id].model_dump(mode="json", by_alias=True),
             "configuration": section.configurations[server_id].model_dump(mode="json", by_alias=True),
             "app_release": section.app_releases[server_id].model_dump(mode="json", by_alias=True)
@@ -1223,6 +1225,7 @@ class DockerMcpService:
                     del section.servers[server_id]
                     del section.configurations[server_id]
                     section.app_releases.pop(server_id, None)
+                    section.official_lifecycle.pop(server_id, None)
                 elif current is not None:
                     current.revision += 1
                     if action == "configure" and host is not None:
@@ -1327,6 +1330,8 @@ class DockerMcpService:
             server_id = manifest_obj.get("server_id")
             server = DockerServer.model_validate(manifest_obj.get("server"))
             host = DockerHostConfig.model_validate(manifest_obj.get("configuration"))
+            raw_lifecycle = manifest_obj.get("official_lifecycle")
+            official_lifecycle = OfficialServerLifecycle.model_validate(raw_lifecycle) if raw_lifecycle is not None else None
             raw_app_release = manifest_obj.get("app_release")
             app_release = ManagedAppReference.model_validate(raw_app_release) if raw_app_release is not None else None
             if not isinstance(server_id, str) or server.server_id != server_id:
@@ -1352,6 +1357,8 @@ class DockerMcpService:
                 raise DomainError(503, "an MCP Docker transition is unresolved; inspect the pending recovery state")
             if server_id in section.servers:
                 raise DomainError(409, "restore refuses to overwrite an existing server")
+            if official_lifecycle is not None and section.schema_version != 2:
+                raise DomainError(409, "official lifecycle backup requires MCP config schema version 2")
             if app_release is not None:
                 if section.schema_version != 2:
                     raise DomainError(409, "catalog-managed backup requires MCP config schema version 2")
@@ -1388,6 +1395,8 @@ class DockerMcpService:
                 section.configurations[server_id] = host
                 if app_release is not None:
                     section.app_releases[server_id] = app_release
+                if official_lifecycle is not None:
+                    section.official_lifecycle[server_id] = official_lifecycle
                 section.revision += 1
                 save_config(config, path)
             except Exception:

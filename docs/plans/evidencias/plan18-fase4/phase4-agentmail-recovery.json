@@ -1,0 +1,8 @@
+{
+  "originalBackupRestored": true,
+  "excludedRevision": 4,
+  "restoredRevision": 5,
+  "intent": "disabled",
+  "running": false,
+  "pin": "docker.io/pbeanlabs/percival-agentmail-mcp@sha256:addc49e7fd7b7e00937f7cccd49af2fa4d98aaa868337b8b1409b93b3d65c934"
+}
