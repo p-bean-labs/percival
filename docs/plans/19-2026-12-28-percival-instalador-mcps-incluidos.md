@@ -10,9 +10,9 @@ registrados como **Aguardando configuração**, com as imagens verificadas e sem
 O [Plano 20](20-2026-12-28-percival-skill-configuracao-mcps.md) cobre a ativação
 posterior pela WebUI.
 
-Este plano amplia o instalador do Plano 10 e o Plano 02 da IaC. As imagens de origem já foram
-homologadas para `linux/amd64`. O Plano 18 registra as fichas e qualifica o perfil do gestor,
-do broker e do Engine. A IaC mantém scripts, bundle, Compose e lifecycle do deployment.
+Este plano amplia o instalador do Plano 10 e o Plano 02 da IaC. Os quatro digests dos MCPs
+foram homologados na origem para `linux/amd64`. O Plano 18 registra as fichas e as provas
+de integração local pelo gestor. A IaC mantém scripts, bundle, Compose e lifecycle do deployment.
 O Percival mantém estado e operações dos MCPs. Linux x86-64 é a referência inicial.
 A IaC gera os assets e `positronic-apps` hospeda e atesta o bundle. Os assets Bash e PowerShell
 seguem o mesmo contrato de preparação de dependências. Os quatro MCPs da release são instalados
@@ -24,12 +24,48 @@ mesma rodada de homologação de cada sistema. Suporte é registrado por perfil 
 · [Tarefa recorrente do instalador](recurring-tasks/ATUALIZAR_INSTALADOR_PERCIVAL.md)
 · [Relatório da implementação atual](../reports/2026-12-28-instalador-percival.md)
 
-Para os ensaios de migração e recuperação, reutilizar os casos de persistência
-de Notes e Khan após recriação, recuperação do AgentMail via backup no schema 2
-e timeout e cancelamento do Deep Research. A integração local por
-digest está concluída na Fase 4 do Plano 18. A Fase 5 reúne a matriz preliminar e os casos de runtime para a sessão conjunta.
-[Matriz da Fase 5](18-2026-12-28-percival-runtime-mcps-incluidos.md#matriz-de-pré-qualificação--2026-12-31).
-[Evidências do gestor](evidencias/plan18-fase4/README.md).
+## Evidência herdada e limites do host
+
+- **Linux nativo.** Omarchy 4.6.3 x86-64, Engine 29.10.1 e Compose v5.8.1
+  sustentam o desenvolvimento com daemon já disponível. O daemon também atende
+  à instalação existente. O Plano 18 reiniciou apenas o broker descartável e
+  comprovou a reconciliação ao abrir uma conexão do runtime, com releitura de
+  dados e desativação preservada. Reservar o reinício do daemon, a reexecução
+  do asset e o preparo por APT para a sessão em Ubuntu 24.04 LTS descartável.
+  O ISO disponível era 26.04.1. [Matriz Linux](18-2026-12-28-percival-runtime-mcps-incluidos.md#matriz-de-pré-qualificação--2026-12-31)
+  · [Recuperação do broker](18-2026-12-28-percival-runtime-mcps-incluidos.md#recuperação-após-reinício-do-broker-no-linux)
+- **Permissões e aquisição na fixture.** Sem elevação para criar grupo, a
+  fixture usou o GID do grupo `docker` para o token e as pastas de segredos.
+  O vault `0700` do Notes, de UID 65532, ficou inacessível à conta do host
+  e foi inspecionado por contêiner auxiliar. O helper `desktop` falhou por timeout
+  de GPG em builds e pulls, e a prova anônima usou configuração Docker
+  temporária. Verificar o grupo dedicado, a escrita pelos UIDs efetivos e a
+  aquisição anônima no contexto selecionado na rodada do instalador.
+  [Evidências do gestor](evidencias/plan18-fase4/README.md)
+  · [Achados da Fase 4](18-2026-12-28-percival-runtime-mcps-incluidos.md#fase-4--provar-o-contrato-de-cada-imagem-pelo-gestor)
+- **Desktop.** O Desktop Linux 4.103.0 iniciou com Engine 29.10.2, recusado
+  pelo gate. A sondagem descartável do socket exigiu grupo suplementar 0.
+  O compartilhamento recusou `/tmp`, e o broker também recusou a origem
+  compartilhada sob `/home` por falta de correspondência canônica entre o
+  caminho do cliente e o inventário da VM. A remoção de ACL no host
+  deixou o arquivo legível no contêiner sob `fakeowner`. Exigir prova do
+  mapeamento de caminhos e aliases, da recusa a raízes protegidas e do
+  isolamento dos arquivos de segredo no backend efetivo. Falta acesso a
+  um Mac arm64. A VM Windows 11 x64 está inacessível nesta sessão e ainda
+  requer confirmação de virtualização aninhada e WSL 2 com contêineres Linux.
+  Os itens 5.1–5.3 do Plano 18 foram encerrados por decisão de Bill
+  com a evidência disponível. A homologação por alvo permanece na Fase 9.
+  [Ensaio Desktop Linux](18-2026-12-28-percival-runtime-mcps-incluidos.md#ensaio-do-item-52-no-docker-desktop-para-linux)
+  · [Limitações por sistema](18-2026-12-28-percival-runtime-mcps-incluidos.md#limitações-por-sistema)
+- **Candidata e gates.** O release local `v0.2.5` contém a composição
+  de gateway e CLI. Gerar a candidata de seis imagens, com o core do
+  Plano 20 e o broker vinculados à mesma ficha. A última revalidação do
+  Plano 18 registrou tipagem, Ruff e testes focados aprovados. Os testes da
+  CLI passaram em cópia descartável com saída WebUI gravável. A suíte
+  ampla continua aberta com oito falhas reproduzidas na base. SBOM e
+  scan do broker local são evidência daquele build. Resolver os gates
+  aplicáveis e registrar SBOM, scan e triagem do broker da candidata
+  exata para a Fase 9. [Revalidação do Plano 18](18-2026-12-28-percival-runtime-mcps-incluidos.md#revalidação-dos-gates-locais--2026-12-31)
 
 ## Fase 1 — Bundle e aquisição
 
@@ -43,8 +79,14 @@ digest está concluída na Fase 4 do Plano 18. A Fase 5 reúne a matriz prelimin
   do image ID local. Incluir o perfil operacional exato de cada app e a referência à matriz
   de host/daemon vinculada à release. Provisionar a política do broker a partir dos insumos
   confiáveis da release, independentemente do índice.
-  Derivar a identidade da composição dos insumos de runtime verificados no manifesto. Validar
-  IDs únicos, conjunto completo, referências fixadas, plataformas, arquivos e revisão da receita.
+  Derivar a identidade da composição completa dos insumos de runtime verificados no manifesto.
+  Incluir o documento do conjunto oficial no formato exato de `composition_document()`,
+  com o ID da release MCP, IDs públicos e internos, pins e plataforma compatíveis com
+  o core e o broker da candidata. No Plano 18, o gestor aceita apenas
+  `2026-12-31.plan18` e o hash desse documento vincula a confirmação do gestor.
+  Atualizar em conjunto o contrato aceito pelo runtime e o documento do bundle
+  quando os pins oficiais mudarem. Validar IDs únicos, conjunto completo,
+  referências fixadas, plataformas, arquivos e revisão da receita.
   Manter a leitura e a recuperação de bundles e registros anteriores compatíveis.
   As imagens do gateway e da CLI
   continuam compartilhando a mesma referência de core. [Contrato atual do bundle](../../../positronic-bean-IaC/docs/deployment-bundle-v2.md)
@@ -53,8 +95,11 @@ digest está concluída na Fase 4 do Plano 18. A Fase 5 reúne a matriz prelimin
   conferir o manifesto e seus arquivos. A fase 5 cobre a preparação do verificador e do host.
   Validar a composição e a compatibilidade do Engine existente ou preparado antes do pull e de
   alterar o estado do Percival. Aplicar a matriz conjunta da fase 2 do Plano 18 ao par
-  gateway/broker. A matriz do par determina os perfis aceitos. O mínimo histórico de 28.0.0
-  documenta o instalador do core.
+  gateway/broker. Usar `require_broker_distribution_engine` para exigir o servidor
+  Engine 29.10.1 com `OSType=linux` no contexto selecionado. O bootstrap também
+  exige `docker compose` v2 ou posterior. O mínimo histórico de 28.0.0 segue no
+  instalador do core sem broker. O override do broker fica
+  restrito à fixture descartável.
   O instalador declara os quatro MCPs incluídos no mesmo fluxo de autorização da
   instalação. O gerador e `--inspect` devem usar esse contrato, com `--inspect` permanecendo
   somente leitura. [Bootstrap](../../../positronic-bean-IaC/scripts/install_bootstrap.py) ·
@@ -72,7 +117,11 @@ digest está concluída na Fase 4 do Plano 18. A Fase 5 reúne a matriz prelimin
 
 - [ ] **2.1 · Renderizar o Compose.** Incluir gateway e broker com referências imutáveis, socket
   exclusivo do broker, canal autenticado em loopback e mounts mínimos. Provisionar e verificar
-  o token no contexto efetivo de UID/GID dos dois serviços. Vincular a identidade do broker,
+  o token com grupo dedicado no contexto efetivo de UID/GID dos dois serviços.
+  Provisionar a raiz de segredos fora do estado protegido e do workspace, com as
+  visões do gateway e do broker apontando para a mesma raiz dedicada. Verificar a
+  travessia dos diretórios `0710` pelo grupo dedicado e os binds individuais
+  somente leitura para o UID do app. Vincular a identidade do broker,
   o projeto e o Engine ao registro da instalação. Preservar os contratos atuais de WebUI, TUI,
   `Work`, autenticação e KG. Os contêineres dos quatro apps são criados e reconciliados
   exclusivamente pelo gestor.
@@ -81,13 +130,19 @@ digest está concluída na Fase 4 do Plano 18. A Fase 5 reúne a matriz prelimin
 - [ ] **2.2 · Integrar a operação do gestor.** Entregar a composição verificada em entrada somente
   leitura e protegida contra escrita da sessão do agente. Vincular o pedido à instalação e à
   autorização do bootstrap. Reusar a exclusão de escritores da etapa protegida e a operação
-  tipada do Plano 18. O gateway permanece escritor da configuração quando ativo. Preparar
-  dados novos de Notes e Khan somente para instalações elegíveis, em caminhos dedicados fora
-  das raízes protegidas pelo broker. Aplicar `mounts: []` e declarar os binds graváveis em
+  tipada do Plano 18. O gateway permanece escritor da configuração quando ativo. Inicializar
+  o schema 2 em instalações novas. Preparar dados novos de Notes e Khan somente para instalações
+  elegíveis, em caminhos dedicados fora das raízes protegidas pelo broker. Aplicar
+  `mounts: []` e declarar os binds graváveis em
   `app_mounts` para `/vault` (`65532:65532`) e `/data` (`1000:1000`), respectivamente,
-  com rede `none`.
+  com rede `none`. Usar `KHAN_WORKSPACE_DIR=/data`, lock habilitado e os defaults
+  `nanobot` e `America/Sao_Paulo` no caso novo. No broker, a parada gerenciada do
+  Khan usa SIGTERM com 15 s de graça.
   AgentMail e Deep Research usam bridge e recebem apenas os binds individuais de segredo
-  quando configurados. O Deep Research retorna relatórios como texto. Em upgrade, respeitar
+  quando configurados. O broker aplica o modo de rede, e o acesso aos destinos externos
+  depende da rede do host. Usar os tetos padrão de 1 GiB e 256 processos verificados com
+  a carga sintética gerenciada, com limites superiores sujeitos à política do deployment.
+  O Deep Research retorna relatórios como texto. Em upgrade, respeitar
   instâncias e escolhas existentes e apresentar conflitos de ID ou de ownership para
   resolução explícita. Em upgrade de schema 1, consultar o estado. Quando a revisão for conhecida,
   pedir autorização para a migração na confirmação da instalação. Caso só seja conhecida depois, pedir a
@@ -95,7 +150,9 @@ digest está concluída na Fase 4 do Plano 18. A Fase 5 reúne a matriz prelimin
   ser reusada na retomada. Sem autorização, preservar a geração anterior.
 - [ ] **2.3 · Consolidar a geração e informar o estado.** Exigir gateway e broker operacionais,
   as quatro imagens verificadas e um resultado do gestor para os quatro IDs. Em instalação
-  limpa, Notes e Khan só aparecem **Pronto** após teste de protocolo e chamada segura.
+  limpa, o registro oficial sozinho deixa os apps pendentes. Configurar os diretórios
+  de Notes e Khan pelo gestor, testar `initialize`, `tools/list` e uma chamada segura,
+  e publicar as ferramentas pelo gestor antes de reportá-los **Pronto**.
   AgentMail e Deep Research sem configuração devem aparecer **Aguardando configuração**.
   Verificar que o gestor mantém esses dois registros sem contêiner enquanto a configuração
   estiver ausente e disponibiliza as ferramentas depois da ativação bem-sucedida.
@@ -127,7 +184,10 @@ digest está concluída na Fase 4 do Plano 18. A Fase 5 reúne a matriz prelimin
   o backup correspondente antes da migração. Exercitar interrupção entre o commit de um app e
   a consolidação da geração. Reconciliar o journal antes de retomar. Exigir preservação do vault,
   do calendário, dos arquivos privados e de outros dados persistentes já configurados em
-  cada ação aplicável.
+  cada ação aplicável. Reusar as provas de recriação de Notes e Khan,
+  recuperação do AgentMail via backup no schema 2 com a intenção preservada e
+  timeout e cancelamento do Deep Research como base dos casos na candidata.
+  [Evidências do gestor](evidencias/plan18-fase4/README.md)
 - [ ] **3.3 · Recuperar com a geração preservada.** Manter receita, composição e imagens anteriores
   para recuperação sem novo pull. Separar retorno de imagem e restauração de dados por app.
   Exercitar retorno ao último conjunto aceito, incluindo o upgrade a partir do perfil público
@@ -359,6 +419,9 @@ daemon e o Compose e identificar a plataforma OCI do bundle. A oferta automátic
 
 A rodada de cada alvo usa o roteiro de captura, fixtures de runtime e casos de
 recusa preparados no [item 5.3 do Plano 18](18-2026-12-28-percival-runtime-mcps-incluidos.md#preparação-da-rodada-do-item-53).
+Linux x86-64 abre a rodada. As sessões bloqueadas por ambiente ou backend
+seguem pendentes na ficha do respectivo alvo. Usar a mesma sessão para o
+runtime gerenciado do Plano 18, o instalador e o aceite integrado do Plano 20.
 
 - [ ] Gerar os instaladores pelos scripts da IaC. Validar o manifesto do bundle, `--inspect`,
   a receita e a identidade das seis imagens. Exercitar bundle alterado, falha de pull parcial,
@@ -368,7 +431,7 @@ recusa preparados no [item 5.3 do Plano 18](18-2026-12-28-percival-runtime-mcps-
   digests e hashes efetivamente testados. Registrar o alcance da verificação de procedência na
   candidata. O workflow de `positronic-apps` gera a atestação oficial na tag autorizada.
   [Workflow de atestação](../../../positronic-apps/.github/workflows/attest-bundle.yml)
-- [ ] **Percurso de host limpo nos três sistemas.** Na mesma rodada por alvo, registrar o hash
+- [ ] **Percurso de host limpo por alvo.** Na mesma rodada por alvo, registrar o hash
   do asset daquela plataforma e o hash do bundle da candidata usados desde o download até o
   primeiro acesso. Identificar as duas gerações usadas na atualização e recuperação. Começar fora dos
   checkouts, com conta comum, sem Docker Desktop ou Engine preparado e com Python e `gh`
@@ -380,13 +443,17 @@ recusa preparados no [item 5.3 do Plano 18](18-2026-12-28-percival-runtime-mcps-
   ensaiado. Usar fixtures de CI para recusas e caminhos que elas conseguem reproduzir, mantendo
   o aceite de Desktop ligado à sessão real do host.
   [Matriz de referência da IaC](../../../positronic-bean-IaC/docs/plans/02-percival-instalacao-maquina-usuario.md#matriz-de-qualificação-e-acesso)
-- [ ] **Percurso de uso na mesma candidata.** Verificar a procedência antes do preparo do Docker
-  e conferir o pull anônimo das seis imagens e o startup do gateway e do broker. Fazer login,
+- [ ] **Percurso de uso na mesma candidata.** Verificar a procedência antes do preparo do Docker,
+  conferir os seis pins e iniciar gateway e broker. Na rodada pré-publicação, usar os artefatos
+  da candidata verificados por identidade e registrar quais já permitem pull anônimo. Fazer login,
   usar a WebUI sem provedor de modelo e abrir o launcher quando a candidata fornecer cliente
   para o alvo. Confirmar Notes e Khan prontos, AgentMail e Deep Research pendentes sem credenciais
   e a skill disponível.
-  Usar os fixtures dos Planos 18 e 20 para verificar configuração, chamadas seguras, desativação
-  e reativação. A prova com provedor real segue as condições registradas no Plano 18.
+  Usar as fixtures dos Planos 18 e 20 para verificar configuração, chamadas seguras, desativação
+  e reativação. No Desktop, confirmar o mapeamento canônico dos binds e o acesso efetivo aos
+  dados e aos arquivos de segredo antes de considerar o perfil apto. Reusar a leitura real
+  do AgentMail nas condições da ficha e registrar validação complementar se o perfil
+  integrado mudar essas condições. A prova do Deep Research usa serviços sintéticos.
   Reiniciar o daemon ou Desktop, reexecutar o instalador e provar
   persistência e a desativação mantida após reexecução/upgrade. Exercitar atualização e
   recuperação na mesma rodada, com a última geração compatível disponível para o alvo.

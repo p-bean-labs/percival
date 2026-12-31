@@ -4,7 +4,8 @@
 
 Incluir uma skill nativa que ajuda o cliente a configurar, testar, desativar e reativar Notes,
 Khan Calendar, AgentMail e Deep Research. A skill vem na própria imagem e pode ser invocada na
-primeira conversa. O template `AGENTS.md` ensina como pedir ajuda. O gateway informa o estado
+primeira conversa após configurar um provedor para o chat. A área MCP da WebUI funciona
+antes dessa escolha. O template `AGENTS.md` ensina como pedir ajuda. O gateway informa o estado
 observado de cada integração para que o cliente saiba o que falta antes de tentar usá-la.
 
 O Plano 18 confirma os perfis dos quatro servidores e dá ao gestor o modelo de estado e as
@@ -17,6 +18,34 @@ de skills do Plano 16 e as configurações autenticadas do gestor.
 · [Plano 19](19-2026-12-28-percival-instalador-mcps-incluidos.md) · [Plano 16](16-2026-12-27-percival-dependencias-skills-docker.md) ·
 [Rotas MCP Docker](../../nanobot/webui/settings_routes.py:413)
 
+## Evidência herdada e limites do host
+
+- **Gestor no Engine nativo.** A Fase 4 do Plano 18 comprovou registro pendente
+  sem contêiner, persistência de Notes e Khan, leitura autorizada do
+  AgentMail e busca e inferência sintéticas do Deep Research. O smoke do Notes
+  usou o loop do agente com provedor determinístico. A WebUI local, a
+  invocação da skill e a atualização de uma sessão aberta ainda precisam
+  ser exercitadas no fluxo deste plano. O reinício isolado do broker
+  comprovou a reconciliação ao abrir uma nova conexão do runtime.
+  [Evidências da Fase 4](evidencias/plan18-fase4/README.md)
+  · [Aceite local](18-2026-12-28-percival-runtime-mcps-incluidos.md#aceite-local-no-engine-nativo--2026-12-31)
+- **Fixtures no Omarchy.** A bridge padrão não alcançou a fixture HTTP no
+  endereço do host. Recriar os serviços sintéticos em contêineres alcançáveis
+  pelos MCPs na mesma rede e usar notas pequenas, pois o corpo HTTP do
+  broker tem limite de 64 KiB. A prova de segredos usou o grupo `docker`
+  por falta de elevação para criar um GID dedicado. A sessão integrada
+  precisa da raiz e do grupo dedicados do Plano 19.
+  [Achados da Fase 4](18-2026-12-28-percival-runtime-mcps-incluidos.md#fase-4--provar-o-contrato-de-cada-imagem-pelo-gestor)
+- **Aceite por plataforma.** A candidata de seis imagens e o ensaio de
+  host limpo Ubuntu 24.04 LTS estão pendentes. Falta acesso a um Mac arm64
+  e à VM Windows 11 x64. No Desktop Linux sondado, Engine 29.10.2,
+  tradução de caminhos e visibilidade efetiva das ACLs impediram a prova
+  dos mounts gerenciados. O desenvolvimento da WebUI e da skill pode
+  avançar no Engine nativo. Registrar o aceite integrado por alvo
+  na mesma rodada da Fase 9 do Plano 19, com o backend e os arquivos
+  privados exercitados nessa candidata.
+  [Limites do host no Plano 19](19-2026-12-28-percival-instalador-mcps-incluidos.md#evidência-herdada-e-limites-do-host)
+
 ## Fase 1 — Estado e configuração na WebUI
 
 - [ ] **1.1 · Projetar o estado do gestor.** Usar uma projeção do estado do gestor por ID
@@ -24,6 +53,9 @@ de skills do Plano 16 e as configurações autenticadas do gestor.
   estado, requisitos pendentes, último teste e motivo acionável quando aplicável. Distinguir
   **Aguardando configuração**, **Pronto**, **Desativado** e **Com problema**. Vincular o último
   teste à revisão exercitada e informar quando a configuração ativa ainda precisa ser testada.
+  A projeção do Plano 18 pode retornar `needsRetest=true` após reiniciar um app,
+  com intenção habilitada. Mostrar a necessidade de reteste mesmo quando todos
+  os parâmetros estão presentes.
   Se a observação estiver indisponível, sinalizar isso e conservar a intenção registrada.
   Negociar a capacidade opcional pelo contrato da WebUI e manter o protocolo base. Se o host
   oferecer a função e ainda não tiver o conjunto oficial, informar que falta provisioná-lo.
@@ -48,8 +80,17 @@ de skills do Plano 16 e as configurações autenticadas do gestor.
   host, ao ID e à revisão. Ligar o formulário à operação restrita da fase 3 do Plano 18.
   O gestor persiste referências e monta os arquivos individuais em leitura com
   `AGENTMAIL_API_KEY_FILE`, `AGENTMAIL_INBOX_ID_FILE` e `INFERENCE_API_KEY_FILE`.
-  Gravar a nova revisão em arquivos privados e aplicar por CAS com as novas montagens.
-  Preservar a revisão anterior até validar a mudança e restaurá-la se a ativação falhar.
+  Usar a raiz gerenciada dedicada provisionada pelo Plano 19, fora do estado protegido,
+  do workspace e dos mounts de tools. No perfil nativo, a restrição de travessia
+  depende dos diretórios `0710` e do grupo dedicado. Os arquivos `0444` dão
+  leitura ao UID do app via bind. Validar
+  o acesso efetivo também no backend Desktop da candidata.
+  Implementar no gestor a troca recuperável de credenciais com CAS nas revisões do
+  gestor e do servidor. Aplicar os campos da nova configuração em conjunto,
+  preservando arquivos, referências e intenção da revisão utilizável até o resultado
+  do teste. Restaurá-los se a ativação falhar e permitir recuperação após interrupção.
+  O Plano 18 provou a restauração pelo gestor com reaplicação do segredo anterior.
+  A operação atual grava cada campo no mesmo destino e exige teste separado.
   Mostrar a falha da tentativa com o estado observado da revisão efetiva. Verificar com
   valores sintéticos que status, respostas, exportações, auditoria, logs, workspace,
   contexto do agente e transcripts ficam livres de valores secretos e caminhos privados
@@ -57,14 +98,20 @@ de skills do Plano 16 e as configurações autenticadas do gestor.
 - [ ] **1.4 · Confirmar disponibilidade e desativação.** Usar as operações autorizadas do
   gestor para testar, salvar, ativar e desativar. Confirmar **Pronto** após `initialize`,
   `tools/list` e a chamada MCP aplicável. Para Notes e Khan, usar leitura de fixture.
-  Para AgentMail, verificar o status e a leitura segura da caixa com double e reusar a
-  evidência de provedor conforme o Plano 18. Para Deep Research, exigir que busca e
-  inferência funcionem no pipeline com serviços sintéticos. Observar separadamente rejeição
-  de credencial, provedor indisponível e falha de configuração. Usar os prazos por app da
-  fase 4 do Plano 18 e mostrar o teste em andamento até o resultado do gestor. Ao desativar,
+  Para AgentMail, verificar status e leitura segura da caixa com serviços sintéticos
+  e reusar a leitura autorizada no provedor nas condições do Plano 18. A chave inválida
+  derrubou o startup antes da leitura e chegou ao gestor como falha sanitizada de
+  transporte. Distinguir rejeição de credencial, indisponibilidade do provedor e
+  falha de configuração quando o gestor tiver evidência para o diagnóstico.
+  Para Deep Research, exigir busca e inferência no pipeline com serviços sintéticos.
+  Usar os prazos da Fase 4, incluindo `initialize` de 120 s e operação HTTP
+  de probe/ativação de até 300 s para AgentMail, e mostrar o teste em andamento
+  até o resultado do gestor. Ao desativar,
   atualizar a listagem e retirar as ferramentas da sessão já aberta. Preservar dados e
-  referências de credenciais. Ao reativar, validar a configuração aplicável antes de voltar
-  a expor as ferramentas.
+  referências de credenciais. Para retestar um app ativo, explicitar a interrupção
+  e usar a transição autorizada de desativar e testar, pois `test_official` exige o
+  app inativo. Para reativar, exigir teste válido da revisão corrente antes de
+  voltar a expor as ferramentas. No Khan, aferir a parada gerenciada por SIGTERM.
   [Gerenciador](../../nanobot/mcp_docker/service.py) · [Projeção das ferramentas](../../nanobot/agent/tools/mcp.py)
 
 ## Fase 2 — Skill nativa e template
@@ -97,13 +144,15 @@ de skills do Plano 16 e as configurações autenticadas do gestor.
 
 ## Fase 3 — Aceite pelo fluxo real do cliente
 
-- [ ] Em uma instalação nova do Plano 19, abrir a WebUI e comprovar a skill presente, Notes e
-  Khan prontos, e os dois serviços externos pendentes sem contêiner. Configurar um deles pela
+- [ ] Na sessão por alvo da Fase 9 do Plano 19, abrir a WebUI da instalação nova e
+  comprovar a skill presente no core, Notes e Khan prontos e os dois serviços externos
+  pendentes sem contêiner. Configurar um deles pela
   WebUI antes de escolher um provedor para o agente. Depois de configurar um provedor de teste
   para o chat, configurar o outro pela orientação da skill. Usar os serviços sintéticos e os
   casos de falha do Plano 18. Exercitar uma troca de credencial inválida após uma ativação
-  válida e conferir o retorno à revisão utilizável. No Deep Research, conferir a seleção do
-  modelo padrão e validar uma combinação customizada de endpoint e modelo em fixture.
+  válida e conferir o retorno automático à configuração utilizável pela mesma
+  ação, mantendo a sessão e o estado efetivo coerentes. No Deep Research, conferir
+  a seleção do modelo padrão e validar uma combinação customizada de endpoint e modelo em fixture.
   Confirmar no chat que o aviso muda quando a integração fica pronta.
 - [ ] Em fixtures de Notes e Khan, selecionar explicitamente raízes existentes válidas,
   conferir que o gestor abre os dados preservados e provar a recusa de raiz incompatível ou
