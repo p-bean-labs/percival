@@ -538,6 +538,32 @@ def _expected_tmpfs(plan: list[str]) -> dict[str, str]:
     return covers
 
 
+def _assert_app_mounts(container: dict[str, Any], server: ManagedServer) -> None:
+    """Every bind in a reduced host profile must be a declared app bind.
+
+    A missing or altered declared bind is also a mismatch: an app must not run
+    without its data or secret bind while the manager believes it is mounted.
+    """
+    if server.host.mounts != []:
+        return
+    declared = {item.target: item for item in server.host.app_mounts}
+    actual = container.get("Mounts")
+    if not isinstance(actual, list):
+        raise BrokerError("minimum host access has unexpected binds")
+    seen: set[str] = set()
+    for item in cast(list[object], actual):
+        if not isinstance(item, dict) or item.get("Type") != "bind":
+            continue
+        target = item.get("Destination")
+        mount = declared.get(cast(str, target)) if isinstance(target, str) else None
+        rw_ok = item.get("RW") is (not mount.read_only) if mount is not None else False
+        if mount is None or item.get("Source") != mount.source or not rw_ok:
+            raise BrokerError("minimum host access has unexpected binds")
+        seen.add(cast(str, target))
+    if seen != set(declared):
+        raise BrokerError("declared app mount is missing from the container")
+
+
 def _assert_runtime_controls(container: dict[str, Any], server: ManagedServer, *, pids_limit: int) -> None:
     """Fail closed unless the daemon applied the typed runtime profile."""
     host_config = container.get("HostConfig")
@@ -626,13 +652,7 @@ def _spawn(server: ManagedServer) -> None:
     if limits.cpus is not None and host_values.get("NanoCpus") != int(limits.cpus * 1_000_000_000):
         raise BrokerError("container resource limit mismatch")
     _assert_runtime_controls(container, server, pids_limit=pids_limit)
-    if server.host.mounts == []:
-        actual_mounts = container.get("Mounts")
-        if not isinstance(actual_mounts, list) or any(
-            isinstance(item, dict) and cast(dict[str, object], item).get("Type") == "bind"
-            for item in cast(list[object], actual_mounts)
-        ):
-            raise BrokerError("minimum host access has unexpected binds")
+    _assert_app_mounts(container, server)
     tmpfs = cast(dict[str, object], host_config).get("Tmpfs")
     required_covers = [mount_args[i + 1].split(":", 1)[0]
                        for i, token in enumerate(mount_args[:-1]) if token == "--tmpfs"]

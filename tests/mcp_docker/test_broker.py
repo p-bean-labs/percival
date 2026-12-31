@@ -1403,3 +1403,52 @@ def test_reconcile_refuses_a_stopped_container_with_a_divergent_instance_id(
             "active": True,
             "tools_disabled": [],
         })
+
+
+def test_reduced_host_profile_accepts_only_declared_app_mounts() -> None:
+    """A real container bind for a declared app mount must not be rejected.
+
+    Found by Plan 18 phase 4: the broker refused every bind when ``mounts``
+    was ``[]``, including the declared data and secret binds.
+    """
+    from nanobot.mcp_docker.contracts import DockerAppMount
+
+    source = broker.DockerImageSource(
+        type="pinned-image", reference="docker.io/pbeanlabs/percival-notes-mcp@sha256:" + "a" * 64,
+    )
+    host = broker.DockerHostConfig(
+        mounts=[], network="none",
+        app_mounts=[
+            DockerAppMount(source="/srv/notes-vault", target="/vault", read_only=False, kind="data"),
+        ],
+    )
+    server = broker.ManagedServer("notes", source, host)
+    mounted = [{"Type": "bind", "Source": "/srv/notes-vault", "Destination": "/vault", "RW": True}]
+    broker._assert_app_mounts({"Mounts": mounted}, server)
+
+    with pytest.raises(broker.BrokerError):
+        broker._assert_app_mounts({"Mounts": []}, server)
+    with pytest.raises(broker.BrokerError):
+        broker._assert_app_mounts({"Mounts": [
+            *mounted, {"Type": "bind", "Source": "/etc", "Destination": "/host/etc", "RW": True},
+        ]}, server)
+    with pytest.raises(broker.BrokerError):
+        broker._assert_app_mounts({"Mounts": [
+            {"Type": "bind", "Source": "/elsewhere", "Destination": "/vault", "RW": True},
+        ]}, server)
+
+    # A read-only secret mount must stay read-only.
+    secret_host = broker.DockerHostConfig(
+        mounts=[], network="none",
+        app_mounts=[DockerAppMount(source="/srv/secret", target="/s", read_only=True, kind="secret")],
+    )
+    secret_server = broker.ManagedServer("notes", source, secret_host)
+    broker._assert_app_mounts(
+        {"Mounts": [{"Type": "bind", "Source": "/srv/secret", "Destination": "/s", "RW": False}]},
+        secret_server,
+    )
+    with pytest.raises(broker.BrokerError):
+        broker._assert_app_mounts(
+            {"Mounts": [{"Type": "bind", "Source": "/srv/secret", "Destination": "/s", "RW": True}]},
+            secret_server,
+        )
