@@ -759,6 +759,28 @@ Ao final, o Desktop voltou ao estado inativo e o contexto ativo voltou a
 canônica das origens no inventário do broker e a sessão conjunta da candidata
 com o Plano 20.
 
+#### Diagnóstico de caminho e ACL no Desktop Linux
+
+- A API de inspeção do daemon exibiu o caminho do cliente em `/home/bill`. O
+  `mountinfo` do contêiner mostrou os destinos dos aliases como os diretórios
+  resolvidos no filesystem `fakeowner`. A VM expôs `/home` via VirtioFS em
+  `/run/host_virtiofs/home` e apresentou a visão `fakeowner` em `/host_mnt/home`.
+  No inventário somente leitura, as origens foram encontradas sob
+  `/inventory/host_mnt/home/bill`. Os dois aliases resolveram para seus destinos.
+- Num teste direto do cálculo da política, usando origens e raiz de estado no
+  namespace da VM, a origem comum e seu alias passaram. A raiz de estado
+  descartável e seu alias foram recusados com `custom mount reopens a protected
+  host path`. O teste apenas calculou a decisão, sem montar os caminhos protegidos
+  pelo broker. A integração ainda precisa verificar de forma confiável a
+  correspondência entre a origem do cliente e a origem canônica e aplicar a mesma
+  correspondência aos caminhos protegidos.
+- O arquivo de teste pertencia a UID/GID 1000 no host. A concessão de ACL ao UID
+  65532 mudou o modo de `0600` para `0640`; a remoção voltou a `0600`. Tanto
+  no bind direto quanto pelo diretório pai, o arquivo apareceu como pertencente
+  a UID/GID 65532 no contêiner e permaneceu legível nas três medições. A camada
+  `fakeowner` observada impede usar este caso como prova de enforcement da ACL
+  do host. O resultado é específico do backend Desktop Linux ensaiado.
+
 ### Limitações por sistema
 
 - **macOS Apple Silicon:** falta acesso a um host arm64 com Docker Desktop. Medir
