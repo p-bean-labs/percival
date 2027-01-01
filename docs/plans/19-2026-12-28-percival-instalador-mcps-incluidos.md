@@ -253,9 +253,10 @@ e conjunto da release em `scripts/release_composition.py`.
 
 ## Fase 2 — Ativação e resultado da instalação
 
-**Andamento — 2026-12-31.** Os itens 2.1 e 2.2 foram implementados na IaC;
-2.3 continua aberto. O runtime `nanobot` não foi alterado: a IaC chama as operações
-tipadas do gestor dentro do gateway.
+**Andamento — 2026-12-31.** Os itens 2.1, 2.2 e 2.3 foram implementados na IaC;
+a Fase 2 está concluída no código. O runtime `nanobot` não foi alterado: a IaC chama
+as operações tipadas do gestor dentro do gateway. Homologação runtime completa,
+publicação do broker e gates de release permanecem posteriores.
 
 *Verificado no código do runtime (sem alterá-lo — a Fase 2 pode consumir o que o Plano 18 entregou):*
 
