@@ -717,7 +717,7 @@ tipadas do gestor dentro do gateway.
   474 testes; duas fixtures recusam porque criam o socket com o mesmo GID do grupo
   privado, condição que a política de grupo dedicado deve rejeitar. A publicação do
   broker e a prova runtime completa seguem gates posteriores.
-- [ ] **2.3 · Consolidar a geração e informar o estado.** Exigir gateway e broker operacionais,
+- [x] **2.3 · Consolidar a geração e informar o estado.** Exigir gateway e broker operacionais,
   as quatro imagens verificadas e um resultado do gestor para os quatro IDs. Em instalação
   limpa, o registro oficial sozinho deixa os apps pendentes. Configurar os diretórios
   de Notes e Khan pelo gestor, testar `initialize`, `tools/list` e uma chamada segura,
@@ -733,6 +733,21 @@ tipadas do gestor dentro do gateway.
   registrar a condição real. Aplicar a política de recuperação antes de substituir o último
   registro saudável quando a troca falhar. A saída guiada e a saída estruturada mostram o
   resultado da operação e os estados dos MCPs, com acesso à configuração do Plano 20. [Etapa protegida](../../../positronic-bean-IaC/scripts/installation_record.py)
+
+  **Execução — 2026-12-31 (IaC `a0957ac`).** A etapa protegida
+  agora só consolida a geração depois de provar gateway correlacionado, sidecar único do
+  broker com imagem/digest do recibo, health `healthy`, UID/GID `65532:65532`, grupos
+  efetivos, 401 sem token, política de aquisição e os quatro resultados do gestor.
+  Notes/Khan precisam estar `ready`, ativos, testados e com tools; AgentMail/Deep Research
+  permanecem `awaiting-configuration`, sem tools nem contêiner em instalação limpa.
+  Falhas dos apps elegíveis recusam antes de escrever o novo `deployment.lock`, acionando
+  o rollback existente em uma troca. O arquivo privado `mcp-installation-result.json`
+  (`0600`) registra broker, gate e projeções sem segredos. `write_status` mantém o formato
+  antigo e adiciona `mcpResults`; o bootstrap emite linhas `mcp <json>` e `mcp-summary`
+  sem alterar `result=`, `state=`, diagnóstico ou códigos de saída.
+  Verificação: assets sem drift, `py_compile`, `git diff --check`, 86 testes focados
+  aprovados. A suíte ampla chegou a 475 testes; 2 fixtures recusam sockets criados com o
+  mesmo GID do grupo privado, recusa exigida pela política de grupo dedicado.
 
 ## Fase 3 — Reexecução, atualização e recuperação
 
