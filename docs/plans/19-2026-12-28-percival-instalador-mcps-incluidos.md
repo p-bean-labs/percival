@@ -39,12 +39,14 @@ concluídas também estão marcadas nas próprias fases.
 - [x] [[#Fase 1 — Bundle e aquisição|Fase 1 · Bundle e aquisição local]].
   Schema 3 validado e cinco imagens verificadas no Engine local. A publicação
   do broker e a publicação e atestação do bundle seguem na Fase 9.
-- [ ] [[#Fase 2 — Ativação e resultado da instalação|Fase 2 · Ativação]].
-  Código entregue na IaC. Falta o aceite ponta a ponta na rodada DinD da Fase 3.
+- [x] [[#Fase 2 — Ativação e resultado da instalação|Fase 2 · Ativação]].
+  Código entregue na IaC e aceite ponta a ponta concluído em 2027-01-01 na
+  rodada DinD da Fase 3, com o roteiro e a evidência versionados.
 - [ ] [[#Fase 3 — Reexecução, atualização e recuperação|Fase 3 · Reexecução, atualização e recuperação]].
   Código entregue e verificado por testes automatizados e de integração,
-  incluindo interrupção de processo. Faltam o ensaio com runtime real em DinD e
-  o alinhamento da documentação operacional da IaC.
+  incluindo interrupção de processo. A ativação da Fase 2 já foi provada em
+  DinD; faltam a reexecução, a retomada e a recuperação em runtime real e o
+  alinhamento da documentação operacional da IaC.
 - [ ] [[#Fase 4 — Experiência guiada no terminal e primeiro acesso|Fase 4 · Terminal e primeiro acesso]].
   Implementar e verificar a experiência guiada a partir do diagnóstico da `v0.2.5`.
 - [ ] [[#Fase 5 — Preparação de dependências no instalador|Fase 5 · Preparação de dependências]].
@@ -59,7 +61,7 @@ concluídas também estão marcadas nas próprias fases.
   Qualificar a candidata por perfil, começando por Linux x86-64, e verificar os
   artefatos públicos após a publicação autorizada.
 
-Próximo passo → [[#Ensaio integrado em DinD]].
+Próximo passo → [[#Ensaio integrado em DinD]], no item 3.1 (identidade e reexecução).
 Consulte também as [[#Referências técnicas e evidências]].
 
 ## Fase 1 — Bundle e aquisição
@@ -217,9 +219,12 @@ e adulterações.
 
 **Estado:** implementada na IaC em 2026-12-31, com correções de integração em
 2027-01-01 (`93f3982`). A IaC chama o gestor dentro do gateway e usa o contrato
-do runtime entregue pelo Plano 18. O ensaio ponta a ponta está na Fase 3.
+do runtime entregue pelo Plano 18. O aceite ponta a ponta foi concluído em
+2027-01-01 na rodada DinD da Fase 3.
 [[#Contratos herdados do runtime|Contratos do gestor e do broker]]
 · [[#Correções de integração da Fase 2|Correções antes do ensaio integrado]]
+· [[#Correções de integração da Fase 3|Correções do ensaio em DinD]]
+· [Evidência da ativação](../../../positronic-bean-IaC/docs/reports/evidence/plan19-fase2/README.md)
 
 ### 2.1 · Compose e provisionamento
 
@@ -443,7 +448,7 @@ e manter os validadores de release. Fazer pull anônimo dos quatro MCPs e do
 core público usado no ensaio pelos pins, dentro do DinD. A sondagem mostrou
 que `docker save`/`docker load` perde `RepoDigests`.
 
-- [ ] **Ativação ponta a ponta da Fase 2.** Subir o par pelo Compose renderizado
+- [x] **Ativação ponta a ponta da Fase 2.** Subir o par pelo Compose renderizado
   e validado. Confirmar os estados da instalação limpa, `capabilities.lock`,
   ferramentas de Notes e Khan publicadas e uma chamada segura via
   `MCPProvider`. Verificar recusa de migração de schema 1 sem autorização,
@@ -452,6 +457,21 @@ que `docker save`/`docker load` perde `RepoDigests`.
   `docs/reports/evidence/plan19-fase2/` da IaC, identificando pulls públicos
   e builds locais. Registrar antes/depois da instalação `host-percival` e
   dos contêineres do Plano 18 para comprovar que a rodada os preservou.
+
+  **Provedo em 2027-01-01** no Engine rootful `29.10.1` descartável, com
+  perfil isolado e sem tocar no host: o par sobe pelo Compose renderizado e
+  validado, o gestor registra os quatro MCPs, Notes e Khan ficam **Pronto**
+  com 12 ferramentas publicadas cada, AgentMail e Deep Research ficam
+  **Aguardando configuração** sem contêiner, o `capabilities.lock` é
+  exportado e o `deployment.lock` registra a composição. A chamada segura
+  pelo `MCPProvider` do gateway vivo respondeu para Notes e Khan. A migração
+  de schema 1 é recusada sem autorização no bootstrap (exit 2) e na etapa
+  protegida (exit 11), com os bytes de `config.json` preservados, e
+  autorizada ela migra com backup verificado dos bytes originais. Os 28
+  contêineres relevantes do host foram comparados antes e depois, sem
+  nenhuma diferença. O ensaio exigiu três correções da IaC, registradas em
+  [[#Correções de integração da Fase 3]].
+  [Evidência e roteiro](../../../positronic-bean-IaC/docs/reports/evidence/plan19-fase2/README.md)
 - [ ] **3.1 · Validar identidade e reexecução em DinD.** Trocar apenas o broker ou apenas um
   MCP/perfil com digest do core idêntico e verificar a seleção de nova geração.
   Trocar só bootstrap e comprovar reuso pelos IDs dos contêineres e registro
@@ -1321,6 +1341,38 @@ ou backend bloquear a execução, manter o perfil pendente na ficha da IaC.
 >    para garantir `write_status` e `outcome=reconciliation` em vez de traceback sem
 >    status file.
 
+### Correções de integração da Fase 3
+
+> [!info]- Defeitos encontrados pelo ensaio em DinD de 2027-01-01
+>
+> O ensaio da ativação da Fase 2 rodou o instalador de verdade em um Engine
+> rootful `29.10.1` descartável e encontrou três defeitos de integração da
+> IaC. Todos foram corrigidos com teste, assets regenerados e commit próprio.
+>
+> 1. `consolidate_mcp` recusava o broker logo após a recriação do par, enquanto
+>    o sidecar ainda estava no `start_period` do próprio healthcheck
+>    (`interval 60s`, `start_period 45s`), e abortava a instalação com
+>    "the broker sidecar is not healthy". O gate passou a esperar a saúde do
+>    contêiner que identificou, como já fazia com o gateway, e nomeia o
+>    último estado reportado quando recusa. Commit `1f63af8`.
+> 2. A raiz dedicada dos dados dos MCPs era criada com modo `0700`, e o broker
+>    — que resolve cada componente do bind source pelo inventário de host
+>    somente-leitura — não conseguia atravessá-la: recusava a configuração de
+>    Notes e Khan ("host mount policy rejected this configuration") e os dois
+>    apps nunca ficavam prontos. A raiz passou a `0710` no grupo dedicado do
+>    broker, com o diretório de cada app privado para a conta que o possui.
+>    Commit `1f63af8`.
+> 3. Uma reexecução do instalador sobre um perfil vivo falhava com
+>    "Operation not permitted": o instalador tentava mudar o modo de um
+>    diretório que o helper root já havia transferido para a conta do app. O
+>    instalador agora preserva o modo quando o diretório já é de outra conta e
+>    só recusa quando ele não é privado. Commit `83543d3`.
+>
+> O ensaio também exigiu um espelho OCI local com TLS e CA próprias para
+> servir os builds locais com `RepoDigests` verificáveis sem alterar os
+> validadores de release, e um pull anônimo dos quatro MCPs e do core público
+> pelos pins dentro do DinD.
+
 ### Verificação das Fases 1 a 3
 
 | Revisão IaC | Resultado registrado |
@@ -1330,9 +1382,11 @@ ou backend bloquear a execução, manter o perfil pendente na ficha da IaC.
 | `f451b26` · 2.2 | 69 testes focados passaram, incluindo `test_manager_driver`. Na suíte de 474 testes, duas fixtures usaram o GID do grupo privado no socket e foram recusadas pela política de grupo dedicado. |
 | `a0957ac` · 2.3 | 86 testes focados passaram. A suíte de 475 testes ainda teve as duas recusas das fixtures de socket. |
 | `93f3982` · Fase 3 | **498 aprovados, 11 ignorados, 112 subtestes aprovados e 1 falha preexistente** na IaC. Os 20 testes focados do runtime Percival passaram. |
+| `83543d3` · Fase 2 em DinD | **502 aprovados, 11 ignorados, 112 subtestes aprovados e 1 falha preexistente** na IaC, depois das correções do ensaio. No Engine rootful `29.10.1` descartável, a ativação completa da Fase 2, a chamada pelo `MCPProvider` e a migração de schema 1 recusada e autorizada ficaram provadas. |
 
 As verificações dos assets, compilação Python e `git diff --check` passaram nos
-checkpoints da Fase 2. Na Fase 3 também passou `bash -n` do asset Bash. A suíte
+checkpoints da Fase 2 e nas correções do ensaio da Fase 2 em DinD
+(`build_install_assets.py --check` e `bash -n` do asset Bash). Na Fase 3 também passou `bash -n` do asset Bash. A suíte
 completa da IaC levou 133,69 s (`python -m pytest tests/ -q -p no:cacheprovider`).
 A falha restante é
 `test_install_assets.py::InstallModeTests::test_guided_explanation_comes_before_confirmation`.
