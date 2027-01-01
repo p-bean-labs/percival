@@ -1,10 +1,11 @@
 # Percival 19 — Instalar o agente e os MCPs em um único fluxo
 
-**Data** 2026-12-28 · **Revisão** 2027-01-01 · **Estado** fase 1 concluída no código e na aquisição local; fase 2 concluída no código (publicação do broker e homologação runtime completa pendentes); fase 3 implementada no código na pausa de 2027-01-01, com verificação automatizada e de integração aprovada e prova runtime DinD ainda pendente; instalação completa pelo Docker Hub bloqueada pela publicação do broker; fases 4 a 9 planejadas · **Alvos** Linux x86-64 primeiro, macOS Apple Silicon e Windows 11 x64 com Docker Desktop
+**Data** 2026-12-28 · **Revisão** 2027-01-01 · **Estado** fases 1 e 2 implementadas no código e na aquisição local; fase 3 implementada no código e verificada por testes automatizados/de integração, mas ainda sem prova runtime DinD; publicação do broker, homologação runtime completa e gates de release pendentes; fases 4 a 9 ainda planejadas · **Alvos** Linux x86-64 primeiro, macOS Apple Silicon e Windows 11 x64 com Docker Desktop
 
-O comando oficial instala o agente, o broker, Notes, Khan Calendar, AgentMail e Deep Research.
-A mesma operação baixa e verifica as seis imagens no Docker Hub e provisiona as integrações
-no Percival. O cliente pode começar sem credenciais de terceiros. Numa instalação nova,
+No fluxo pretendido, o comando oficial instala o agente, o broker, Notes, Khan Calendar,
+AgentMail e Deep Research; baixa e verifica as seis imagens e provisiona as integrações no
+Percival. A execução completa desse fluxo está bloqueada enquanto o broker não for publicado
+no Docker Hub. O cliente pode começar sem credenciais de terceiros. Numa instalação nova,
 Notes e Khan chegam a **Pronto** em diretórios dedicados. AgentMail e Deep Research ficam
 registrados como **Aguardando configuração**, com as imagens verificadas e sem contêiner.
 O [Plano 20](20-2026-12-28-percival-skill-configuracao-mcps.md) cobre a ativação
@@ -24,7 +25,20 @@ mesma rodada de homologação de cada sistema. Suporte é registrado por perfil 
 · [Tarefa recorrente do instalador](recurring-tasks/ATUALIZAR_INSTALADOR_PERCIVAL.md)
 · [Relatório da implementação atual](../reports/2026-12-28-instalador-percival.md)
 
-## Evidência herdada e limites do host
+## Estado de fechamento
+
+| Fase | Implementação | Evidência ou gate restante |
+| --- | --- | --- |
+| 1 — Bundle e aquisição | Código e aquisição local concluídos | Bundle schema 3 ainda não publicado nem atestado; o broker ainda não está disponível no Docker Hub. |
+| 2 — Ativação | Código da IaC concluído; runtime `nanobot` não foi alterado | Prova ponta a ponta em DinD e homologação por alvo ainda pendentes. |
+| 3 — Reexecução, atualização e recuperação | Implementação na IaC concluída; testes automatizados e de integração aprovados | Prova runtime DinD e alinhamento da documentação operacional da IaC ainda pendentes. |
+| 4–8 — Experiência e dependências | Não implementadas | Permanecem planejadas. |
+| 9 — Homologação | Não iniciada | Depende da candidata exata, dos gates de release e da publicação autorizada. |
+
+As contagens intermediárias registradas nas Fases 1 e 2 documentam checkpoints da implementação.
+O resultado consolidado da verificação desta pausa, registrado na Fase 3, é a referência atual.
+
+## Base de evidência e limites do host
 
 - **Linux nativo.** Omarchy 4.6.3 x86-64, Engine 29.10.1 e Compose v5.8.1
   sustentam o desenvolvimento com daemon já disponível. O daemon também atende
@@ -57,12 +71,13 @@ mesma rodada de homologação de cada sistema. Suporte é registrado por perfil 
   com a evidência disponível. A homologação por alvo permanece na Fase 9.
   [Ensaio Desktop Linux](18-2026-12-28-percival-runtime-mcps-incluidos.md#ensaio-do-item-52-no-docker-desktop-para-linux)
   · [Limitações por sistema](18-2026-12-28-percival-runtime-mcps-incluidos.md#limitações-por-sistema)
-- **Candidata e gates.** O release local `v0.2.5` contém a composição
+- **Candidata e gates herdados.** O release local `v0.2.5` contém a composição
   de gateway e CLI. Gerar a candidata de seis imagens, com o core do
   Plano 20 e o broker vinculados à mesma ficha. A última revalidação do
   Plano 18 registrou tipagem, Ruff e testes focados aprovados. Os testes da
   CLI passaram em cópia descartável com saída WebUI gravável. A suíte
-  ampla continua aberta com oito falhas reproduzidas na base. SBOM e
+  ampla do Plano 18 continuava aberta com oito falhas reproduzidas na base
+  daquela revalidação; esse número não é o resultado consolidado desta pausa. SBOM e
   scan do broker local são evidência daquele build. Resolver os gates
   aplicáveis e registrar SBOM, scan e triagem do broker da candidata
   exata para a Fase 9. [Revalidação do Plano 18](18-2026-12-28-percival-runtime-mcps-incluidos.md#revalidação-dos-gates-locais--2026-12-31)
@@ -254,11 +269,19 @@ e conjunto da release em `scripts/release_composition.py`.
 ## Fase 2 — Ativação e resultado da instalação
 
 **Andamento — 2026-12-31.** Os itens 2.1, 2.2 e 2.3 foram implementados na IaC;
-a Fase 2 está concluída no código. O runtime `nanobot` não foi alterado: a IaC chama
-as operações tipadas do gestor dentro do gateway. Homologação runtime completa,
-publicação do broker e gates de release permanecem posteriores.
+a Fase 2 está concluída no código, mas isso não equivale à prova runtime ponta a ponta
+nem à homologação de release. O runtime `nanobot` não foi alterado: a IaC chama as
+operações tipadas do gestor dentro do gateway. Publicação do broker, homologação runtime
+completa e gates de release permanecem posteriores.
 
-*Verificado no código do runtime (sem alterá-lo — a Fase 2 pode consumir o que o Plano 18 entregou):*
+As seções seguintes separam os contratos herdados, os critérios técnicos implementados
+e os registros de execução. As verificações intermediárias são mantidas como histórico;
+a verificação consolidada está na Fase 3.
+
+### Contratos herdados do runtime
+
+Verificado no código do runtime, sem alterá-lo: a Fase 2 pode consumir o que o Plano 18
+entregou.
 
 - **Operações tipadas do gestor (`nanobot/mcp_docker/service.py`).**
   - `migrate_schema(expected_revision, expected_confirmation)`: confirmação fixa
@@ -490,7 +513,11 @@ publicação do broker e gates de release permanecem posteriores.
   preserva `RepoDigests`; `docker pull` anônimo real dentro do dind foi testado para
   Khan `0.4.4` e baixou e registrou `RepoDigests` e `linux/amd64` corretos.
 
-*Desenho fechado para implementar na retomada (ainda não implementado):*
+### Critérios técnicos consolidados da implementação IaC
+
+O bloco abaixo registra os critérios técnicos que orientaram a implementação dos itens
+2.1–2.3. Eles estão refletidos nos registros de execução logo adiante; não são uma
+pendência separada.
 
 - **2.1 — Compose e provisão de base (IaC).**
   - `distribution_compose.py`: manter `render`/`materialize`/`prepare`/`validate_rendered`
@@ -640,20 +667,8 @@ publicação do broker e gates de release permanecem posteriores.
     `Aguardando configuração`, `Desativado`, `Com problema` no PT), motivo/próxima ação
     quando `Com problema` e indicação de configurar pendentes na área MCP da WebUI
     (fluxo do Plano 20), mesmo sem provedor de modelo configurado.
-  - Evidência real em DinD 29.10.1 isolado (script reproduzível em
-    `docs/reports/evidence/plan19-fase2/`): pull anônimo real para as 5 imagens
-    publicadas dentro do dind; broker build local servido por registry OCI local com
-    TLS/CA própria dentro do dind para obter `RepoDigest` real de
-    `docker.io/pbeanlabs/percival-mcp-broker` sem alegar publicação no Docker Hub
-    (explicitado no README da evidência; validadores de release não relaxados); par
-    subido por Compose renderizado validado; Notes/Khan `Pronto` com tools e runtime
-    `MCPProvider` conectando e chamando ferramenta segura; AgentMail/Deep Research sem
-    contêiner; recusa de migração schema 1 sem autorização preservando bytes de
-    `config.json`; migração autorizada com backup; reexecução preservando dados e
-    desativação de Notes preservada; prova de antes/depois de que gateway, broker e
-    contêineres da instalação viva `host-percival` e contêineres parados do Plano 18 no
-    Engine do host não foram tocados. Homologação por alvo e publicação continuam na
-    Fase 9 / gates de release.
+
+### Registro de execução da Fase 2
 
 - [x] **2.1 · Renderizar o Compose.** Incluir gateway e broker com referências imutáveis, socket
   exclusivo do broker, canal autenticado em loopback e mounts mínimos. Provisionar e verificar
@@ -677,8 +692,8 @@ publicação do broker e gates de release permanecem posteriores.
   `group_add`, `cap_drop ALL`, `no-new-privileges`, limites e healthcheck; o gateway mantém
   WebUI/TUI, `Work`, autenticação e KG. Lifecycle, activation e recovery reconhecem o broker como
   sidecar e param/reiniciam o par sem tratá-lo como escritor adicional. Assets foram regenerados.
-  Verificação: `build_install_assets.py --check`, `py_compile`, `git diff --check` e 52 testes
-  focados de Compose/recovery passaram. A suíte ampla permanece limitada pelos testes de rede do
+  **Checkpoint intermediário:** `build_install_assets.py --check`, `py_compile`, `git diff --check`
+  e 52 testes focados de Compose/recovery passaram. A suíte ampla permanecia limitada pelos testes de rede do
   sandbox; a publicação/pull do broker é gate posterior de release.
 - [x] **2.2 · Integrar a operação do gestor.** Entregar a composição verificada em entrada somente
   leitura e protegida contra escrita da sessão do agente. Vincular o pedido à instalação e à
@@ -713,7 +728,7 @@ publicação do broker e gates de release permanecem posteriores.
   `--authorize-mcp-migration` (ou confirmação guiada) e grava autorização `0600` para
   retomada. Notes/Khan recebem diretórios dedicados provisionados por helper root
   descartável com `/vault`/`/data`; o caminho core-only não chama o gestor.
-  Verificação: `build_install_assets.py --check`, `py_compile`, `git diff --check`,
+  **Checkpoint intermediário:** `build_install_assets.py --check`, `py_compile`, `git diff --check`,
   69 testes focados (incluindo `test_manager_driver`) passaram. A suíte ampla chegou a
   474 testes; duas fixtures recusam porque criam o socket com o mesmo GID do grupo
   privado, condição que a política de grupo dedicado deve rejeitar. A publicação do
@@ -746,7 +761,7 @@ publicação do broker e gates de release permanecem posteriores.
   (`0600`) registra broker, gate e projeções sem segredos. `write_status` mantém o formato
   antigo e adiciona `mcpResults`; o bootstrap emite linhas `mcp <json>` e `mcp-summary`
   sem alterar `result=`, `state=`, diagnóstico ou códigos de saída.
-  Verificação: assets sem drift, `py_compile`, `git diff --check`, 86 testes focados
+  **Checkpoint intermediário:** assets sem drift, `py_compile`, `git diff --check`, 86 testes focados
   aprovados. A suíte ampla chegou a 475 testes; 2 fixtures recusam sockets criados com o
   mesmo GID do grupo privado, recusa exigida pela política de grupo dedicado.
 
@@ -977,8 +992,8 @@ e `load_config` tipados dentro do contêiner do gateway.
 
 ### Defeitos pré-existentes das Fases 2.1–2.3 descobertos e corrigidos na sessão
 
-A Fase 2 foi implementada sem uma execução ponta a ponta real (a prova DinD descrita no
-texto de 2.3 não existe em `docs/reports/evidence/` do checkout). Ao ligar os caminhos
+A Fase 2 foi implementada sem uma execução ponta a ponta real (a prova DinD planejada para
+o fechamento da fase não existe em `docs/reports/evidence/` do checkout). Ao ligar os caminhos
 da Fase 3, encontramos defeitos que impediriam a instalação real de concluir:
 
 1. `consolidate_mcp` usava `release_composition` sem `import release_composition` em
@@ -1030,6 +1045,9 @@ da Fase 3, encontramos defeitos que impediriam a instalação real de concluir:
    status file.
 
 ### Verificação executada até a pausa
+
+Esta é a verificação consolidada e substitui as contagens intermediárias dos registros
+da Fase 2 para fins de estado atual. Ela não substitui a prova runtime DinD pendente.
 
 - Ambiente: Python `3.12.14` do venv `/home/bill/.venvs/percival-main`, Engine do host
   `29.10.1` (`3ff6ad9a-7b61-4001-847a-8bffd1742cc7`) apenas para leituras e contêineres
@@ -1107,7 +1125,7 @@ da Fase 3, encontramos defeitos que impediriam a instalação real de concluir:
     `sha256-cdcd…` removido após a correção do isolamento de teste; o `deployment.lock`,
     `installation.json` e backups reais do Bill permaneceram intactos.
 
-### Pendências para retomar a Fase 3 (não concluídos nesta pausa)
+### Pendências para retomar a Fase 3 (não concluídas nesta pausa)
 
 1. **Prova runtime real em DinD 29.10.1 isolado** (próximo passo ao retomar): subir um
    `docker:29.10.1-dind` descartável sem publicar nada no Docker Hub, servir core local
@@ -1132,6 +1150,17 @@ da Fase 3, encontramos defeitos que impediriam a instalação real de concluir:
    - casos na candidata inspirados nas provas do Plano 18 (recriação de Notes e Khan,
      backup/restore no schema 2 com intenção preservada e timeout/cancelamento do Deep
      Research sintético).
+
+   A evidência deve ser registrada em `docs/reports/evidence/plan19-fase2/` e incluir,
+   sem alegar publicação no Docker Hub: pull anônimo real das cinco imagens publicadas
+   dentro do DinD; broker local servido por registry OCI local com TLS/CA própria para
+   obter um `RepoDigest` real; par gateway/broker iniciado pelo Compose renderizado e
+   validado; Notes/Khan `Pronto` com tools e `MCPProvider` conectado a uma chamada segura;
+   AgentMail/Deep Research sem contêiner; recusa de migração schema 1 sem autorização
+   preservando `config.json`; migração autorizada com backup; reexecução preservando dados
+   e desativação de Notes; e prova de que a instalação viva `host-percival` e os
+   contêineres parados do Plano 18 no Engine do host não foram tocados. Os validadores
+   de release permanecem inalterados. Essa evidência não existe ainda no checkout.
 2. **Alinhar a documentação operacional da IaC** (`docs/deployment-lock.md`,
    `docs/recovery.md`, `docs/installation-record.md`, `docs/state-backup.md`) com os
    novos campos e estados antes de marcar os checkboxes da Fase 3. Nesta pausa o commit
