@@ -1,6 +1,6 @@
 # Percival 19 — Instalar o agente e os MCPs em um único fluxo
 
-**Data** 2026-12-28 · **Revisão** 2026-12-31 · **Estado** fase 1 concluída no código e na aquisição local; fase 2 em andamento (levantamento, probes de ambiente e desenho registrados na pausa de 2026-12-31; implementação ainda não iniciada); instalação completa pelo Docker Hub bloqueada pela publicação do broker; demais fases planejadas · **Alvos** Linux x86-64 primeiro, macOS Apple Silicon e Windows 11 x64 com Docker Desktop
+**Data** 2026-12-28 · **Revisão** 2027-01-01 · **Estado** fase 1 concluída no código e na aquisição local; fase 2 concluída no código (publicação do broker e homologação runtime completa pendentes); fase 3 implementada no código na pausa de 2027-01-01, com verificação automatizada e de integração aprovada e prova runtime DinD ainda pendente; instalação completa pelo Docker Hub bloqueada pela publicação do broker; fases 4 a 9 planejadas · **Alvos** Linux x86-64 primeiro, macOS Apple Silicon e Windows 11 x64 com Docker Desktop
 
 O comando oficial instala o agente, o broker, Notes, Khan Calendar, AgentMail e Deep Research.
 A mesma operação baixa e verifica as seis imagens no Docker Hub e provisiona as integrações
@@ -751,6 +751,395 @@ publicação do broker e gates de release permanecem posteriores.
   mesmo GID do grupo privado, recusa exigida pela política de grupo dedicado.
 
 ## Fase 3 — Reexecução, atualização e recuperação
+
+**Registro de pausa — 2027-01-01 (implementação no código, ainda sem prova runtime DinD).**
+A pausa foi solicitada citando "Fase 4", mas todo o trabalho desta sessão foi na **Fase 3**
+(itens 3.1–3.3); a Fase 4 não foi alterada e permanece com seus checkboxes originais.
+Os três checkboxes da Fase 3 continuam `[ ]` até que a prova runtime em DinD 29.10.1
+isolado com gateway, broker e gestor reais seja executada na retomada e os critérios de
+fechamento sejam conferidos. Todo o código da Fase 3 está na IaC (`positronic-bean-IaC`);
+o pacote Python `nanobot` não foi alterado — a IaC chama `DockerMcpService`, `BrokerClient`
+e `load_config` tipados dentro do contêiner do gateway.
+
+### O que está implementado no código da IaC (3.1–3.3)
+
+- **3.1 — Identidade da composição em geração, lock, attempt e decisões.**
+  - Identidade de composição: `composition_sha256` de `composition.json` para bundles
+    schema 3 (`release_composition.composition_sha256`) e
+    `deployment_lock.core_composition_sha256(manifest_digest, platform)` (SHA-256 do
+    descritor canônico core-only) para core-only. Helper `composition_id_of(record)`
+    deriva a identidade de locks antigos que não têm o campo, mantendo leitura compatível.
+  - `deployment.lock` (schema `pblabs-deployment-lock/v1` preservado): campos **opcionais**
+    `composition_sha256`, `asset_sha256`, `bundle_sha256` e `broker_reference`, validados
+    quando presentes; locks anteriores sem eles seguem `ok` e o launcher `percival`
+    instalado continua lendo o formato (campos extras ignorados pelo leitor antigo e
+    `LAUNCHER_MODULES` inalterado). Regra de par `state_schema`/`state_contract` separada
+    dos novos campos em `OPTIONAL_LOCK_FIELDS`.
+  - Origem dos hashes registrados: `asset_sha256` vem de `PERCIVAL_ASSET_SHA256` exportado
+    pelos templates Bash/PowerShell (SHA-256 do arquivo do asset quando executado de
+    arquivo; do bootstrap Python embutido quando via pipe; fallback para o arquivo
+    executado em `asset_sha256()`); `bundle_sha256` é o SHA-256 do manifesto
+    `bundle.json` verificado, que cobre o SHA-256 de todos os arquivos do bundle e não
+    varia com timestamps de cabeçalho gzip ao reempacotar o mesmo conteúdo.
+  - `deployment.attempt.json` (`ATTEMPT_SCHEMA` preservado) ganha campos com leitura
+    default `""` em attempts antigas: `composition_sha256`, `previous_composition_sha256`,
+    `asset_sha256`, `bundle_sha256`, `broker_reference`, `component_change` e
+    `data_scope`. Em retomada (`resumed=True`) preserva esses campos existentes quando
+    não informados, junto com `started_at` e `backup_path`.
+  - Novo registro privado **`deployment.previous.lock`** (escrito por `write_lock` com
+    `previous_lock_path()`, modo `0600`): guarda o último conjunto saudável aceito
+    imediatamente anterior a uma mudança de geração/composição. Só rota quando o
+    conjunto muda — reaproveitamento de mesma composição ou troca só de bootstrap não
+    empurra a mesma geração para `previous`.
+  - Geração preservada e chave de backup unificadas em
+    `deployment_lock.generation_key(manifest_digest, composition_sha256, with_broker=...)`:
+    composições com broker usam `sha256-<composition_sha256>` (Compose em
+    `compose/sha256-<composition_sha256>` e backup em `backups/sha256-<composition_sha256>`),
+    de modo que **mudança só de broker ou só de MCP com o mesmo digest do core não
+    sobrescreve** a receita nem o backup anteriores; core-only mantém os caminhos
+    históricos `sha256-<core_digest>`. A pasta da geração com broker guarda também
+    `generation.json` (`pblabs-deployment-generation/v1`) com a composição verificada,
+    perfil e referências — puro função da composição, determinístico.
+  - `preserve_compose` com `generation_meta` é idempotente (reutiliza o diretório
+    existente sem tocar inode quando `compose.yml` e `generation.json` são idênticos) e
+    recusa sobrescrever geração existente com conteúdo divergente. `prune_generations`
+    preserva as pastas de `compose_path` do novo lock, do `previous` e de
+    `deployment.previous.lock` (basenames reais, compatível com caminhos legados).
+    `state_backup.prune` aceita `str | Sequence[str]` (com `str` mantém comportamento
+    anterior) e os backups preservam GID de arquivos compartilhados (`broker-token`
+    mantém `token_gid` em backup/restore por `os.chown` best-effort).
+  - `lifecycle`: `compare_record`/`compare_resume` comparam `composition_sha256` alvo e
+    saudável — attempt de composição diferente é `ambiguous`, e `concluded` exige a
+    mesma composição (não basta o mesmo digest de core). Para composição alvo com
+    broker, `target_running` exige também o sidecar broker rodando com a imagem alvo
+    (`_broker_sidecar_facts`). `expected_compose` usa `compose_path_for` com a mesma
+    chave da ativação. Os oito `COMPARED_ITEMS` continuam inalterados.
+  - Na etapa protegida, `swap` é decidido por mudança de composição/digest:
+    `target_comp != composition_id_of(previous)` mesmo com `manifest_digest` de core
+    igual dispara swap completo; mesma composição (`swap=False`) reaproveita geração e
+    não para writers. Troca só de bootstrap (`asset_sha256`/`bundle_sha256` diferentes,
+    composição igual) emite `composition=reused ... runtime-generation=reused
+    asset-changed=yes/no bundle-changed=yes/no`, grava evento `composition-reuse` no
+    `install.log` e atualiza os hashes no `deployment.lock` sem recriar contêineres nem
+    rotacionar `previous`.
+  - O gestor (`manager_driver`, modos `apply` e `reconcile-recovery`) preserva digests
+    ativos (`register_official_set` idempotente retorna `unchanged` sem incrementar
+    revisão quando nada muda), credenciais, diretórios escolhidos (`data_source=None`
+    quando já existe bind `kind="data"` gravável elegível em `data_target`, usando o
+    diretório dedicado só quando o bind elegível falta) e `intent="disabled"` (nunca
+    retesta, reconfigura nem publica tools em servidor desativado; limpa container
+    `owned` residual via broker sem alterar `intent` em `config.json`). Apps já
+    `ready` (`status == "ready"`, `active`, `state == "running"`, `lastTest == "passed"`)
+    não são reconfigurados nem retestados. Apps `ready` já ativos não duplicam contêineres.
+
+- **3.2 — Coordenação de escritores por componente e contrato de dados.**
+  - Classificação por componente e escopo de dados em `classify_swap_components`:
+    `componentChange` (`initial`, `core`, `broker`, `mcp` ou combinações com `+`,
+    `bootstrap`, `none`) e `dataScope` (`none`, `runtime-only`, `core-state`,
+    `mcp-data`, `core-state+mcp-data`); `classification` por contrato de estado do
+    core (`state_contract.classify`) continua sendo calculada antes de parar writers e
+    recusa `downgrade`/`incompatible` com nada parado. Ambos são emitidos e gravados na
+    attempt e no `install.log`.
+  - Ordem de escrita em swap: validações de identidade, migração schema 1 autorizada e
+    contrato do core antes de parar → pré-verificação de preservação da geração anterior
+    (`preserve` stage: Compose anterior presente e imagens anteriores de core, broker
+    e pins MCP da composição preservada presentes no Engine com `RepoDigests` e
+    plataforma; falha recusa com `reconciliation` exit 11 **sem parar writers**) →
+    **quiesce dos MCPs pelo gestor/broker** (`state_backup.quiesce_managed_servers` →
+    `manager_driver` modo `quiesce`, antes de `stop_writers`) → IaC para writers do
+    Compose (`stop_writers` com sidecar antes do gateway) → backup do state e verificação
+    → `mcp-preservation.json` (`0600`) e `backup_app_mounts` verificados → `update_attempt("backup")`
+    → bind/token/init/credencial → IaC sobe gateway e broker (`start_gateway` com `pair`
+    da receita e `force_recreate` em swap, `--pull never`) → `run_manager` (gestor
+    registra/configura/testa/publica) → se `configChanged`, IaC recria o par
+    (`start_gateway(force_recreate=True)`) para o processo do gateway carregar as tools
+    publicadas no `MCPProvider` e repete `wait_ready` → `consolidate_mcp` →
+    `activation.verify` → `write_deployment_record` (lock por último, atomicamente).
+  - `manager_driver` modo `quiesce`: reconcilia `recover_pending()` primeiro e falha
+    se sobrar journal não resolvido; faz **duas passadas** — primeiro verifica
+    `inspect-owner` de todos os IDs oficiais para recusar qualquer `foreign` **antes**
+    de parar qualquer MCP e coleta snapshot (`intent`, `active`, `state`,
+    `serverRevision`, `dataSources`, `secretPaths` — só caminhos, nunca valores de env
+    ou conteúdo de segredos) — depois interrompe via broker (`hydrate` se o `_STORE`
+    volátil do broker está vazio, seguido de `deactivate` com SIGTERM e grace do perfil)
+    sem reescrever `active`/`intent` em `config.json`. Roda via `docker exec` no gateway
+    atual quando ele está rodando ou em contêiner helper no namespace de rede do broker
+    (`--network container:<id>`, `--pull never`, imagem core local) quando só o broker
+    está vivo; se nenhum está vivo, só passa quando não restam containers com label
+    `percival.mcp-docker.managed-by=percival-broker`, senão recusa diagnóstica.
+  - Limpeza e CAS no script do gestor: antes de `test_official` ou `configure_official`
+    faz `stop_owned` (`hydrate` + `deactivate` do broker para container `owned` ou
+    `server.active` residual), eliminando `probe` HTTP 409 por container existente e
+    `deactivate` 404 em broker recém-reiniciado. Chamadas com CAS (`configure_official`,
+    `test_official`, `register_official_set`, `migrate_schema`) usam wrapper `cas()` que
+    relê `load_config` a cada tentativa (até 4) somente em `"revision conflict"` HTTP 409,
+    sem mascarar outras recusas 409. AgentMail/Deep Research com requisitos ausentes
+    ficam registrados, `active=False` e **sem contêiner** (`inspect-owner` `absent`);
+    com requisitos presentes e `intent != "disabled"` são testados/publicados.
+    `export_capabilities()` roda ao final e `consolidate_mcp` agora exige
+    `capabilitiesSha256` (projeção `capabilities.lock` gerada pelo gestor).
+  - Backups de dados por app (`state_backup.backup_app_data`/`verify_app_data`/
+    `compare_app_data`/`restore_app_data`): helper root descartável (`docker run --rm
+    --pull never --network none --user 0:0 --entrypoint python3 <core local>`) com
+    script Python stdlib embutido, lê diretórios `0700` de outro UID (vault do Notes em
+    `65532:65532`) sem alargar permissões no host, grava `manifest.json` com SHA-256,
+    tamanho, modo, UID e GID por arquivo/diretório e links simbólicos, usa staging
+    `.incoming-<pid>` e troca por `rename` para `backups/<gen>/app-data/<server_id>/`.
+    Falha ou falha de verificação antes de `update_attempt("backup")` impede a migração
+    do gestor e, após `stop_writers`, aciona o rollback existente.
+  - Gate `consolidate_mcp`: `statusLabel` amigável além de `label`, `reason`/`nextAction`/
+    `condition` determinísticos distinguindo `candidate-regression` (apps locais
+    Notes/Khan `network="none"`) de `external-dependency` (AgentMail/Deep Research
+    `network="bridge"`). Em upgrades (`freshInstallation=False`), apps oficiais com
+    `missing` e `intent != "disabled"` também precisam estar `awaiting-configuration`
+    sem contêiner. Último `deployment.lock` saudável nunca é substituído por candidato
+    reprovado no gate (escrita só após todos os gates, com rollback automático após
+    writers parados).
+  - Base do runtime reusada (sem modificar o pacote): executada a suíte focada existente
+    `tests/mcp_docker/test_official_set.py`, `test_broker_call_lifecycle.py` e
+    `test_broker_shutdown.py` no checkout do Percival (20 testes aprovados — recriação e
+    ciclo de Notes/Khan, `restore_backup`/exclusão preservando `official_lifecycle` e
+    intenção no schema 2, cancelamento que não bloqueia em lock de chamada e chamada
+    seguinte funcionando, timeout/ciclo de chamadas e shutdown do broker). Os casos
+    integrados equivalentes na candidata com seis imagens ficam para a prova DinD da
+    retomada.
+
+- **3.3 — Recuperação com a geração preservada e retorno ao último conjunto aceito.**
+  - Sem novo pull em qualquer caminho (`--pull never` em `reactivate`/`compose up`,
+    probes e helpers). `preserved_image` exige imagem local com `RepoDigests` contendo
+    o digest pinado; `preserved_generation_images` exige também imagem do broker
+    (`broker.reference` da receita preservada) e cada imagem MCP de
+    `composition.servers` (`generation.json`) quando o destino tem sidecar. Imagem
+    anterior ausente ou divergente recusa antes de parar writers.
+  - **Retorno explícito ao último conjunto aceito sem `attempt`**: `--operation recover`
+    lê `deployment.previous.lock`; `recovery.plan(..., previous_lock=...)` usa esse
+    registro como destino quando `attempt is None` (sem `previous_lock` mantém a recusa
+    legada por segurança — comportamento coberto pelos testes anteriores). Recusa se
+    `previous_lock` tem identidade de instalação divergente (ambiguidade) ou aponta o
+    mesmo deployment já saudável (`nothing to return to`). No retorno explícito, antes
+    de sobrescrever o state vivo tira **backup fresco do state de origem** em
+    `backups/<chave_do_origin>/` (com writers parados), verifica e grava também
+    preservação/dados por app de origem; ao concluir escreve o lock do destino e rota
+    `deployment.previous.lock` para a origem — permitindo alternar A↔B entre os dois
+    últimos conjuntos aceitos. No caminho com `attempt` mantém a referência de
+    `deployment.lock` (deployment saudável que a tentativa substituía), com comparação
+    de `previous_digest` e `previous_composition_sha256` em `identity_divergences`.
+  - **Destino sem sidecar (perfil público anterior sem sidecar)**: antes de parar o
+    broker, reconcilia journals e interrompe/remove containers MCP pelo gestor
+    (`quiesce_managed_servers`); depois `lifecycle.stop_writers` (IaC) e
+    `lifecycle.remove_broker_sidecar` (só containers do projeto com
+    `INSTALLATION_LABEL` e serviço `percival-mcp-broker` verificados, parados e
+    removidos com `docker rm`, sem volumes nem imagens). `reactivate` sobe a receita
+    preservada sem broker (`pair` lido de `has_broker_service`, `--force-recreate
+    --pull never`, somente `nanobot-gateway` nos serviços quando `pair=False`), e não
+    executa gestor pós-start nesse perfil.
+  - **Legibilidade real da configuração pelo gateway de destino**: `probe_config_readable`
+    executa `load_config(Path(.../config.json))` da imagem de destino em contêiner
+    descartável (`--network none`, `--read-only`, `--pull never`, bind read-only,
+    `--user` do gateway). Motivo de falha nunca inclui stderr do Pydantic (que pode
+    trazer `input_value` sensível). Evidência real local obtida na sessão: a imagem
+    publicada `pbeanlabs/percival:0.2.5-3b15a6f` declara `mcp-docker-config` com
+    `reads: [1, 2]` no `state contract`, mas seu `McpDockerConfig` (`extra="forbid"`)
+    **rejeita** `config.json` com `officialLifecycle` e `officialRelease`
+    (`ConfigLoadError`: `Unknown setting`). Por isso o contrato declarado sozinho não
+    basta na recuperação.
+  - Decisão de estado na recuperação: restaura o backup verificado (`state_backup.verify`
+    antes de parar writers) quando faltam arquivos duráveis (`missing`),
+    `classification == "upgrade"` (regra anterior preservada), destino sem sidecar vindo
+    de perfil com sidecar, ou config viva ilegível pelo gateway de destino. Se a config
+    viva não é legível e o backup também não for legível, ou no caminho de restore o
+    backup não for legível pelo gateway de destino, recusa (`RecoveryError` com
+    `reconciliation`) **antes de parar writers**, com `config.json` vivo e lock
+    byte-por-byte intactos. No rollback sem backup (falha antes do backup), mantém state
+    vivo se legível. `recovery.reactivate` usa `--force-recreate --pull never` para
+    subir a receita preservada limpa.
+  - **Separação entre retorno de imagem e restauração de dados por app**: para apps com
+    `dataSources` no `mcp-preservation.json` do backup do destino,
+    `plan_app_data_restore` verifica o backup daquele app e compara com o vivo via helper
+    root; só inclui apps que perderam arquivos do manifesto (`missing` durável, ignorando
+    sidecars SQLite consolidados) ou cuja pasta viva desapareceu. Apps sem perda mantêm
+    seus dados vivos (incluindo arquivos novos criados durante a tentativa). Restauração
+    de cada app elegível ocorre com todos os writers e MCPs parados e antes de
+    `reactivate`, restaurando conteúdo, UID, GID e modo do manifesto. Arquivos de
+    segredo referenciados em `secretPaths` têm presença verificada sem nunca serem
+    copiados para backups novos; ausência de segredo referenciado recusa com dados e
+    backup preservados. Quando o destino tem sidecar, após `wait_ready` exige
+    `health_gate.verify_broker_sidecar` (sem recibo de aquisição, comparando com imagem
+    local pinada preservada) e reconcilia pelo gestor do gateway restaurado via
+    `manager_driver.reconcile_recovery` (`validate_composition` e `verify-local`
+    `--pull never` pelo broker, alinhamento de `register_official_set` só se
+    `official_release` divergente, `recover_pending`, preservação de `disabled` e
+    prontos, teste/publicação dos demais com requisitos, `export_capabilities()`).
+    Gate exige `journalReconciled`, `capabilitiesSha256`, 4 IDs, `disabled` sem
+    container e Notes/Khan habilitados `ready`; AgentMail/Deep Research reportam seu
+    estado real sem derrubar core saudável por indisponibilidade de terceiro. Projeções
+    vão para `write_status` (`mcpResults` opcional, formato antigo intacto).
+
+### Defeitos pré-existentes das Fases 2.1–2.3 descobertos e corrigidos na sessão
+
+A Fase 2 foi implementada sem uma execução ponta a ponta real (a prova DinD descrita no
+texto de 2.3 não existe em `docs/reports/evidence/` do checkout). Ao ligar os caminhos
+da Fase 3, encontramos defeitos que impediriam a instalação real de concluir:
+
+1. `consolidate_mcp` usava `release_composition` sem `import release_composition` em
+   `installation_record.py` (`NameError` garantido no primeiro gate com broker); e
+   `_mcp_result_path()` chamava `installation_record.record_directory()` dentro do
+   próprio módulo `installation_record.py` (`NameError` ao gravar o resultado privado).
+   Ambos corrigidos (`import release_composition` e `record_directory()` direto).
+2. `start_gateway` chamava `activate_gateway_argv` sem `pair=True`: subia **somente o
+   gateway**, sem o sidecar broker, e depois esperava o broker no gate. Agora lê
+   `has_broker_service` da receita e passa `pair` (e `force_recreate` em swap).
+3. `check_broker_token` omitia `PERCIVAL_BROKER_TOKEN_GID` no contêiner one-shot e o
+   `BrokerClient.token()` usava default `65532`; com `provision_broker_base` criando
+   token `0640` no grupo privado dedicado (`token_gid != 65532`), a regra real do
+   produto recusaria com `token-permissions`. Agora passa a variável lida **somente** do
+   `environment` do gateway na receita (`gateway_token_gid`), nunca do shell do host
+   (caminho core-only sem a env na receita mantém exatamente o comportamento antigo).
+4. `provision_broker_base` rodava no bootstrap fora do writer lock, antes do registro e
+   antes da aquisição, criando `~/.percival` com `mcp-docker/broker-token`: o
+   `check_installation(register=True)` seguinte recusava a própria instalação nova
+   (`state=present` sem vínculo) e uma falha de pull deixava `~/.percival` criada. Além
+   disso `write_delivery` e `provision_data_ownership` rodavam **fora** do preflight
+   lock, antes mesmo de `probe_cli`. Corrigido em duas camadas:
+   - `distribution_compose.broker_base_paths` calcula paths e GIDs sem tocar no
+     filesystem; o bootstrap só renderiza a receita para espaço temporário, valida
+     Engine/receita, registra `installation.json` (com `state` ainda ausente), faz
+     aquisição anônima e `probe_cli`. Falha de pull ou de probe deixa `~/.percival`
+     inexistente e `deployment.lock` intocado (dois testes E2E de
+     `test_install_composition.py` que estavam vermelhos desde 2.2 passaram).
+   - `installation_record.prepare_manager_delivery` materializa token/policy/raízes,
+     `manager-input` selado, dados dedicados e `write_delivery` **sob o preflight
+     lock**, antes de subir gateway e antes de parar writers. Em schema 1 existente,
+     lê e valida `mcp-migration-authorization.json` gravado pelo bootstrap contra
+     `installationId`, `revision`, `compositionSha256` e `confirmation`
+     `official-migrate:N:<hash>` antes de selar — recusa `reconciliation` sem parar
+     writers se revisão/autorização divergir.
+5. `provision_broker_base` reescrevia `broker-policy.json` (`0444`) com
+   `write_bytes` na reexecução (`PermissionError` em arquivo `0444`) e divergência de
+   policy não era tratada idempotentemente. Agora reutiliza arquivo existente com bytes
+   idênticos e modo `0444` sem abrir para escrita e recusa bytes ou modo divergentes.
+6. Script do `manager_driver` passava sempre o diretório dedicado em `data_source`
+   (sobrescrevendo caminho escolhido pelo operador), não limpava containers `owned`
+   antes de `probe` e não usava `data_source=None` nem `stop_owned` no broker
+   reidratado — corrigido nos modos do script (ver 3.1/3.2 acima).
+7. `distribution_compose.projects_source` fazia `gateway["volumes"]` direto e levantava
+   `KeyError: 'volumes'` em receita sem `volumes` no gateway, derrubando o rollback com
+   traceback antes de gravar `status` estruturado. Tornado defensivo para JSON e YAML
+   legado. `rollback_deployment` passou a capturar `Exception` do `recovery.rollback`
+   para garantir `write_status` e `outcome=reconciliation` em vez de traceback sem
+   status file.
+
+### Verificação executada até a pausa
+
+- Ambiente: Python `3.12.14` do venv `/home/bill/.venvs/percival-main`, Engine do host
+  `29.10.1` (`3ff6ad9a-7b61-4001-847a-8bffd1742cc7`) apenas para leituras e contêineres
+  descartáveis `--rm --pull never`; nenhum contêiner do Percival vivo (`host-percival`),
+  broker ou MCPs do host/Positronic foi parado ou alterado. `deployment.lock` e
+  `installation.json` reais do host (`~/.config/pblabs/percival/`) não foram alterados
+  (verificado por `mtime`).
+- Assets regenerados com `python3 scripts/build_install_assets.py`,
+  `build_install_assets.py --check` OK, `bash -n bootstrap/install-percival.sh` OK,
+  `python -m py_compile` nos scripts e testes OK, `git diff --check` OK.
+- Testes novos e ampliados na IaC:
+  - `tests/test_manager_driver_script.py` (executa o `_manager_script()` real com
+    `nanobot.*` dublês em `sys.modules`): quiesce (journal, ownership, snapshot,
+    `hydrate` antes de `deactivate`, preservação de `config.json`), migração schema 1
+    exige autorização, fresh install, preservação de diretório escolhido com
+    `data_source=None`, `disabled` preservado sem container residual, `ready` não
+    retestado, interrupção por exceção entre commits de apps e retomada sem repetir apps
+    prontos.
+  - `tests/test_phase3_composition.py`: identidade da composição, hashes no lock e
+    rejeição de formato inválido, mesma core com broker/MCP diferente mudando identidade,
+    `lifecycle.compare_record` por composição, `preserve_compose` sem colisão nem
+    sobrescrita, `classify_swap_components`, ordem de orquestração (quiesce → stop →
+    backup verificado → manager), falha de backup de app impedindo migração, troca só
+    de bootstrap reaproveitando runtime, gate `consolidate_mcp` exigindo export e apps
+    pendentes sem contêiner.
+  - `tests/test_phase3_recovery.py`: retorno explícito B→A para perfil sem sidecar
+    (ordem quiesce → stop → remove sidecar → compose up `--pull never` só do gateway,
+    restore de state ilegível a partir de backup legível, backup fresco do state de B
+    antes de sobrescrever, `previous.lock` rotacionado para B), segunda volta A→B com
+    reconciliação pelo gestor (alternância), recusa antes de parar quando vivo e backup
+    ilegíveis (bytes vivos preservados), recusa por imagem broker/MCP anterior ausente
+    sem pull, separação de restore por app usando o script Python real do helper
+    (Notes restaurado com perda, Khan mantido com evento novo), segredo ausente recusado,
+    ambiguidade preservando lock, e `probe_config_readable` sem vazar `stderr` e com
+    flags de isolamento.
+  - `tests/test_phase3_stage.py` (subprocesso `stage.py` gerado real, `HOME` isolado no
+    processo e no subprocesso): ativação limpa de par selando arquivos `0444` em diretório
+    `0555` e gravando hashes/composição/`mcpResults`; recusa sem autorização de migração
+    schema 1 antes de parar writers; **SIGKILL real do processo `stage.py`** durante o
+    `exec` do gestor após quiesce e backup verificados — lock anterior byte-por-byte
+    idêntico, `attempt` com `composition_sha256` e `backup_path`, `mcp-preservation.json`
+    e `app-data/<sid>/manifest.json` presentes, reexecução do mesmo comando retomando
+    (`verdict=resumable`, `reused=yes`, `manifest.json` do backup byte-idêntico, dados do
+    vault preservados, lock final com composição nova e `attempt` limpa); reexecução
+    só de bootstrap sem parar writers; `--operation recover` sem `attempt` usando
+    `deployment.previous.lock`.
+  - Ajustes em testes existentes da IaC: fixture do socket fake de
+    `test_install_composition.py` com GID de grupo suplementar (como o socket real do
+    grupo `docker`, evitando o GID privado do usuário); duplo de
+    `test_installation_record.py` reconhecendo o probe `load_config` e validando que
+    `PERCIVAL_BROKER_TOKEN_GID` quando passado é o da receita do gateway (não o do shell);
+    testes de rollback tardio simulando perda de `RepoDigest` **depois** de `docker stop`
+    (mantendo a cobertura original de rollback pós-stop que falha e preservando
+    artefatos) e o teste de Compose anterior ausente atualizado para a recusa mais
+    segura **antes** de parar writers (`stage=preserve`, sem arquivo de stop); teste
+    `test_a_resume_concludes_the_record_when_the_target_is_already_running` corrigido
+    para gravar backup em `self.private()` (ele escrevia em
+    `~/.config/pblabs/percival/backups` sem patch de `os.environ["HOME"]` — defeito
+    pré-existente de isolamento que deixava um diretório `sha256-cdcd…` sintético no
+    HOME real; os resíduos foram removidos e conferidos).
+- Resultados de `pytest`:
+  - Suíte completa da IaC (`python -m pytest tests/ -q -p no:cacheprovider`, executada em
+    133,69 s sobre os arquivos commitados nesta pausa): **498 passed, 11 skipped,
+    112 subtests passed, 1 failed**. A única falha é a pré-existente
+    `test_install_assets.py::InstallModeTests::test_guided_explanation_comes_before_confirmation`
+    (`textwrap` quebra o caminho `/tmp/.../home/.percival` em terminal de 40 colunas,
+    reproduzida na linha de base antes destas mudanças e pertencente à Fase 4.1). Na
+    linha de base medida nesta sessão havia 3 falhas e 461 aprovados; as outras duas
+    (`SchemaThreeAssetTests` por GID do socket) e os dois testes E2E que falhavam por
+    causa dos defeitos da Fase 2 passaram a ser aprovados.
+  - Suíte focada do runtime Percival (sem alteração de código no pacote):
+    `tests/mcp_docker/test_official_set.py`, `test_broker_call_lifecycle.py` e
+    `test_broker_shutdown.py`: **20 passed**.
+  - A diretoria real `~/.config/pblabs/percival/` do host teve o último backup sintético
+    `sha256-cdcd…` removido após a correção do isolamento de teste; o `deployment.lock`,
+    `installation.json` e backups reais do Bill permaneceram intactos.
+
+### Pendências para retomar a Fase 3 (não concluídos nesta pausa)
+
+1. **Prova runtime real em DinD 29.10.1 isolado** (próximo passo ao retomar): subir um
+   `docker:29.10.1-dind` descartável sem publicar nada no Docker Hub, servir core local
+   candidato (imagem do checkout com `official_set.py`/`service.py` atuais — a imagem
+   local `pbeanlabs/percival:0.2.5-3b15a6f` não contém `official_set.py`) e o broker
+   local (`percival-mcp-broker:plan18-local-gates`/`plan18-fase4-cancel`, ambos com
+   `officialSetSha256` `3c677402…` verificado nesta sessão) via registry mirror OCI
+   local isolado para obter `RepoDigests` reais, carregar as 4 imagens MCP oficiais com
+   seus `RepoDigests` homologados via `docker save`/`load` (já presentes no host) e
+   rodar com o grupo dedicado de token real (ou contexto/config de socket simulado só
+   no host auxiliar, mantendo dentro do DinD o contrato `resolve_token_gid`). Exercitar:
+   - instalação limpa (`Notes`/`Khan` `Pronto`, `AgentMail`/`Deep Research`
+     `Aguardando configuração` sem contêiner e `capabilities.lock` gerado);
+   - composição mudando só broker ou só um MCP/perfil com core digest idêntico;
+   - troca só de bootstrap reutilizando contêineres (IDs inalterados);
+   - preservação de vault/calendário, diretório customizado e desativação de um app
+     (`disabled` mantido após reexecução e upgrade);
+   - interrupção real entre commits do gestor e consolidação + retomada;
+   - upgrade a partir de perfil público sem sidecar e retorno `--operation recover` ao
+     último conjunto aceito (prova real de `load_config` falhando no config com
+     `officialLifecycle` e restaurando o backup verificado) e volta A↔B;
+   - casos na candidata inspirados nas provas do Plano 18 (recriação de Notes e Khan,
+     backup/restore no schema 2 com intenção preservada e timeout/cancelamento do Deep
+     Research sintético).
+2. **Alinhar a documentação operacional da IaC** (`docs/deployment-lock.md`,
+   `docs/recovery.md`, `docs/installation-record.md`, `docs/state-backup.md`) com os
+   novos campos e estados antes de marcar os checkboxes da Fase 3. Nesta pausa o commit
+   registra o trabalho em andamento da Fase 3 na IaC e este plano em Percival; push
+   remoto e publicação não foram solicitados nem executados.
+3. Limites externos inalterados: `docker.io/pbeanlabs/percival-mcp-broker` continua
+   ausente do Docker Hub (gate de publicação/release); homologação por alvo segue na
+   Fase 9; a única falha de pytest conhecida é a pré-existente da Fase 4.1.
 
 - [ ] **3.1 · Reconciliar pela composição completa.** Adotar a identidade da composição em
   seleção da geração, registro saudável, tentativa e decisões de atualização e recuperação.
