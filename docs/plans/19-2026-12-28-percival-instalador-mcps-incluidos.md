@@ -1,114 +1,60 @@
 # Percival 19 — Instalar o agente e os MCPs em um único fluxo
 
-**Data** 2026-12-28 · **Revisão** 2027-01-01 · **Estado** fases 1 e 2 implementadas no código e na aquisição local; fase 3 implementada no código e verificada por testes automatizados/de integração, mas ainda sem prova runtime DinD; publicação do broker, homologação runtime completa e gates de release pendentes; fases 4 a 9 ainda planejadas · **Alvos** Linux x86-64 primeiro, macOS Apple Silicon e Windows 11 x64 com Docker Desktop
+**Abertura:** 2026-12-28 · **Estado registrado em:** 2027-01-01
 
-No fluxo pretendido, o comando oficial instala o agente, o broker, Notes, Khan Calendar,
-AgentMail e Deep Research; baixa e verifica as seis imagens e provisiona as integrações no
-Percival. A execução completa desse fluxo está bloqueada enquanto o broker não for publicado
-no Docker Hub. O cliente pode começar sem credenciais de terceiros. Numa instalação nova,
-Notes e Khan chegam a **Pronto** em diretórios dedicados. AgentMail e Deep Research ficam
-registrados como **Aguardando configuração**, com as imagens verificadas e sem contêiner.
-O [Plano 20](20-2026-12-28-percival-skill-configuracao-mcps.md) cobre a ativação
-posterior pela WebUI.
+## Objetivo e responsabilidades
 
-Este plano amplia o instalador do Plano 10 e o Plano 02 da IaC. Os quatro digests dos MCPs
-foram homologados na origem para `linux/amd64`. O Plano 18 registra as fichas e as provas
-de integração local pelo gestor. A IaC mantém scripts, bundle, Compose e lifecycle do deployment.
-O Percival mantém estado e operações dos MCPs. Linux x86-64 é a referência inicial.
-A IaC gera os assets e `positronic-apps` hospeda e atesta o bundle. Os assets Bash e PowerShell
-seguem o mesmo contrato de preparação de dependências. Os quatro MCPs da release são instalados
-pelo conjunto fixado no bundle. A descoberta pelo catálogo segue o fluxo próprio do Plano 3
-da IaC. A candidata para macOS e Windows será ensaiada do host limpo até o primeiro acesso e a gestão dos MCPs na
-mesma rodada de homologação de cada sistema. Suporte é registrado por perfil comprovado.
-[Conferência inicial do Plano 18](18-2026-12-28-percival-runtime-mcps-incluidos.md#fase-1--verificar-a-execução-e-o-alinhamento-dos-planos-individuais)
-· [Plano 10](closed/10-2026-12-11-percival-user-machine-install.md) · [Plano 02 da IaC](../../../positronic-bean-IaC/docs/plans/02-percival-instalacao-maquina-usuario.md)
-· [Tarefa recorrente do instalador](recurring-tasks/ATUALIZAR_INSTALADOR_PERCIVAL.md)
-· [Relatório da implementação atual](../reports/2026-12-28-instalador-percival.md)
+O fluxo previsto instala o Percival, o broker e quatro MCPs a partir de seis
+imagens fixadas no bundle. Gateway e CLI compartilham a imagem do core.
+Uma instalação limpa pode ser usada sem credenciais de terceiros.
 
-## Estado de fechamento
-
-| Fase | Implementação | Evidência ou gate restante |
+| MCP | Estado esperado ao concluir a instalação limpa | Perfil |
 | --- | --- | --- |
-| 1 — Bundle e aquisição | Código e aquisição local concluídos | Bundle schema 3 ainda não publicado nem atestado; o broker ainda não está disponível no Docker Hub. |
-| 2 — Ativação | Código da IaC concluído; runtime `nanobot` não foi alterado | Prova ponta a ponta em DinD e homologação por alvo ainda pendentes. |
-| 3 — Reexecução, atualização e recuperação | Implementação na IaC concluída; testes automatizados e de integração aprovados | Prova runtime DinD e alinhamento da documentação operacional da IaC ainda pendentes. |
-| 4–8 — Experiência e dependências | Não implementadas | Permanecem planejadas. |
-| 9 — Homologação | Não iniciada | Depende da candidata exata, dos gates de release e da publicação autorizada. |
+| Notes | **Pronto** | Rede `none`, vault gravável em `/vault`, UID/GID `65532:65532`. |
+| Khan Calendar | **Pronto** | Rede `none`, calendário gravável em `/data`, UID/GID `1000:1000`. |
+| AgentMail | **Aguardando configuração**, sem contêiner | Rede `bridge`, com binds individuais de segredo somente leitura após configuração. |
+| Deep Research | **Aguardando configuração**, sem contêiner | Mesmo perfil de rede e segredos do AgentMail. Retorna relatórios em texto. |
 
-As contagens intermediárias registradas nas Fases 1 e 2 documentam checkpoints da implementação.
-O resultado consolidado da verificação desta pausa, registrado na Fase 3, é a referência atual.
+- **IaC** — gera os assets Bash e PowerShell sob o mesmo contrato, empacota o
+  bundle e controla o Compose e o ciclo do deployment. Este plano amplia o
+  instalador existente. [Plano 10](closed/10-2026-12-11-percival-user-machine-install.md)
+  · [Plano 02 da IaC](../../../positronic-bean-IaC/docs/plans/02-percival-instalacao-maquina-usuario.md)
+  · [Relatório do instalador](../reports/2026-12-28-instalador-percival.md)
+  · [Tarefa recorrente](recurring-tasks/ATUALIZAR_INSTALADOR_PERCIVAL.md)
+- **Percival** — o gestor mantém o estado e controla os contêineres dos MCPs
+  pelo broker. Os quatro MCPs vêm do conjunto oficial identificado no bundle.
+  A descoberta por catálogo continua no Plano 3 da IaC. O Plano 18 documenta
+  a homologação na origem dos quatro digests `linux/amd64` e a integração pelo
+  gestor. O Plano 20 cobre a ativação posterior na WebUI.
+  [Conferência do Plano 18](18-2026-12-28-percival-runtime-mcps-incluidos.md#fase-1--verificar-a-execução-e-o-alinhamento-dos-planos-individuais)
+  · [Plano 20](20-2026-12-28-percival-skill-configuracao-mcps.md)
+- **`positronic-apps`** — hospeda o bundle e gera sua atestação no workflow da
+  tag autorizada. [Workflow de atestação](../../../positronic-apps/.github/workflows/attest-bundle.yml)
 
-## Base de evidência e limites do host
+## Estado e retomada
 
-- **Linux nativo.** Omarchy 4.6.3 x86-64, Engine 29.10.1 e Compose v5.8.1
-  sustentam o desenvolvimento com daemon já disponível. O daemon também atende
-  à instalação existente. O Plano 18 reiniciou apenas o broker descartável e
-  comprovou a reconciliação ao abrir uma conexão do runtime, com releitura de
-  dados e desativação preservada. Reservar o reinício do daemon, a reexecução
-  do asset e o preparo por APT para a sessão em Ubuntu 24.04 LTS descartável.
-  O ISO disponível era 26.04.1. [Matriz Linux](18-2026-12-28-percival-runtime-mcps-incluidos.md#matriz-de-pré-qualificação--2026-12-31)
-  · [Recuperação do broker](18-2026-12-28-percival-runtime-mcps-incluidos.md#recuperação-após-reinício-do-broker-no-linux)
-- **Permissões e aquisição na fixture.** Sem elevação para criar grupo, a
-  fixture usou o GID do grupo `docker` para o token e as pastas de segredos.
-  O vault `0700` do Notes, de UID 65532, ficou inacessível à conta do host
-  e foi inspecionado por contêiner auxiliar. O helper `desktop` falhou por timeout
-  de GPG em builds e pulls, e a prova anônima usou configuração Docker
-  temporária. Verificar o grupo dedicado, a escrita pelos UIDs efetivos e a
-  aquisição anônima no contexto selecionado na rodada do instalador.
-  [Evidências do gestor](evidencias/plan18-fase4/README.md)
-  · [Achados da Fase 4](18-2026-12-28-percival-runtime-mcps-incluidos.md#fase-4--provar-o-contrato-de-cada-imagem-pelo-gestor)
-- **Desktop.** O Desktop Linux 4.103.0 iniciou com Engine 29.10.2, recusado
-  pelo gate. A sondagem descartável do socket exigiu grupo suplementar 0.
-  O compartilhamento recusou `/tmp`, e o broker também recusou a origem
-  compartilhada sob `/home` por falta de correspondência canônica entre o
-  caminho do cliente e o inventário da VM. A remoção de ACL no host
-  deixou o arquivo legível no contêiner sob `fakeowner`. Exigir prova do
-  mapeamento de caminhos e aliases, da recusa a raízes protegidas e do
-  isolamento dos arquivos de segredo no backend efetivo. Falta acesso a
-  um Mac arm64. A VM Windows 11 x64 está inacessível nesta sessão e ainda
-  requer confirmação de virtualização aninhada e WSL 2 com contêineres Linux.
-  Os itens 5.1–5.3 do Plano 18 foram encerrados por decisão de Bill
-  com a evidência disponível. A homologação por alvo permanece na Fase 9.
-  [Ensaio Desktop Linux](18-2026-12-28-percival-runtime-mcps-incluidos.md#ensaio-do-item-52-no-docker-desktop-para-linux)
-  · [Limitações por sistema](18-2026-12-28-percival-runtime-mcps-incluidos.md#limitações-por-sistema)
-- **Candidata e gates herdados.** O release local `v0.2.5` contém a composição
-  de gateway e CLI. Gerar a candidata de seis imagens, com o core do
-  Plano 20 e o broker vinculados à mesma ficha. A última revalidação do
-  Plano 18 registrou tipagem, Ruff e testes focados aprovados. Os testes da
-  CLI passaram em cópia descartável com saída WebUI gravável. A suíte
-  ampla do Plano 18 continuava aberta com oito falhas reproduzidas na base
-  daquela revalidação; esse número não é o resultado consolidado desta pausa. SBOM e
-  scan do broker local são evidência daquele build. Resolver os gates
-  aplicáveis e registrar SBOM, scan e triagem do broker da candidata
-  exata para a Fase 9. [Revalidação do Plano 18](18-2026-12-28-percival-runtime-mcps-incluidos.md#revalidação-dos-gates-locais--2026-12-31)
+| Fase | Estado | Fechamento |
+| --- | --- | --- |
+| [1 · Bundle e aquisição](#fase-1--bundle-e-aquisição) | Implementada. Cinco imagens verificadas no Engine local. | A aquisição pública do conjunto completo depende da publicação do broker. O bundle schema 3 foi validado localmente e aguarda publicação e atestação oficiais. |
+| [2 · Ativação](#fase-2--ativação-e-resultado-da-instalação) | Implementada na IaC. | A prova ponta a ponta compartilha a rodada DinD da Fase 3. |
+| [3 · Reexecução, atualização e recuperação](#fase-3--reexecução-atualização-e-recuperação) | Implementada na IaC. Há testes automatizados e de integração, incluindo interrupção de processo. | Rodar com gateway, broker e gestor reais em DinD isolado e alinhar a documentação operacional da IaC. |
+| [4 · Terminal e primeiro acesso](#fase-4--experiência-guiada-no-terminal-e-primeiro-acesso) | Planejada, com diagnóstico da sessão da `v0.2.5`. | Implementar e verificar a experiência guiada. |
+| [5–8 · Dependências](#fase-5--preparação-de-dependências-no-instalador) | Planejadas. | Preparar o fluxo compartilhado e os perfis Linux x86-64, macOS Apple Silicon e Windows 11 x64. |
+| [9 · Homologação](#fase-9--homologação-por-sistema) | Rodada por alvo pendente, começando por Linux x86-64. | Qualificar a candidata por perfil e verificar os artefatos públicos após a publicação autorizada. |
+
+O próximo ensaio está descrito na [Fase 3](#ensaio-integrado-em-dind). Os resultados
+de teste e detalhes de implementação das fases executadas estão nas
+[referências técnicas](#referências-técnicas-e-evidências).
 
 ## Fase 1 — Bundle e aquisição
 
-- [x] **1.1 · Versionar o contrato da composição.** Estender o bundle atestado com o conjunto
-  exato da release. Registrar versão da distribuição, revisões, referência OCI e plataforma do
-  core e do broker, e ID estável, repositório, versão, digest OCI e plataforma de cada MCP
-  com base nas fichas da fase 1 do Plano 18 e nos
-  [pins e perfis entregues](18-2026-12-28-percival-runtime-mcps-incluidos.md#entrega-ao-plano-19--pins-e-perfis-homologados).
-  Usar as referências de aquisição
-  `repo:tag@sha256:…` das fichas, com digest OCI e plataforma verificados separadamente
-  do image ID local. Incluir o perfil operacional exato de cada app e a referência à matriz
-  de host/daemon vinculada à release. Provisionar a política do broker a partir dos insumos
-  confiáveis da release, independentemente do índice.
-  Derivar a identidade da composição completa dos insumos de runtime verificados no manifesto.
-  Incluir o documento do conjunto oficial no formato exato de `composition_document()`,
-  com o ID da release MCP, IDs públicos e internos, pins e plataforma compatíveis com
-  o core e o broker da candidata. No Plano 18, o gestor aceita apenas
-  `2026-12-31.plan18` e o hash desse documento vincula a confirmação do gestor.
-  Atualizar em conjunto o contrato aceito pelo runtime e o documento do bundle
-  quando os pins oficiais mudarem. Validar IDs únicos, conjunto completo,
-  referências fixadas, plataformas, arquivos e revisão da receita.
-  Manter a leitura e a recuperação de bundles e registros anteriores compatíveis.
-  As imagens do gateway e da CLI
-  continuam compartilhando a mesma referência de core. [Contrato atual do bundle](../../../positronic-bean-IaC/docs/deployment-bundle-v2.md)
-**Execução — 2026-12-31 (código, IaC `f37fb34`).** Contrato na IaC, sem alterar
-o contrato do runtime (os pins não mudaram). Detalhes do formato em
-[deployment-bundle-v3.md](../../../positronic-bean-IaC/docs/deployment-bundle-v3.md)
-e conjunto da release em `scripts/release_composition.py`.
+Os três itens foram implementados em 2026-12-31 na IaC (`f37fb34`), com os
+pins do Plano 18 preservados. Os checkpoints estão no
+[registro de verificação](#verificação-das-fases-1-a-3).
+
+### 1.1 · Contrato da composição
+
+**Estado:** implementado.
 
 - **Bundle schema 3.** `schema_version: 3` com os mesmos campos de manifesto do
   schema 2 e dois arquivos novos cobertos por hash: `composition.json` e
@@ -137,7 +83,7 @@ e conjunto da release em `scripts/release_composition.py`.
   quatro repositórios oficiais e `allowed_platforms` `["linux/amd64"]`), derivado
   só dos insumos da release, nunca do índice. Gravar o arquivo em modo `0444` no
   host e montá-lo no broker é da Fase 2 (2.1), junto com o Compose do broker.
-- **Tandem.** `tests/test_release_composition.py` (IaC) lê `official_set.py` por
+- **Compatibilidade com o runtime.** `tests/test_release_composition.py` (IaC) lê `official_set.py` por
   AST, sem importar o pacote do Percival, e exige igualdade de `releaseId`,
   ordem, `officialSet`, hash e de cada campo de perfil com `OfficialServer`. O
   teste também exige que `hostMatrix.engine` seja igual a
@@ -158,21 +104,16 @@ e conjunto da release em `scripts/release_composition.py`.
   `release_composition` só ao validar schema 3, para o conjunto de módulos do
   launcher instalado não mudar.
 
-- [x] **1.2 · Reusar o bootstrap de confiança.** Conferir o hash do script antes de executá-lo.
-  No bootstrap, verificar a atestação com a política externa de repositório, workflow e ref e
-  conferir o manifesto e seus arquivos. A fase 5 cobre a preparação do verificador e do host.
-  Validar a composição e a compatibilidade do Engine existente ou preparado antes do pull e de
-  alterar o estado do Percival. Aplicar a matriz conjunta da fase 2 do Plano 18 ao par
-  gateway/broker. Usar `require_broker_distribution_engine` para exigir o servidor
-  Engine 29.10.1 com `OSType=linux` no contexto selecionado. O bootstrap também
-  exige `docker compose` v2 ou posterior. O mínimo histórico de 28.0.0 segue no
-  instalador do core sem broker. O override do broker fica
-  restrito à fixture descartável.
-  O instalador declara os quatro MCPs incluídos no mesmo fluxo de autorização da
-  instalação. O gerador e `--inspect` devem usar esse contrato, com `--inspect` permanecendo
-  somente leitura. [Bootstrap](../../../positronic-bean-IaC/scripts/install_bootstrap.py) ·
-  [Preflight](../../../positronic-bean-IaC/scripts/preflight.py)
-**Execução — 2026-12-31 (código, IaC `f37fb34`).**
+As mudanças de pins oficiais exigem atualização conjunta do bundle e do contrato
+aceito pelo runtime. A compatibilidade dos bundles anteriores inclui leitura e
+recuperação. O contrato v2 permanece como base do formato.
+[Pins e perfis entregues](18-2026-12-28-percival-runtime-mcps-incluidos.md#entrega-ao-plano-19--pins-e-perfis-homologados)
+· [Bundle v2](../../../positronic-bean-IaC/docs/deployment-bundle-v2.md)
+· [Bundle v3](../../../positronic-bean-IaC/docs/deployment-bundle-v3.md)
+
+### 1.2 · Bootstrap e inspeção
+
+**Estado:** implementado.
 
 - **Confiança reusada.** Os assets continuam conferindo o hash do script antes
   de executar o bootstrap embutido, e o bundle é verificado com `gh attestation
@@ -203,16 +144,13 @@ e conjunto da release em `scripts/release_composition.py`.
   assets voltaram a passar. O conjunto de módulos do launcher `percival` não
   mudou, para um launcher instalado por release anterior continuar reconhecível.
 
-- [x] **1.3 · Baixar os artefatos no Engine selecionado.** Fixar o endpoint e a identidade
-  do daemon da instalação. Aplicar o pull anônimo por digest e plataforma ao core, ao broker
-  e aos quatro apps. Conferir identidade e plataforma também se o artefato já estiver presente.
-  Mostrar o progresso por imagem. Interromper antes de alterar a geração ativa se houver
-  digest divergente, imagem ausente, falha de acesso persistente ou mudança de daemon.
-  Entregar os pins locais verificados ao gestor, que inicia os contêineres com `--pull=never`.
-  Registrar o erro acionável e permitir que a reexecução reaproveite imagens já conferidas.
-  [Aquisição atual](../../../positronic-bean-IaC/scripts/distribution_compose.py:587)
+[Bootstrap](../../../positronic-bean-IaC/scripts/install_bootstrap.py)
+· [Preflight](../../../positronic-bean-IaC/scripts/preflight.py)
 
-**Execução — 2026-12-31 (código IaC `f37fb34`, evidência na revisão `ea2663c`).**
+### 1.3 · Aquisição no Engine selecionado
+
+**Estado:** implementado, com verificação local de cinco pins e recusa do broker
+antes da ativação.
 
 - **Aquisição.** `scripts/acquisition.py` recebe os seis pins na ordem core,
   broker, Notes, Khan, AgentMail e Deep Research. O daemon é fixado por
@@ -244,44 +182,675 @@ e conjunto da release em `scripts/release_composition.py`.
   recusa com `stage=acquisition` um recibo de outro Engine ou de outra release.
   O consumo desse recibo pelo gestor, para subir os contêineres com
   `--pull=never` a partir de entrada somente leitura, é a operação da 2.2.
-- **Prova no Engine real local** (29.10.1, `linux`, id `3ff6ad9a-7b61-4001-847a-8bffd1742cc7`,
-  Compose v5.8.1): [evidência da Fase 1](../../../positronic-bean-IaC/docs/reports/evidence/plan19-fase1/README.md).
-  Pull anônimo por digest e plataforma OK para o core `0.2.5-3b15a6f` e os quatro
-  MCPs homologados; `acquisition.acquire` das cinco confirmou digest e
-  `linux/amd64` e reutilizou todas. Na composição de seis, o core foi verificado
-  e o broker recusado antes de ativação.
-- **Limites abertos da aquisição real.**
-  - `docker.io/pbeanlabs/percival-mcp-broker` não existe no Docker Hub (verificado
-    pelo pull anônimo: `pull access denied … repository does not exist`).
-    Instalação completa das seis imagens pelo Docker Hub fica bloqueada pela
-    publicação e autorização do broker, não pelo código desta fase. O digest de
-    broker usado na evidência foi o do build local do Plano 18, só para exercitar
-    a recusa.
-  - A receita Compose aplicada na Fase 1 continua a do core (gateway e CLI);
-    gateway e broker juntos, token e política montada são da 2.1.
-  - Suíte da IaC em 2026-12-31: 468 testes, 1 falha pré-existente
-    (`test_guided_explanation_comes_before_confirmation`, quebra de linha de um
-    caminho longo por `textwrap`, reproduzida antes destas mudanças) e 11
-    ignorados. As duas falhas pré-existentes de drift dos assets sumiram.
-  - Nenhum bundle schema 3 foi publicado, atestado ou autorizado: o empacotamento
-    foi testado localmente (round-trip de pack e unpack e adulterações).
+
+**Evidência de 2026-12-31 (IaC `ea2663c`).** No Engine local 29.10.1 `linux`
+(`3ff6ad9a-7b61-4001-847a-8bffd1742cc7`, Compose v5.8.1), o pull anônimo do
+core `0.2.5-3b15a6f` e dos quatro MCPs funcionou. `acquisition.acquire`
+confirmou digests e `linux/amd64` e reutilizou as cinco imagens. No ensaio
+com seis pins, o core foi verificado e o pull anônimo de
+`docker.io/pbeanlabs/percival-mcp-broker` retornou
+`pull access denied … repository does not exist` antes da ativação. O digest
+do build local do Plano 18 serviu para exercitar essa recusa. A receita do
+ensaio era core-only. O teste local do bundle schema 3 cobriu pack, unpack
+e adulterações.
+[Evidência de aquisição](../../../positronic-bean-IaC/docs/reports/evidence/plan19-fase1/README.md)
+· [Código da aquisição](../../../positronic-bean-IaC/scripts/acquisition.py)
+· [Aquisição no Compose](../../../positronic-bean-IaC/scripts/distribution_compose.py:587)
 
 ## Fase 2 — Ativação e resultado da instalação
 
-**Andamento — 2026-12-31.** Os itens 2.1, 2.2 e 2.3 foram implementados na IaC;
-a Fase 2 está concluída no código, mas isso não equivale à prova runtime ponta a ponta
-nem à homologação de release. O runtime `nanobot` não foi alterado: a IaC chama as
-operações tipadas do gestor dentro do gateway. Publicação do broker, homologação runtime
-completa e gates de release permanecem posteriores.
+**Estado:** implementada na IaC em 2026-12-31, com correções de integração em
+2027-01-01 (`93f3982`). A IaC chama o gestor dentro do gateway e usa o contrato
+do runtime entregue pelo Plano 18. O ensaio ponta a ponta está na Fase 3.
+[Contratos do gestor e do broker](#contratos-herdados-do-runtime)
+· [Correções antes do ensaio integrado](#correções-de-integração-da-fase-2)
 
-As seções seguintes separam os contratos herdados, os critérios técnicos implementados
-e os registros de execução. As verificações intermediárias são mantidas como histórico;
-a verificação consolidada está na Fase 3.
+### 2.1 · Compose e provisionamento
+
+**Entrega:** IaC `9fcb8c5`. Gateway e broker formam um par com referências
+imutáveis. O gateway mantém WebUI, TUI, `Work`, autenticação e KG. O broker
+compartilha seu namespace de rede, atende em loopback e é o único serviço com
+socket Docker. O lifecycle vincula o sidecar à instalação, ao projeto e ao Engine
+e o trata separadamente dos escritores de estado.
+
+O bootstrap calcula caminhos e GIDs e valida a receita. A etapa protegida
+materializa token, política, segredos, entrada do gestor e dados elegíveis
+sob o lock, após aquisição e `probe_cli`. O token fica no estado protegido.
+A raiz de segredos fica fora do estado e de `Work`, com visões do gateway e do
+broker apontando para a mesma raiz física. Os assets foram regenerados.
+[Receita](../../../positronic-bean-IaC/scripts/distribution_compose.py)
+· [Diagnóstico do token](15-2026-12-27-percival-diagnostico-broker-mcp-docker.md)
+
+<details>
+<summary>Parâmetros do Compose e verificações de permissões</summary>
+
+- `distribution_compose.py`: manter `render`/`materialize`/`prepare`/`validate_rendered`
+  core-only com saída padrão idêntica e adicionar modo par (broker em `BROKER =
+  "percival-mcp-broker"`, `container_name` explícito no gateway e
+  `PERCIVAL_GATEWAY_CONTAINER_NAME` correspondente, `ports` do host parametrizável
+  a partir de `--health-endpoint`/`--webui-endpoint` mantendo container 18790/8765 e
+  host loopback padrão 18790/8765). Broker com referência OCI imutável de
+  `composition.broker.reference` (estrita, validada por `release_composition`), mesma
+  `platform` `linux/amd64`, `user 65532:65532`, `network_mode: service:nanobot-gateway`,
+  `depends_on` em gateway, sem `ports`, socket `/var/run/docker.sock` montado só no
+  broker (`DOCKER_HOST=unix:///var/run/docker.sock`), `/` RO, mountinfo RO, token RO,
+  política RO (`PERCIVAL_BROKER_POLICY_FILE=/run/secrets/percival-mcp-acquisition-policy.json`),
+  `PERCIVAL_STATE_HOST_PATH`, `PERCIVAL_TOKEN_HOST_PATH`, `PERCIVAL_HOST_MOUNTINFO`,
+  `PERCIVAL_HOST_INVENTORY=/host-inventory`, `PERCIVAL_MANAGED_SECRET_ROOT` (path host),
+  tetos `PERCIVAL_MCP_MEMORY_LIMIT_MB=1024` e `PERCIVAL_MCP_PIDS_LIMIT=256`, `init`,
+  `read_only`, tmpfs `/tmp`, `cap_drop ALL`, `no-new-privileges`, healthcheck do broker,
+  `mem_limit`/`memswap_limit` 512m, `stop_grace_period 30s`, `restart unless-stopped`,
+  `group_add` com `socket_gid` e `token_gid` e label `INSTALLATION_LABEL` nos três
+  serviços. Gateway com `PERCIVAL_BROKER_EXPECTATION=sidecar`, `group_add` com
+  `token_gid`, envs de token/GID/segredo e binds de estado, `Work`, raiz de segredos
+  e entrada RO do gestor (`create_host_path: false` em todos). Validar tudo no
+  `config --quiet` e `config --format json` e verificar em runtime (via exec nos
+  contêineres) UIDs/GIDs/grupos efetivos e ausência de socket no gateway. Nunca
+  definir `PERCIVAL_DISPOSABLE_ENGINE29`.
+- Grupo `token_gid`: `resolve_token_gid` escolhe grupo privado do usuário (ex.
+  `gid` primário quando `gr_name == pw_name` e `gr_mem` ⊆ `{username}`), nunca `0`
+  nem `socket_gid`; recusa com orientação acionável se não houver (sem fallback
+  para grupo `docker`). `socket_gid` lido por `os.stat` real do socket.
+- Arquivos no host sob a exclusão da etapa protegida: token `<state>/mcp-docker/broker-token`
+  `0640` dono UID gateway e grupo `token_gid` (gera `secrets.token_hex(32)` se ausente;
+  se existente e válido, preserva o valor e só ajusta grupo/modo para o par, validando
+  sempre com `check-token` do produto == `ok`); política derivada do bundle em arquivo
+  `0444` fora de `compose/<geração>` endereçado por `brokerPolicySha256` (não symlink,
+  conferido `validate_policy`); raiz de segredos fora de `state`/`Work` com `0710` e
+  grupo `token_gid` (ancestrais que criarmos `0710`, ancestrais pré-existentes só
+  verificados) e prova com arquivo sintético `0444` de travessia pelo broker e leitura
+  com bind individual RO para o UID do app (escrita recusada), removendo o probe
+  depois. Dados novos de Notes/Khan em caminhos dedicados fora das raízes protegidas
+  (ex. sob `<profile>/.local/share/pblabs/percival/...`) só para servidores elegíveis
+  (sem bind de dados ainda), com dono/UID do app preparado por helper root descartável.
+- Ajustes de suporte ao sidecar em `lifecycle.py`, `activation.py` (`allowed_sidecars`)
+  e `recovery.py` (reativar par e conferir imagem do broker local antes de parar writers).
+  Novos módulos de stage/assets precisam ser ASCII-only, sem `'''` e sem `Path(__file__)`
+  no topo, e entrar em `STAGE_MODULES` e `build_install_assets.MODULES` na ordem de
+  dependência, com `bootstrap/install-percival.{sh,ps1}` regenerados e `--check` verde.
+
+</details>
+
+### 2.2 · Entrega ao gestor e migração
+
+**Entrega:** IaC `f451b26`, assets `94f2cd8`. O `manager_driver.py` chama
+`DockerMcpService` no gateway. O gestor e o broker controlam o ciclo de vida
+dos quatro MCPs. O caminho core-only dispensa essa integração.
+
+- Entrada somente leitura fora do estado: `<record_dir>/manager-input` escrito pela
+  etapa protegida com diretório `0555` e arquivos `0444` (`official-set.json` com
+  `composition["officialSet"]`, `receipt.json` com o recibo validado e
+  `delivery.json` com `installationId`, `engineId`, `compositionSha256` da
+  composição completa, `officialSetSha256`, `receiptSha256` e autorização do
+  bootstrap). Montada no gateway com `read_only: true` e `create_host_path: false`
+  em `/run/percival-release` — bind `ro` impede escrita inclusive do próprio UID
+  (gateway tem `cap_drop ALL` e `no-new-privileges`, sem `CAP_SYS_ADMIN` para
+  remontar), protegendo contra a sessão do agente. O driver verifica dentro do
+  gateway que o mount tem `ST_RDONLY`, modos e hashes batem, `validate_composition`
+  passa e Engine/receipt batem com a sessão.
+- Vínculo e exclusão: roda sob o `preflight` (writer network e claim validados na
+  etapa protegida) e só depois da confirmação do bootstrap (`guided` ou
+  `--non-interactive`), com `delivery.json` atestando `installationId` do registro e
+  `engineId` da sessão; `register_official_set` chama `verify-local` para os 4 pins
+  e o driver confere também que o `imageId` revalidado pelo broker bate com o do
+  recibo. Config sempre escrita pelos métodos de `DockerMcpService` (`FileLock` +
+  CAS + journal + backup), nunca editando `config.json` na mão.
+- Schema 2 e migração schema 1:
+  - Instalação nova (`config.json` criado nesta execução, sem servidores prévios):
+    `migrate_schema` tipada (com backup) + `register_official_set` em schema 2,
+    cobertos pela autorização da instalação.
+  - Upgrade schema 1 (consulta a `mcpDocker` em `config.json` e `schemaVersion`/
+    `revision` no gestor): se `revision` conhecida antes, pedir na confirmação da
+    instalação — `explain_guided` mostra migração com backup na revisão N e o `y` único
+    de `confirm_guided` autoriza (condicional a o bundle ser schema 3, sem alterar o
+    cancelamento antes do download); em `--non-interactive` só com flag explícita
+    `--authorize-mcp-migration`. Se `revision` só for conhecida depois ou divergir da
+    pré-autorizada, pedir no passo de migração antes de alterar estado (somente com
+    TTY, prompt explícito referente à revisão N). Confirmação aplicável gravada em
+    `<record_dir>/mcp-migration-authorization.json` (`0600`, não contém segredo:
+    revisão, confirmação `official-migrate:N:<hash>` e hash da composição) é reusada
+    na retomada quando `installationId`, composição e `revision` ainda batem. Sem
+    autorização: recusar com `outcome=reconciliation` (exit 11) **antes** de parar
+    writers ou migrar, preservando a geração anterior intacta. O driver repete o
+    check de `expectedRevision`/`confirmation` sob CAS antes de chamar `migrate_schema`.
+
+#### Decisões por servidor
+
+O `apply` relê `load_config` para o CAS a cada chamada. Todos os MCPs usam
+`mounts: []`. Conflitos de ID ou ownership exigem resolução explícita.
+
+| Situação | Ação do gestor |
+| --- | --- |
+| Desativado ou `ready` ativo e rodando sem mudança | Preservar configuração e intenção, sem reconfiguração nem reteste. |
+| Notes/Khan recém-registrados | Preparar bind dedicado e passar `data_source` e `environment={}` para `configure_official`. Testar e publicar com `test_official(publish=True)`. |
+| Habilitável com requisitos presentes, pendência de teste ou troca de imagem | Preservar bind elegível e env com `data_source=None` ou preparar o dedicado quando necessário. Limpar contêiner próprio residual via `hydrate`/`deactivate` antes do `probe`, evitando 409. Testar e publicar preservando a configuração existente. |
+| AgentMail/Deep Research sem configuração | Manter apenas o registro. A ativação posterior faz o teste e a publicação pelas mesmas operações tipadas, com cobertura do modelo do gestor e evidência do Plano 18. |
+
+Colher os quatro resultados mesmo se um teste falhar com `problem` e
+`test-failed`. Exportar capacidades com `export_capabilities()` ao concluir.
+
+Para instalações novas, usar os perfis da tabela inicial. Khan usa
+`KHAN_WORKSPACE_DIR=/data`, `KHAN_ENABLE_LOCK=true`, calendário `nanobot`,
+fuso `America/Sao_Paulo` e SIGTERM com 15 s de graça. O acesso externo dos
+apps em `bridge` depende da rede do host. Os tetos padrão são 1 GiB e 256
+processos, verificados com carga sintética gerenciada. O deployment controla
+limites superiores.
+
+### 2.3 · Consolidação e saída
+
+**Entrega:** IaC `a0957ac`.
+[Etapa protegida](../../../positronic-bean-IaC/scripts/installation_record.py)
+
+#### Critérios de consolidação
+
+`write_deployment_record` exige três verificações em conjunto.
+
+1. **Gateway e broker.** `health_gate.wait_ready` correlaciona o gateway.
+   O sidecar deve ser único, identificado por labels, com imagem e digest do
+   recibo, health Docker `healthy`, UID/GID `65532:65532` e grupos efetivos
+   esperados nos dois contêineres. Do namespace do gateway, o `BrokerClient`
+   confere `ready=True` com prazo e sem pull. A chamada sem token recebe 401
+   e `catalogAcquisitionSupported` confirma a política válida montada.
+2. **Imagens e registros.** Revalidar os quatro pins pelo recibo e pela operação
+   `verify-local`. Exigir os quatro resultados do gestor com estado e rótulo
+   consistentes.
+3. **Resultado dos MCPs.** Na instalação limpa, Notes e Khan exigem teste de
+   `initialize`, `tools/list` e chamada segura, com `ready`, `lastTest=passed`,
+   `active` e tools publicadas. AgentMail e Deep Research ficam
+   `awaiting-configuration`, inativos e sem tools. Para os dois pendentes,
+   `dockerObservation=container-missing` e `inspect-owner=absent` comprovam a
+   ausência de contêiner. Nas reexecuções e trocas, preservar pendências e aceitar
+   a desativação deliberada, inclusive de Notes e Khan.
+
+Imagem ausente, resultado incompleto ou falha de prontidão de Notes/Khan
+elegíveis bloqueiam a geração. Para um MCP antes pronto, registrar `condition`
+com a classificação da falha. Pin trocado, app isolado em `network="none"`,
+imagem ausente ou broker indisponível indicam regressão da candidata. App em
+`bridge` com pin inalterado, broker e contêiner íntegros pode indicar falha de
+terceiro. A regressão preserva o `deployment.lock` saudável e aciona recuperação
+se a troca já parou os escritores. Falha externa mantém o core saudável e mostra
+o app **Com problema**, com motivo e próxima ação.
+
+#### Contrato de saída
+
+- **Registro privado.** `mcp-installation-result.json` (`0600`) reúne broker,
+  gate e projeções redigidas. `write_status` e `read_status` aceitam
+  `mcpResults` opcional, ausente no perfil core-only. A retomada reporta os
+  estados também em `conclude_activation` e `already`.
+- **Automação.** O bootstrap acrescenta `percival-install: mcp <json>` por app
+  e `mcp-summary ...`, preservando `result=`, `state=`,
+  `diagnosis stage=... action=...`, stderr e códigos de saída. `--inspect`
+  permanece somente leitura e sem linhas MCP. Campos por app: `serverId`,
+  `name`, `status`, `statusLabel`, `intent`, `lastTest`, `toolsCount`, `missing`
+  (nomes de requisitos), `containerPresent`, `problemCode`, `reason`,
+  `reasonText`, `nextAction`, `nextActionText` e `condition` quando aplicável.
+  Motivos e próximas ações vêm do código, com omissão de valores de env e
+  caminhos privados.
+- **Terminal guiado.** Mostrar nome, rótulo do gestor e, em caso de problema,
+  motivo e próxima ação. Os rótulos em português são **Pronto**,
+  **Aguardando configuração**, **Desativado** e **Com problema**. Orientar a
+  configuração dos pendentes na WebUI do Plano 20, disponível sem provedor de
+  modelo. A Fase 4 usa este resultado para compor o resumo final.
+
+## Fase 3 — Reexecução, atualização e recuperação
+
+**Estado:** itens 3.1–3.3 implementados na revisão IaC `93f3982`. O registro de
+pausa de 2027-01-01 corresponde a esta fase. O pacote `nanobot` permaneceu no
+mesmo contrato de `DockerMcpService`, `BrokerClient` e `load_config`. Os itens
+abaixo aguardam verificação com o runtime real.
+[Detalhes da implementação](#implementação-da-fase-3)
+· [Verificação já executada](#verificação-das-fases-1-a-3)
+
+### Ensaio integrado em DinD
+
+Usar Engine rootful 29.10.1 descartável, com socket local, diretório de trabalho
+no mesmo caminho absoluto e perfil isolado da instalação ativa. Validar o grupo
+dedicado do token pelo contrato de `resolve_token_gid`. Uma simulação do contexto
+ou socket no host auxiliar deve preservar esse contrato no DinD.
+[Sondagens e limites do host](#sondagens-do-host-e-do-dind)
+
+O core candidato precisa conter `official_set.py` e `service.py` atuais.
+A imagem publicada `0.2.5-3b15a6f` serve de origem core-only no teste de
+upgrade e recuperação. Ela não contém `official_set.py`. As imagens locais
+`percival-mcp-broker:plan18-local-gates` e `plan18-fase4-cancel` tiveram o
+`officialSetSha256` conferido em 2027-01-01. Usar registry OCI local isolado,
+com TLS/CA própria, para servir os builds locais com `RepoDigests` verificáveis
+e manter os validadores de release. Fazer pull anônimo dos quatro MCPs e do
+core público usado no ensaio pelos pins, dentro do DinD. A sondagem mostrou
+que `docker save`/`docker load` perde `RepoDigests`.
+
+- [ ] **Ativação ponta a ponta da Fase 2.** Subir o par pelo Compose renderizado
+  e validado. Confirmar os estados da instalação limpa, `capabilities.lock`,
+  ferramentas de Notes e Khan publicadas e uma chamada segura via
+  `MCPProvider`. Verificar recusa de migração de schema 1 sem autorização,
+  preservando os bytes de `config.json`, e migração autorizada com backup.
+  Guardar o roteiro reproduzível e a evidência em
+  `docs/reports/evidence/plan19-fase2/` da IaC, identificando pulls públicos
+  e builds locais. Registrar antes/depois da instalação `host-percival` e
+  dos contêineres do Plano 18 para comprovar que a rodada os preservou.
+- [ ] **3.1 · Identidade e reexecução.** Trocar apenas o broker ou apenas um
+  MCP/perfil com digest do core idêntico e verificar a seleção de nova geração.
+  Trocar só bootstrap e comprovar reuso pelos IDs dos contêineres e registro
+  dos hashes do asset e do bundle. Reexecutar uma composição já aplicada e
+  verificar digests ativos, credenciais, diretório escolhido, vault, calendário
+  e desativação preservados. [Registro de deployment](../../../positronic-bean-IaC/scripts/deployment_lock.py)
+  · [Reconciliação](../../../positronic-bean-IaC/scripts/installation_record.py:1757)
+- [ ] **3.2 · Escritores e retomada do upgrade.** Comprovar a ordem de parada,
+  backup verificado, migração e retomada por componente e contrato de dados.
+  Interromper a operação entre commits do gestor e consolidação, reconciliar
+  o journal e retomar sem duplicar contêineres ou perder dados. Verificar
+  preservação de vault, calendário, arquivos privados e outros binds persistentes
+  aplicáveis, incluindo a desativação após upgrade. Usar como base os casos de
+  recriação de Notes e Khan, backup/restore do AgentMail no schema 2 com
+  intenção preservada e timeout/cancelamento do Deep Research sintético.
+  [Evidências do gestor](evidencias/plan18-fase4/README.md)
+- [ ] **3.3 · Recuperação local.** Fazer upgrade a partir do perfil anterior
+  sem sidecar. Usar `--operation recover` para voltar à última geração aceita
+  com receita, composição e imagens preservadas, e exercitar a volta A↔B.
+  Verificar a reconciliação dos MCPs antes da remoção do broker e a recusa real
+  de `load_config` diante de `officialLifecycle` no core de destino, seguida
+  de recuperação pelo backup verificado. Distinguir retorno de imagem de
+  restauração de dados por app. Verificar a recusa diagnosticável por estado
+  incompatível, imagem anterior ausente ou identidade ambígua, preservando os
+  dados. [Recuperação](../../../positronic-bean-IaC/scripts/recovery.py)
+- [ ] **Documentação operacional da IaC.** Alinhar os novos campos e estados
+  em `docs/deployment-lock.md`, `docs/recovery.md`,
+  `docs/installation-record.md` e `docs/state-backup.md` antes de fechar a
+  fase.
+
+## Fase 4 — Experiência guiada no terminal e primeiro acesso
+
+### Diagnóstico da sessão da v0.2.5
+
+- **Retomada.** `outcome=resume` e `verdict=resumable` confirmam o percurso.
+  Após a confirmação, o instalador encontrou os dados, configurou a senha e
+  iniciou o gateway. A repetição de `stage=state` e a mistura entre narrativa
+  e eventos do bootstrap, da etapa protegida e do launcher obscurecem o ponto
+  de retomada. O cabeçalho mostra a versão da distribuição (`0.2.5`) e a
+  imagem informa `product_version=0.2.3`, sem explicar os dois campos.
+  [Asset v0.2.5](../../../positronic-apps/releases/v0.2.5/install-percival.sh)
+  · [Bootstrap](../../../positronic-bean-IaC/scripts/install_bootstrap.py:407)
+  · [Reconciliação](../../../positronic-bean-IaC/scripts/installation_record.py:1795)
+- **Idioma e cópia.** `auth init` apresenta a senha em inglês. O launcher
+  orienta o `PATH` em inglês e o resumo repete a orientação em português.
+  O `textwrap` quebra o caminho que o usuário precisa copiar.
+  [Senha](../../nanobot/cli/auth.py:54)
+  · [Launcher](../../../positronic-bean-IaC/scripts/installed_client.py:265)
+  · [Quebra de linhas](../../../positronic-bean-IaC/scripts/install_bootstrap.py:318)
+- **TUI.** A sessão enviada mostra a mensagem para reconectar e usar
+  `/sessions`, seguida da volta ao shell. A mensagem ocorre na saída ou
+  desconexão. O trecho não permite identificar a causa do encerramento.
+  [Saída da TUI](../../tui/src/index.ts:92)
+
+### Implementação e aceite
+
+- [ ] **4.1 · Confirmação.** Apresentar Percival, operação em linguagem natural,
+  versão da distribuição, caminhos efetivos de dados e projetos em linhas
+  próprias e resumo das dependências da Fase 5. Nomear as quatro integrações
+  e o download do agente, do broker e das imagens dos MCPs pelo Docker Hub.
+  Explicar que a senha da instância pode ser pedida no terminal e que as
+  credenciais externas entram pela WebUI. Fazer uma confirmação guiada,
+  com Enter para cancelar e sem prompts por MCP. Usar versões internas e
+  identidade da composição no diagnóstico.
+  [Confirmação atual](../../../positronic-bean-IaC/scripts/install_bootstrap.py:454)
+- [ ] **4.2 · Progresso.** Dar cabeçalho, espaço entre blocos e resultado
+  explícito a cada etapa, na ordem abaixo. Mostrar uma linha por imagem com
+  download ou reaproveitamento verificado. Em tarefas demoradas, mostrar o
+  item em andamento e tempo decorrido ou contagem de imagens. Pausar a
+  animação compatível durante a senha. Manter linhas estáticas em `TERM=dumb`,
+  respeitar `NO_COLOR` e funcionar em terminais estreitos sem exigir Unicode.
+  Marcar conclusão a partir do resultado real, inclusive em retomadas.
+  Compartilhar idioma, confirmação e formato entre os pontos de entrada da
+  Fase 5 e o bootstrap Python de biblioteca padrão dos dois assets.
+  [Bootstrap compartilhado](../../../positronic-bean-IaC/docs/install-entry-assets.md)
+- [ ] **4.3 · Retomada e falhas.** Usar eventos tipados da aquisição, etapa
+  protegida e launcher. Mostrar **Retomando instalação** após a decisão de
+  reconciliação e resumir uma vez o ponto de retomada e os dados comprovadamente
+  preservados. Em falha, informar etapa, componente, o que foi ativado e a
+  próxima ação. Se a retomada for segura, fornecer o comando do asset com
+  argumentos públicos reusáveis e escapados. Usar opção explícita de diagnóstico
+  e log privado existente, com redação nas duas saídas. Preservar campos,
+  canais, códigos de saída e inspeção somente leitura de `--non-interactive`
+  e `--inspect`, com testes dos consumidores e da extensão MCP do item 2.3.
+  [Resultados atuais](../../../positronic-bean-IaC/scripts/install_bootstrap.py:411)
+  · [Log privado](../../../positronic-bean-IaC/scripts/deployment_lock.py:675)
+
+- [ ] **4.4 · Senha e primeiro acesso.** Propagar PT/EN/ES para `auth init` e
+  para o cliente. No prompt, explicar a digitação oculta e o uso da senha no
+  navegador e terminal. O componente de autenticação lê a senha com TTY e
+  mantém a senha fora do bootstrap. Reutilizar e informar quando o verificador
+  existente for válido. Dar orientação específica para falta de TTY ou
+  credencial inutilizável. Distinguir erro de login, conexão indisponível,
+  falha de inicialização e saída normal da TUI. Orientar `/sessions` ao reabrir.
+  [Credencial](../../../positronic-bean-IaC/scripts/credential.py)
+  · [Login da TUI](../../tui/src/client/instance-login.ts:54)
+- [ ] **4.5 · Resumo final.** Mostrar o estado do Percival e uma linha por MCP
+  do item 2.3. Exibir o endereço do navegador e, quando houver cliente, o
+  comando em linhas copiáveis. Usar `percival` se resolver para este launcher
+  e o caminho integral escapado se estiver fora do `PATH` ou em conflito.
+  Orientar o `PATH` uma vez, sem editar o perfil. Verificar cliente e launcher
+  no Linux x86-64. Em macOS e Windows, exibir apenas a WebUI enquanto não houver
+  cliente publicado. Se o launcher previsto falhar, indicar a WebUI e o caminho
+  de retomada da instalação do cliente. Informar que a URL abre na máquina do
+  serviço, orientar túnel SSH para navegador remoto e indicar a configuração
+  dos MCPs pendentes na WebUI, disponível sem configurar provedor de modelo.
+  [Configuração na WebUI](20-2026-12-28-percival-skill-configuracao-mcps.md#fase-1--estado-e-configuração-na-webui)
+- [ ] **4.6 · Exercitar a experiência no terminal real.** Usar os testes dos assets, da etapa de
+  credencial, do launcher e da TUI com PTY. Cobrir instalação limpa, cancelamento antes do download,
+  reaproveitamento das imagens, retomada após falha no pull de um MCP, falha de ativação, senha nova
+  e preservada, terminal estreito, idioma PT/EN/ES, modo sem cor e execução sem TTY. Verificar que
+  comandos com espaços e URLs continuam copiáveis, que a tela não mostra marcadores de diagnóstico
+  no modo guiado padrão e que a saída de automação continua consumível. No caso de primeiro acesso,
+  verificar a abertura da TUI após o login e o retorno esperado ao shell nos alvos com cliente
+  publicado. Em cada alvo, verificar o acesso à área MCP na WebUI sem provedor de modelo. Usar a
+  transcrição redigida da sessão da fase 9 como evidência do fluxo completo.
+  [Testes da IaC](../../../positronic-bean-IaC/tests/test_install_assets.py)
+  · [Testes PTY da TUI](../../nanobot/channels/websocket/tests/test_installed_tui_pty.py)
+
+**Ordem das etapas no terminal**
+
+1. Preparar dependências e verificar o pacote
+2. Obter imagens do Docker Hub
+3. Preparar dados e acesso
+4. Iniciar e verificar o Percival
+
+<details>
+<summary>Exemplo de rodapé no Linux com o launcher fora do PATH</summary>
+
+```text
+[OK] Percival em execução
+
+Integrações incluídas
+  Notes            Pronto
+  Khan Calendar    Pronto
+  AgentMail        Aguardando configuração
+  Deep Research    Aguardando configuração
+
+Abrir no navegador da máquina onde o Percival foi instalado
+  http://127.0.0.1:8765
+  Para configurar as integrações pendentes, abra a área MCP na WebUI.
+
+Abrir no terminal
+  "$HOME/.local/bin/percival"
+  Para usar só percival, adicione "$HOME/.local/bin" ao PATH do seu shell.
+```
+
+</details>
+
+## Fase 5 — Preparação de dependências no instalador
+
+- [ ] **5.1 · Preparar o ponto de entrada que funciona sem Python.** Alterar os templates Bash
+  e PowerShell e regenerar os assets pela IaC. Detectar SO, arquitetura, Python utilizável,
+  capacidade do `gh` e presença de Docker e Compose antes de propor alterações. Se o script
+  tiver sido baixado pelo navegador, aceitar o mesmo fluxo a partir do arquivo local. Documentar
+  no guia como baixar e conferir o hash do asset antes de executá-lo, incluindo a alternativa
+  ao `curl`. Antes de propor alterações, validar `PERCIVAL_PYTHON` quando definido e orientar
+  a correção de um override inválido. Revalidar e selecionar o interpretador depois da
+  preparação. O ponto de entrada transfere ao bootstrap a decisão daquela execução e evita
+  pedir a mesma confirmação outra vez. [Templates](../../../positronic-bean-IaC/scripts/templates)
+  · [Gerador](../../../positronic-bean-IaC/scripts/build_install_assets.py)
+
+- [ ] **5.2 · Apresentar e aplicar a preparação em ordem.** Na confirmação da fase 4, mostrar
+  o que já atende, os componentes que serão instalados, a origem dos pacotes e onde pode haver
+  elevação. Usar a autorização da execução para o preparo local previsto. A oferta pública de
+  instalação automática do Docker depende da decisão de Bill para esse percurso e do aceite
+  do perfil na fase 9. Após o consentimento, preparar Python e `gh` para executar o verificador.
+  Em seguida, verificar a atestação e a composição da release. Só então instalar ou iniciar o Docker quando
+  necessário, usando a matriz do Plano 18, e revalidar acesso com o usuário do Percival. Dividir
+  o preflight atual para que a verificação de procedência possa rodar antes da preparação do
+  Engine. Usar repositórios de pacotes assinados ou artefatos oficiais de versão fixada com
+  assinatura ou digest esperado obtido de fonte confiável. Conferir no `gh` a capacidade de
+  executar `gh attestation verify` com `--bundle` e `--signer-workflow`, preservando o
+  fluxo atual de verificação do bundle público e a política para repositório e signatário.
+  [Decisão de instalação da IaC](../../../positronic-bean-IaC/docs/decisions/2026-12-06-user-machine-install-and-percival-docker-installer.md#instalador-docker-do-percival)
+  [Política de procedência](../../../positronic-bean-IaC/docs/decisions/2026-10-30-iac-a011-bundle-provenance.md)
+  · [Verificação no GitHub CLI](https://cli.github.com/manual/gh_attestation_verify)
+
+- [ ] **5.3 · Manter a preparação retomável e limitada.** Elevar apenas as operações nativas que
+  precisarem de privilégio. Caso o usuário cancele a elevação, haja conflito de pacotes, falte
+  permissão ou seja necessário reiniciar ou abrir nova sessão, indicar o que já foi preparado
+  e exibir o comando do mesmo asset para retomar. Na reexecução, redetectar o estado do host e
+  reaproveitar componentes válidos. Preservar instalações existentes, contextos Docker e dados.
+  Manter `--inspect` somente leitura e o contrato de `--non-interactive` sem instalações ou
+  solicitações de elevação implícitas. Em ambos os modos, retornar o requisito faltante e a
+  orientação de preparo, preservando a saída estruturada aplicável. Em recuperação, manter
+  o uso da geração local preservada da fase 3, inclusive quando o registry estiver indisponível.
+  Testar essas invariantes com gerenciadores de pacotes simulados antes de ensaiar a mutação
+  em hosts descartáveis.
+
+A preparação dos três alvos usa o perfil de entrada do Plano 18 para validar o
+daemon e o Compose e identificar a plataforma OCI do bundle. A oferta automática
+é habilitada por alvo após o aceite da Fase 9.
+[Perfil de entrada para o instalador](18-2026-12-28-percival-runtime-mcps-incluidos.md#perfil-de-entrada-para-o-instalador)
+
+## Fase 6 — Dependências no Linux x86-64
+
+- [ ] **6.1 · Implementar a preparação por APT.** Usar Ubuntu 24.04 LTS x86-64 como primeiro
+  candidato para o provisionamento automático. Detectar distribuição e versão por `/etc/os-release`
+  e arquitetura pelo host. Instalar Python compatível e `gh` por fontes assinadas aplicáveis.
+  Para o Docker ausente, habilitar a fonte oficial com chave vinculada àquela origem e instalar
+  Engine, CLI e plugin Compose na combinação qualificada. Resolver conflitos de pacotes e
+  versões incompatíveis como diagnóstico antes de executar alterações. Em distribuições fora
+  da matriz de provisionamento, preservar a instalação do Percival com dependências já válidas
+  ou indicar o preparo manual. [Instalação do Engine por APT](https://docs.docker.com/engine/install/ubuntu/)
+  · [Pacotes do GitHub CLI](https://github.com/cli/cli/blob/trunk/docs/install_linux.md)
+
+- [ ] **6.2 · Validar acesso ao daemon como usuário do Percival.** Distinguir serviço parado,
+  contexto incompatível e falta de permissão. Obter consentimento explícito se for necessário
+  adicionar a conta ao grupo `docker`, que concede privilégios equivalentes a root. Ensaiar a
+  retomada em nova sessão quando a associação de grupo exigir. Fazer `docker info`, a validação
+  do Compose e a instalação do Percival sob a conta original, incluindo a escrita efetiva em
+  `~/.percival`, `~/Work` e nos diretórios dos MCPs. Exercitar host limpo, Engine já válido e
+  a recusa de substituir um Engine em uso fora da matriz. [Acesso ao socket no Linux](https://docs.docker.com/engine/install/linux-postinstall/)
+
+## Fase 7 — Dependências no macOS Apple Silicon
+
+- [ ] **7.1 · Implementar a preparação no asset Bash.** Detectar Apple Silicon e a versão do
+  macOS, resolver Python compatível e `gh` no host e tratar o caso de `python3` resolver para um
+  shim incapaz de rodar. Quando faltarem, preparar o instalador oficial do Python e um artefato
+  oficial e verificado do `gh` para o host. Disponibilizar esse percurso em um Mac sem Homebrew.
+  Revalidar os executáveis mesmo quando ainda estiverem fora do `PATH` da sessão atual.
+  [Python no macOS](https://docs.python.org/3/using/mac.html) · [Distribuição do GitHub CLI](https://github.com/cli/cli#installation)
+
+- [ ] **7.2 · Integrar a instalação e a abertura do Docker Desktop.** Ao detectar que o Desktop
+  está ausente, baixar o instalador oficial da arquitetura e versão qualificadas, verificá-lo
+  e iniciar a instalação suportada pela Docker. Preservar o aceite de termos e as decisões de
+  compartilhamento para o usuário no próprio Docker Desktop. Se já estiver instalado e parado,
+  iniciar o aplicativo com o consentimento do fluxo. Aguardar prontidão por tempo limitado ou
+  orientar a retomada, sem trocar o contexto global para forçar a seleção. Provar o bind dos
+  caminhos reais do perfil do usuário, inclusive com espaços, e o suporte às seis imagens pelo
+  perfil de execução escolhido no Plano 18. [Docker Desktop no macOS](https://docs.docker.com/desktop/setup/install/mac-install/)
+  · [Runtime em Docker Desktop](18-2026-12-28-percival-runtime-mcps-incluidos.md#fase-5--qualificar-o-runtime-em-docker-desktop)
+
+## Fase 8 — Dependências no Windows 11 x64
+
+- [ ] **8.1 · Implementar a preparação no asset PowerShell.** Usar o ponto de entrada nativo
+  com as versões de PowerShell declaradas na matriz e preservar as políticas locais de
+  execução. Obter Python e `gh` por instaladores oficiais verificados, usando os modos por
+  usuário quando o fornecedor os suportar. Redetectar `py` e `python` no perfil original após
+  a instalação e distinguir alias da Microsoft Store de um interpretador válido. Exercitar
+  o acesso sem gerenciador de pacotes adicional, perfis com espaços no caminho e a orientação
+  quando a política do host impedir a execução do asset baixado.
+  [Python no Windows](https://docs.python.org/3/using/windows.html) · [Distribuição do GitHub CLI](https://github.com/cli/cli#installation)
+
+- [ ] **8.2 · Preparar o backend e o Docker Desktop.** Detectar disponibilidade de virtualização
+  e do WSL 2 no host. Quando o backend precisar de habilitação ou atualização, executar o
+  percurso suportado com autorização e indicar eventual reinício. Retomar pelo mesmo asset
+  após o login. Baixar, verificar e iniciar o instalador oficial do Docker Desktop quando
+  ausente, com o aceite de termos pelo usuário. Aguardar o Engine local com containers Linux
+  e distinguir daemon indisponível, backend inadequado e permissão insuficiente. O script
+  continua no PowerShell do Windows. Exercitar o named pipe, o compartilhamento dos caminhos
+  do host, a ACL dos temporários e o loopback do gateway.
+  [WSL 2 no Windows](https://learn.microsoft.com/en-us/windows/wsl/install)
+  · [Docker Desktop no Windows](https://docs.docker.com/desktop/setup/install/windows-install/)
+
+## Fase 9 — Homologação por sistema
+
+Linux x86-64 abre a rodada. macOS Apple Silicon e Windows 11 x64 exigem
+sessão real com Docker Desktop local. O aceite vai do host limpo ao primeiro
+acesso e à gestão dos MCPs na mesma sessão por alvo, compartilhada entre
+instalador, runtime do Plano 18 e fluxo integrado do Plano 20. Quando o ambiente
+ou backend bloquear a execução, manter o perfil pendente na ficha da IaC.
+[Roteiro, fixtures e recusas do Plano 18](18-2026-12-28-percival-runtime-mcps-incluidos.md#preparação-da-rodada-do-item-53)
+
+### Antes da publicação
+
+- [ ] **Candidata e recusas.** Gerar os assets pela IaC e vincular o core do
+  Plano 20, o broker e os quatro MCPs à mesma ficha. Validar manifesto,
+  `--inspect`, receita, procedência e identidade dos seis artefatos.
+  Exercitar bundle alterado, falha parcial no pull, Engine incompatível e
+  ausência de broker válido. Demonstrar a retomada e a preservação da geração
+  anterior nas falhas pré-ativação. Registrar os SHAs, os digests, os hashes
+  e o alcance dos checks de Percival, IaC e imagens. Resolver os gates
+  aplicáveis e registrar SBOM, scan e triagem do broker da candidata exata.
+  Registrar quais artefatos já permitem pull anônimo.
+- [ ] **Host limpo.** Começar fora dos checkouts, com conta comum, Docker
+  ausente ou despreparado e Python e `gh` ausentes ou incompatíveis segundo
+  o perfil. Registrar os hashes do asset e do bundle desde o download até o
+  primeiro acesso. Verificar procedência antes do preparo nativo do Docker
+  e registrar a fronteira até o primeiro pull. Exercitar ação nativa,
+  retomada após troca de sessão ou reinício e reuso das dependências sem
+  reinstalação. Usar fixtures de CI para os caminhos e recusas reproduzíveis.
+  [Matriz da IaC](../../../positronic-bean-IaC/docs/plans/02-percival-instalacao-maquina-usuario.md#matriz-de-qualificação-e-acesso)
+- [ ] **Primeiro uso e MCPs.** Conferir os seis pins, iniciar o par, fazer
+  login, usar a WebUI sem provedor de modelo e abrir o launcher quando houver
+  cliente para o alvo. Conferir os quatro estados esperados e a disponibilidade
+  da skill. Usar as fixtures dos Planos 18 e 20 para configuração, chamadas
+  seguras, desativação e reativação. Em Desktop, verificar mapeamento canônico
+  de binds, aliases, recusa de raízes protegidas e acesso efetivo aos dados
+  e isolamento dos arquivos de segredo. Reusar a leitura real do AgentMail
+  quando preservadas as condições da ficha e complementar a prova quando
+  houver mudança. Usar serviços sintéticos para Deep Research.
+  [Runtime do Plano 18](18-2026-12-28-percival-runtime-mcps-incluidos.md#fase-5--qualificar-o-runtime-em-docker-desktop)
+  · [Aceite do Plano 20](20-2026-12-28-percival-skill-configuracao-mcps.md#fase-3--aceite-pelo-fluxo-real-do-cliente)
+- [ ] **Persistência, atualização e recuperação.** Reiniciar daemon ou
+  Desktop e reexecutar o instalador. Comprovar persistência, desativação
+  mantida após reexecução e upgrade, e retorno à última geração compatível.
+  Identificar as duas gerações usadas. Em perfis sem release anterior,
+  usar duas gerações compatíveis para o ensaio. Cobrir mudança isolada de
+  digest MCP e reusar essa prova entre alvos quando host, revisões e contrato
+  não alterarem o resultado.
+
+### Após a publicação autorizada
+
+- [ ] **Homologação pública.** Após aprovação B13 da candidata exata e
+  publicação autorizada por Bill, verificar os assets públicos, a atestação
+  oficial e o pull anônimo pelos digests publicados. Exercitar o comando
+  público e reusar a prova da sessão quando os bytes e o perfil forem os mesmos.
+  Registrar na ficha da IaC SO, versão, shell, arquitetura, dependências,
+  Engine, Compose, versão e backend do Desktop, digests, transcrição redigida
+  e limites por alvo. Compartilhar a evidência com os Planos 18 e 20 e atualizar
+  README, instruções geradas e tarefa recorrente conforme o suporte comprovado.
+  [Governança B13](../percival-governance.md#b13-release-authority)
+  · [Ficha da IaC](../../../positronic-bean-IaC/docs/plans/02-percival-instalacao-maquina-usuario.md#aceite-e-registro-por-release)
+
+## Referências técnicas e evidências
+
+### Ambiente e evidência herdada do Plano 18
+
+<details>
+<summary>Matriz preliminar, permissões e candidata anterior</summary>
+
+- **Linux nativo.** Omarchy 4.6.3 x86-64, Engine 29.10.1 e Compose v5.8.1
+  sustentam o desenvolvimento com daemon já disponível. O daemon também atende
+  à instalação existente. O Plano 18 reiniciou apenas o broker descartável e
+  comprovou a reconciliação ao abrir uma conexão do runtime, com releitura de
+  dados e desativação preservada. Reservar o reinício do daemon, a reexecução
+  do asset e o preparo por APT para a sessão em Ubuntu 24.04 LTS descartável.
+  O ISO disponível era 26.04.1. [Matriz Linux](18-2026-12-28-percival-runtime-mcps-incluidos.md#matriz-de-pré-qualificação--2026-12-31)
+  · [Recuperação do broker](18-2026-12-28-percival-runtime-mcps-incluidos.md#recuperação-após-reinício-do-broker-no-linux)
+- **Permissões e aquisição na fixture.** Sem elevação para criar grupo, a
+  fixture usou o GID do grupo `docker` para o token e as pastas de segredos.
+  O vault `0700` do Notes, de UID 65532, ficou inacessível à conta do host
+  e foi inspecionado por contêiner auxiliar. O helper `desktop` falhou por timeout
+  de GPG em builds e pulls, e a prova anônima usou configuração Docker
+  temporária. Verificar o grupo dedicado, a escrita pelos UIDs efetivos e a
+  aquisição anônima no contexto selecionado na rodada do instalador.
+  [Evidências do gestor](evidencias/plan18-fase4/README.md)
+  · [Achados da Fase 4](18-2026-12-28-percival-runtime-mcps-incluidos.md#fase-4--provar-o-contrato-de-cada-imagem-pelo-gestor)
+- **Desktop.** O Desktop Linux 4.103.0 iniciou com Engine 29.10.2, recusado
+  pelo gate. A sondagem descartável do socket exigiu grupo suplementar 0.
+  O compartilhamento recusou `/tmp`, e o broker também recusou a origem
+  compartilhada sob `/home` por falta de correspondência canônica entre o
+  caminho do cliente e o inventário da VM. A remoção de ACL no host
+  deixou o arquivo legível no contêiner sob `fakeowner`. Exigir prova do
+  mapeamento de caminhos e aliases, da recusa a raízes protegidas e do
+  isolamento dos arquivos de segredo no backend efetivo. Falta acesso a
+  um Mac arm64. A VM Windows 11 x64 está inacessível nesta sessão e ainda
+  requer confirmação de virtualização aninhada e WSL 2 com contêineres Linux.
+  Bill encerrou os itens 5.1–5.3 do Plano 18 com a evidência disponível.
+  [Ensaio Desktop Linux](18-2026-12-28-percival-runtime-mcps-incluidos.md#ensaio-do-item-52-no-docker-desktop-para-linux)
+  · [Limitações por sistema](18-2026-12-28-percival-runtime-mcps-incluidos.md#limitações-por-sistema)
+- **Candidata e gates herdados.** O release local `v0.2.5` contém a composição
+  de gateway e CLI. A última revalidação do
+  Plano 18 registrou tipagem, Ruff e testes focados aprovados. Os testes da
+  CLI passaram em cópia descartável com saída WebUI gravável. A suíte
+  ampla do Plano 18 continuava aberta com oito falhas reproduzidas na base
+  daquela revalidação. SBOM e scan do broker local são evidência daquele build. [Revalidação do Plano 18](18-2026-12-28-percival-runtime-mcps-incluidos.md#revalidação-dos-gates-locais--2026-12-31)
+
+</details>
+
+### Sondagens do host e do DinD
+
+<details>
+<summary>Sondagens de 2026-12-31 e isolamento da instalação ativa</summary>
+
+- **Instalação ativa identificada no daemon do host.** Na sondagem rodavam
+  `percival-nanobot-gateway-1` (projeto `percival`, label de instalação `host-percival`,
+  portas 18790/8765, estado em `/home/bill/.percival` e registros em
+  `~/.config/pblabs/percival/`), um contêiner `percival-mcp-broker` ativo sem labels
+  Compose e contêineres MCP do Positronic e do gestor (`khan-calendar`, `agentmail`,
+  `weather`, `osm`, `deep-research` — IDs diferentes dos IDs oficiais). Nada disso foi
+  parado, reiniciado ou alterado.
+- **Três contêineres oficiais parados do Plano 18 Fase 4 no Engine do host.**
+  `percival-mcp-pblabs-percival-{notes,khan-calendar,deep-research}` (`Exited 143` há
+  ~4 h, labels `owner=percival` e `instance-id` UUID válido — `inspect-owner` do
+  broker os classifica como `owned`). Para um estado novo (`current is None`), o
+  `register_official_set` os trata como `conflict`. Para não apagar contêineres que
+  não foram criados nesta sessão, o ensaio real limpo da Fase 2 deve rodar num **DinD
+  29.10.1 isolado** (e não no Engine do host).
+- **Sem `sudo` sem senha.** `sudo -n true` exige senha (`groupadd` sem senha não
+  funciona). Conta `bill`: `uid=1000`, `gid=1000`, grupos suplementares `966(docker)`
+  e `998(wheel)`. `/` é `0755`, `/home` `0755` e `/home/bill` `0755` (`bill:bill`).
+  O grupo privado do usuário (`gid=1000`, nome `bill`, `gr_mem` ⊆ `{bill}`) atende
+  como grupo dedicado do par sem elevação e sem cair no grupo `docker` (966) nem em
+  root (0). Para pastas de dados com dono `65532:65532` (Notes), usar contêiner
+  auxiliar root sobre o bind do caminho dedicado (`chown`/`chmod` dentro do helper,
+  `--network none`, `--pull never`), como no Plano 18 — `chown` para outro UID falha
+  sem `CAP_CHOWN`. Em hosts onde `/home/<user>` seja `0700` sem acesso de grupo para
+  `token_gid`, verificar a travessia a partir do contêiner do broker e recusar com
+  orientação, sem `chmod` silencioso no `HOME`.
+- **Compose v5.8.1 `config --format json` (testado offline em tmpdir).**
+  `network_mode: service:nanobot-gateway` permanece `"service:nanobot-gateway"`;
+  `depends_on: [x]` vira objeto `{"x": {"condition": "service_started", "required": true}}`;
+  `group_add` é lista de strings; `ports` tem `published` como string (`"28790"`) e
+  `host_ip`; `read_only: false` é omitido no JSON e `create_host_path: false`
+  permanece; `image: "sha256:<64hex>"` também é aceito pelo Compose, mas a receita de
+  release deve manter a referência OCI imutável `repo:tag@sha256:…`.
+- **DinD 29.10.1 descartável.** Os recursos da sondagem foram removidos ao fim.
+  Socket dockerd nasce `0660` grupo `2375` (grupo `docker` interno do dind). Com
+  `docker run --privileged -v <host_dir>:/run/dockersock docker:29.10.1-dind dockerd
+  -G 1000 --host=unix:///var/run/docker.sock --host=unix:///run/dockersock/docker.sock`,
+  o socket `<host_dir>/docker.sock` aparece no host `0660 0:1000` e o usuário `bill`
+  (`gid` 1000) usa normalmente (`docker info` retorna ServerVersion `29.10.1`,
+  `OSType=linux`, `Driver=overlayfs`, `SecurityOptions` sem `rootless`). Como
+  `engine_selection.prove_local` aceita qualquer socket Unix local existente e
+  `Path.home()` respeita `HOME` (base também de `deployment_lock.private_directory`
+  e `distribution_compose.default_state_source`/`default_work_source`), dá para rodar
+  a etapa protegida real com `HOME` temporário e `DOCKER_HOST` apontando para esse
+  socket sem tocar em `~/.percival` nem em `~/.config/pblabs/percival` do host. Bind
+  do diretório de trabalho do host dentro do dind **no mesmo caminho absoluto**
+  (`-v <dir>:<dir>`) mantém as strings de caminho iguais para host, daemon interno,
+  gateway e broker. `docker save <repo>@sha256:…` seguido de `docker load` **não**
+  preserva `RepoDigests`; `docker pull` anônimo real dentro do dind foi testado para
+  Khan `0.4.4` e baixou e registrou `RepoDigests` e `linux/amd64` corretos.
+
+</details>
 
 ### Contratos herdados do runtime
 
-Verificado no código do runtime, sem alterá-lo: a Fase 2 pode consumir o que o Plano 18
-entregou.
+<details>
+<summary>Operações tipadas, concorrência, token, mounts e prontidão</summary>
 
 - **Operações tipadas do gestor (`nanobot/mcp_docker/service.py`).**
   - `migrate_schema(expected_revision, expected_confirmation)`: confirmação fixa
@@ -433,6 +1002,14 @@ entregou.
     `OfficialServer.plain_env` (`KHAN_WORKSPACE_DIR=/data`, `KHAN_ENABLE_LOCK=true`,
     `KHAN_DEFAULT_CALENDAR=nanobot`, `KHAN_TIMEZONE=America/Sao_Paulo`).
 
+</details>
+
+<details>
+<summary>Diagnóstico da IaC anterior ao sidecar</summary>
+
+A inspeção anterior à implementação identificou estes pontos de adaptação.
+As entregas e as correções estão nos itens 2.1 a 2.3 e no registro abaixo.
+
 - **Adaptações necessárias na IaC existente para o sidecar não quebrar gates.**
   - `lifecycle.divergences`/`core_containers`: exigem serviço em
     `CORE_SERVICES = (nanobot-gateway, nanobot-cli)` e `binds_state` para todo
@@ -461,540 +1038,241 @@ entregou.
     binds de estado/`Work` do gateway por subconjunto, não pela lista exata de mounts
     do gateway.
 
-*Estado do host e probes descartáveis executados em 2026-12-31 (todos limpos ao fim):*
+</details>
 
-- **Instalação viva no daemon do host (não tocar).** Está rodando
-  `percival-nanobot-gateway-1` (projeto `percival`, label de instalação `host-percival`,
-  portas 18790/8765, estado em `/home/bill/.percival` e registros em
-  `~/.config/pblabs/percival/`), um contêiner `percival-mcp-broker` ativo sem labels
-  Compose e contêineres MCP do Positronic e do gestor (`khan-calendar`, `agentmail`,
-  `weather`, `osm`, `deep-research` — IDs diferentes dos IDs oficiais). Nada disso foi
-  parado, reiniciado ou alterado.
-- **Três contêineres oficiais parados do Plano 18 Fase 4 no Engine do host.**
-  `percival-mcp-pblabs-percival-{notes,khan-calendar,deep-research}` (`Exited 143` há
-  ~4 h, labels `owner=percival` e `instance-id` UUID válido — `inspect-owner` do
-  broker os classifica como `owned`). Para um estado novo (`current is None`), o
-  `register_official_set` os trata como `conflict`. Para não apagar contêineres que
-  não foram criados nesta sessão, o ensaio real limpo da Fase 2 deve rodar num **DinD
-  29.10.1 isolado** (e não no Engine do host).
-- **Sem `sudo` sem senha.** `sudo -n true` exige senha (`groupadd` sem senha não
-  funciona). Conta `bill`: `uid=1000`, `gid=1000`, grupos suplementares `966(docker)`
-  e `998(wheel)`. `/` é `0755`, `/home` `0755` e `/home/bill` `0755` (`bill:bill`).
-  O grupo privado do usuário (`gid=1000`, nome `bill`, `gr_mem` ⊆ `{bill}`) atende
-  como grupo dedicado do par sem elevação e sem cair no grupo `docker` (966) nem em
-  root (0). Para pastas de dados com dono `65532:65532` (Notes), usar contêiner
-  auxiliar root sobre o bind do caminho dedicado (`chown`/`chmod` dentro do helper,
-  `--network none`, `--pull never`), como no Plano 18 — `chown` para outro UID falha
-  sem `CAP_CHOWN`. Em hosts onde `/home/<user>` seja `0700` sem acesso de grupo para
-  `token_gid`, verificar a travessia a partir do contêiner do broker e recusar com
-  orientação, sem `chmod` silencioso no `HOME`.
-- **Compose v5.8.1 `config --format json` (testado offline em tmpdir).**
-  `network_mode: service:nanobot-gateway` permanece `"service:nanobot-gateway"`;
-  `depends_on: [x]` vira objeto `{"x": {"condition": "service_started", "required": true}}`;
-  `group_add` é lista de strings; `ports` tem `published` como string (`"28790"`) e
-  `host_ip`; `read_only: false` é omitido no JSON e `create_host_path: false`
-  permanece; `image: "sha256:<64hex>"` também é aceito pelo Compose, mas a receita de
-  release deve manter a referência OCI imutável `repo:tag@sha256:…`.
-- **DinD 29.10.1 descartável (probes removidos com `docker rm -f` e `rm -rf`).**
-  Socket dockerd nasce `0660` grupo `2375` (grupo `docker` interno do dind). Com
-  `docker run --privileged -v <host_dir>:/run/dockersock docker:29.10.1-dind dockerd
-  -G 1000 --host=unix:///var/run/docker.sock --host=unix:///run/dockersock/docker.sock`,
-  o socket `<host_dir>/docker.sock` aparece no host `0660 0:1000` e o usuário `bill`
-  (`gid` 1000) usa normalmente (`docker info` retorna ServerVersion `29.10.1`,
-  `OSType=linux`, `Driver=overlayfs`, `SecurityOptions` sem `rootless`). Como
-  `engine_selection.prove_local` aceita qualquer socket Unix local existente e
-  `Path.home()` respeita `HOME` (base também de `deployment_lock.private_directory`
-  e `distribution_compose.default_state_source`/`default_work_source`), dá para rodar
-  a etapa protegida real com `HOME` temporário e `DOCKER_HOST` apontando para esse
-  socket sem tocar em `~/.percival` nem em `~/.config/pblabs/percival` do host. Bind
-  do diretório de trabalho do host dentro do dind **no mesmo caminho absoluto**
-  (`-v <dir>:<dir>`) mantém as strings de caminho iguais para host, daemon interno,
-  gateway e broker. `docker save <repo>@sha256:…` seguido de `docker load` **não**
-  preserva `RepoDigests`; `docker pull` anônimo real dentro do dind foi testado para
-  Khan `0.4.4` e baixou e registrou `RepoDigests` e `linux/amd64` corretos.
+### Implementação da Fase 3
 
-### Critérios técnicos consolidados da implementação IaC
+<details>
+<summary>3.1 — Identidade da composição em geração, lock, attempt e decisões</summary>
 
-O bloco abaixo registra os critérios técnicos que orientaram a implementação dos itens
-2.1–2.3. Eles estão refletidos nos registros de execução logo adiante; não são uma
-pendência separada.
+- Identidade de composição: `composition_sha256` de `composition.json` para bundles
+  schema 3 (`release_composition.composition_sha256`) e
+  `deployment_lock.core_composition_sha256(manifest_digest, platform)` (SHA-256 do
+  descritor canônico core-only) para core-only. Helper `composition_id_of(record)`
+  deriva a identidade de locks antigos que não têm o campo, mantendo leitura compatível.
+- `deployment.lock` (schema `pblabs-deployment-lock/v1` preservado): campos **opcionais**
+  `composition_sha256`, `asset_sha256`, `bundle_sha256` e `broker_reference`, validados
+  quando presentes; locks anteriores sem eles seguem `ok` e o launcher `percival`
+  instalado continua lendo o formato (campos extras ignorados pelo leitor antigo e
+  `LAUNCHER_MODULES` inalterado). Regra de par `state_schema`/`state_contract` separada
+  dos novos campos em `OPTIONAL_LOCK_FIELDS`.
+- Origem dos hashes registrados: `asset_sha256` vem de `PERCIVAL_ASSET_SHA256` exportado
+  pelos templates Bash/PowerShell (SHA-256 do arquivo do asset quando executado de
+  arquivo; do bootstrap Python embutido quando via pipe; fallback para o arquivo
+  executado em `asset_sha256()`); `bundle_sha256` é o SHA-256 do manifesto
+  `bundle.json` verificado, que cobre o SHA-256 de todos os arquivos do bundle e não
+  varia com timestamps de cabeçalho gzip ao reempacotar o mesmo conteúdo.
+- `deployment.attempt.json` (`ATTEMPT_SCHEMA` preservado) ganha campos com leitura
+  default `""` em attempts antigas: `composition_sha256`, `previous_composition_sha256`,
+  `asset_sha256`, `bundle_sha256`, `broker_reference`, `component_change` e
+  `data_scope`. Em retomada (`resumed=True`) preserva esses campos existentes quando
+  não informados, junto com `started_at` e `backup_path`.
+- Novo registro privado **`deployment.previous.lock`** (escrito por `write_lock` com
+  `previous_lock_path()`, modo `0600`): guarda o último conjunto saudável aceito
+  imediatamente anterior a uma mudança de geração/composição. Só rota quando o
+  conjunto muda — reaproveitamento de mesma composição ou troca só de bootstrap não
+  empurra a mesma geração para `previous`.
+- Geração preservada e chave de backup unificadas em
+  `deployment_lock.generation_key(manifest_digest, composition_sha256, with_broker=...)`:
+  composições com broker usam `sha256-<composition_sha256>` (Compose em
+  `compose/sha256-<composition_sha256>` e backup em `backups/sha256-<composition_sha256>`),
+  de modo que **mudança só de broker ou só de MCP com o mesmo digest do core não
+  sobrescreve** a receita nem o backup anteriores; core-only mantém os caminhos
+  históricos `sha256-<core_digest>`. A pasta da geração com broker guarda também
+  `generation.json` (`pblabs-deployment-generation/v1`) com a composição verificada,
+  perfil e referências — função pura da composição, determinístico.
+- `preserve_compose` com `generation_meta` é idempotente (reutiliza o diretório
+  existente sem tocar inode quando `compose.yml` e `generation.json` são idênticos) e
+  recusa sobrescrever geração existente com conteúdo divergente. `prune_generations`
+  preserva as pastas de `compose_path` do novo lock, do `previous` e de
+  `deployment.previous.lock` (basenames reais, compatível com caminhos legados).
+  `state_backup.prune` aceita `str | Sequence[str]` (com `str` mantém comportamento
+  anterior) e os backups preservam GID de arquivos compartilhados (`broker-token`
+  mantém `token_gid` em backup/restore por `os.chown` best-effort).
+- `lifecycle`: `compare_record`/`compare_resume` comparam `composition_sha256` alvo e
+  saudável — attempt de composição diferente é `ambiguous`, e `concluded` exige a
+  mesma composição (não basta o mesmo digest de core). Para composição alvo com
+  broker, `target_running` exige também o sidecar broker rodando com a imagem alvo
+  (`_broker_sidecar_facts`). `expected_compose` usa `compose_path_for` com a mesma
+  chave da ativação. Os oito `COMPARED_ITEMS` continuam inalterados.
+- Na etapa protegida, `swap` é decidido por mudança de composição/digest:
+  `target_comp != composition_id_of(previous)` mesmo com `manifest_digest` de core
+  igual dispara swap completo; mesma composição (`swap=False`) reaproveita geração e
+  não para writers. Troca só de bootstrap (`asset_sha256`/`bundle_sha256` diferentes,
+  composição igual) emite `composition=reused ... runtime-generation=reused
+  asset-changed=yes/no bundle-changed=yes/no`, grava evento `composition-reuse` no
+  `install.log` e atualiza os hashes no `deployment.lock` sem recriar contêineres nem
+  rotacionar `previous`.
+- O gestor (`manager_driver`, modos `apply` e `reconcile-recovery`) preserva digests
+  ativos (`register_official_set` idempotente retorna `unchanged` sem incrementar
+  revisão quando nada muda), credenciais, diretórios escolhidos (`data_source=None`
+  quando já existe bind `kind="data"` gravável elegível em `data_target`, usando o
+  diretório dedicado só quando o bind elegível falta) e `intent="disabled"` (nunca
+  retesta, reconfigura nem publica tools em servidor desativado; limpa container
+  `owned` residual via broker sem alterar `intent` em `config.json`). Apps já
+  `ready` (`status == "ready"`, `active`, `state == "running"`, `lastTest == "passed"`)
+  não são reconfigurados nem retestados. Apps `ready` já ativos não duplicam contêineres.
 
-- **2.1 — Compose e provisão de base (IaC).**
-  - `distribution_compose.py`: manter `render`/`materialize`/`prepare`/`validate_rendered`
-    core-only com saída padrão idêntica e adicionar modo par (broker em `BROKER =
-    "percival-mcp-broker"`, `container_name` explícito no gateway e
-    `PERCIVAL_GATEWAY_CONTAINER_NAME` correspondente, `ports` do host parametrizável
-    a partir de `--health-endpoint`/`--webui-endpoint` mantendo container 18790/8765 e
-    host loopback padrão 18790/8765). Broker com referência OCI imutável de
-    `composition.broker.reference` (estrita, validada por `release_composition`), mesma
-    `platform` `linux/amd64`, `user 65532:65532`, `network_mode: service:nanobot-gateway`,
-    `depends_on` em gateway, sem `ports`, socket `/var/run/docker.sock` montado só no
-    broker (`DOCKER_HOST=unix:///var/run/docker.sock`), `/` RO, mountinfo RO, token RO,
-    política RO (`PERCIVAL_BROKER_POLICY_FILE=/run/secrets/percival-mcp-acquisition-policy.json`),
-    `PERCIVAL_STATE_HOST_PATH`, `PERCIVAL_TOKEN_HOST_PATH`, `PERCIVAL_HOST_MOUNTINFO`,
-    `PERCIVAL_HOST_INVENTORY=/host-inventory`, `PERCIVAL_MANAGED_SECRET_ROOT` (path host),
-    tetos `PERCIVAL_MCP_MEMORY_LIMIT_MB=1024` e `PERCIVAL_MCP_PIDS_LIMIT=256`, `init`,
-    `read_only`, tmpfs `/tmp`, `cap_drop ALL`, `no-new-privileges`, healthcheck do broker,
-    `mem_limit`/`memswap_limit` 512m, `stop_grace_period 30s`, `restart unless-stopped`,
-    `group_add` com `socket_gid` e `token_gid` e label `INSTALLATION_LABEL` nos três
-    serviços. Gateway com `PERCIVAL_BROKER_EXPECTATION=sidecar`, `group_add` com
-    `token_gid`, envs de token/GID/segredo e binds de estado, `Work`, raiz de segredos
-    e entrada RO do gestor (`create_host_path: false` em todos). Validar tudo no
-    `config --quiet` e `config --format json` e verificar em runtime (via exec nos
-    contêineres) UIDs/GIDs/grupos efetivos e ausência de socket no gateway. Nunca
-    definir `PERCIVAL_DISPOSABLE_ENGINE29`.
-  - Grupo `token_gid`: `resolve_token_gid` escolhe grupo privado do usuário (ex.
-    `gid` primário quando `gr_name == pw_name` e `gr_mem` ⊆ `{username}`), nunca `0`
-    nem `socket_gid`; recusa com orientação acionável se não houver (sem fallback
-    para grupo `docker`). `socket_gid` lido por `os.stat` real do socket.
-  - Arquivos no host sob a exclusão da etapa protegida: token `<state>/mcp-docker/broker-token`
-    `0640` dono UID gateway e grupo `token_gid` (gera `secrets.token_hex(32)` se ausente;
-    se existente e válido, preserva o valor e só ajusta grupo/modo para o par, validando
-    sempre com `check-token` do produto == `ok`); política derivada do bundle em arquivo
-    `0444` fora de `compose/<geração>` endereçado por `brokerPolicySha256` (não symlink,
-    conferido `validate_policy`); raiz de segredos fora de `state`/`Work` com `0710` e
-    grupo `token_gid` (ancestrais que criarmos `0710`, ancestrais pré-existentes só
-    verificados) e prova com arquivo sintético `0444` de travessia pelo broker e leitura
-    com bind individual RO para o UID do app (escrita recusada), removendo o probe
-    depois. Dados novos de Notes/Khan em caminhos dedicados fora das raízes protegidas
-    (ex. sob `<profile>/.local/share/pblabs/percival/...`) só para servidores elegíveis
-    (sem bind de dados ainda), com dono/UID do app preparado por helper root descartável.
-  - Ajustes de suporte ao sidecar em `lifecycle.py`, `activation.py` (`allowed_sidecars`)
-    e `recovery.py` (reativar par e conferir imagem do broker local antes de parar writers).
-    Novos módulos de stage/assets precisam ser ASCII-only, sem `'''` e sem `Path(__file__)`
-    no topo, e entrar em `STAGE_MODULES` e `build_install_assets.MODULES` na ordem de
-    dependência, com `bootstrap/install-percival.{sh,ps1}` regenerados e `--check` verde.
+</details>
 
-- **2.2 — Integração do gestor (IaC consumindo as operações tipadas do Plano 18, sem mudar `nanobot`).**
-  - Entrada somente leitura fora do estado: `<record_dir>/manager-input` escrito pela
-    etapa protegida com diretório `0555` e arquivos `0444` (`official-set.json` com
-    `composition["officialSet"]`, `receipt.json` com o recibo validado e
-    `delivery.json` com `installationId`, `engineId`, `compositionSha256` da
-    composição completa, `officialSetSha256`, `receiptSha256` e autorização do
-    bootstrap). Montada no gateway com `read_only: true` e `create_host_path: false`
-    em `/run/percival-release` — bind `ro` impede escrita inclusive do próprio UID
-    (gateway tem `cap_drop ALL` e `no-new-privileges`, sem `CAP_SYS_ADMIN` para
-    remontar), protegendo contra a sessão do agente. O driver verifica dentro do
-    gateway que o mount tem `ST_RDONLY`, modos e hashes batem, `validate_composition`
-    passa e Engine/receipt batem com a sessão.
-  - Vínculo e exclusão: roda sob o `preflight` (writer network e claim validados na
-    etapa protegida) e só depois da confirmação do bootstrap (`guided` ou
-    `--non-interactive`), com `delivery.json` atestando `installationId` do registro e
-    `engineId` da sessão; `register_official_set` chama `verify-local` para os 4 pins
-    e o driver confere também que o `imageId` revalidado pelo broker bate com o do
-    recibo. Config sempre escrita pelos métodos de `DockerMcpService` (`FileLock` +
-    CAS + journal + backup), nunca editando `config.json` na mão.
-  - Schema 2 e migração schema 1:
-    - Instalação nova (`config.json` criado nesta execução, sem servidores prévios):
-      `migrate_schema` tipada (com backup) + `register_official_set` em schema 2,
-      cobertos pela autorização da instalação.
-    - Upgrade schema 1 (consulta a `mcpDocker` em `config.json` e `schemaVersion`/
-      `revision` no gestor): se `revision` conhecida antes, pedir na confirmação da
-      instalação — `explain_guided` mostra migração com backup na revisão N e o `y` único
-      de `confirm_guided` autoriza (condicional a o bundle ser schema 3, sem alterar o
-      cancelamento antes do download); em `--non-interactive` só com flag explícita
-      `--authorize-mcp-migration`. Se `revision` só for conhecida depois ou divergir da
-      pré-autorizada, pedir no passo de migração antes de alterar estado (somente com
-      TTY, prompt explícito referente à revisão N). Confirmação aplicável gravada em
-      `<record_dir>/mcp-migration-authorization.json` (`0600`, não contém segredo:
-      revisão, confirmação `official-migrate:N:<hash>` e hash da composição) é reusada
-      na retomada quando `installationId`, composição e `revision` ainda batem. Sem
-      autorização: recusar com `outcome=reconciliation` (exit 11) **antes** de parar
-      writers ou migrar, preservando a geração anterior intacta. O driver repete o
-      check de `expectedRevision`/`confirmation` sob CAS antes de chamar `migrate_schema`.
-  - Política por servidor (com `apply` idempotente e CAS relido do `load_config` antes
-    de cada chamada): `intent == "disabled"` nunca é reconfigurado, retestado nem
-    reativado. Novo `register` de Notes/Khan: preparar bind de dados dedicado, chamar
-    `configure_official(data_source=..., environment={})` (aplica `mounts: []`,
-    `app_mounts` em `/vault` ou `/data` graváveis e defaults de `plain_env` do Khan) e
-    `test_official(publish=True)`. `unchanged` com `ready` ativo e rodando: preservar
-    tudo sem retestar. `unchanged` ainda não pronto (ou `problem`/`untested` de
-    instalação incompleta) com `intent != "disabled"`: retestar com `data_source=None`
-    quando já houver bind de dados (preserva caminho e env escolhidos; se faltar bind
-    de dados elegível usar o dedicado), garantindo antes que não sobrou contêiner
-    próprio que faria `probe` dar 409 (limpeza via `hydrate` + `deactivate` do broker).
-    `image-replacement`: respeitar `intent=disabled` preservado; nos demais com
-    requisitos presentes, testar/publicar mantendo config existente. Falha de
-    `test_official` capturada por app (o próprio método grava `problem`/`test-failed`)
-    para não abortar o loop antes de colher os quatro resultados. AgentMail e Deep
-    Research sem configuração ficam apenas registrados (sem `configure_official`), em
-    `bridge` e `mounts: []` com `app_mounts` só de segredos quando configurados
-    depois; a ativação posterior publica tools pelo mesmo `test_official(publish=True)`
-    (coberto em teste de modelo do gestor e reaproveitando evidência do Plano 18).
-    Chamar `export_capabilities()` ao final.
+<details>
+<summary>3.2 — Coordenação de escritores por componente e contrato de dados</summary>
 
-- **2.3 — Consolidação, estados e saída (IaC).**
-  - Exigir antes de `write_deployment_record`: gateway saudável e correlacionado
-    (`health_gate.wait_ready`), broker operacional (contêiner único com labels
-    corretos, rodando a imagem do pin, `health` `ready=True` via `BrokerClient` a partir
-    do gateway com deadline e sem acionar pull, HTTP 401 sem token comprovado do
-    namespace do gateway, `catalogAcquisitionSupported` confirmando política válida
-    montada, grupos efetivos nos dois contêineres), as quatro imagens MCP revalidadas
-    (recibo + `verify-local`) e entrada do gestor para cada um dos 4 IDs com `status` e
-    `label` consistentes.
-  - Instalação limpa: Notes e Khan `Pronto` somente com `lifecycle.status == "ready"`,
-    `lastTest == "passed"`, `active` e tools publicadas (> 0); AgentMail e Deep
-    Research `awaiting-configuration` (`Aguardando configuração`), `active=False`, sem
-    tools e com ausência de contêiner comprovada (`dockerObservation == "container-missing"`
-    e `inspect-owner` = `absent`). Na atualização/reexecução, respeitar desativações e
-    pendências existentes (Notes/Khan com `intent=disabled` e status `Desativado` não
-    bloqueiam a conclusão). Imagem ausente, registro incompleto ou Notes/Khan que
-    deveriam iniciar falhando na prontidão impedem concluir a geração: não grava
-    `deployment.lock` novo e, se `stop_writers` já ocorreu no swap, aciona o rollback
-    existente antes de substituir o último registro saudável (o rollback só preserva a
-    falha; o último `deployment.lock` bom nunca é substituído por candidato que não
-    passou no gate).
-  - Serviço antes `Pronto` que deixa de estar `ready` na troca: registrar `condition`
-    real distinguindo regressão do candidato (pin trocado, `network="none"` sem
-    dependência externa, `image-missing` ou broker indisponível) de indisponibilidade
-    externa (app `bridge` com pin inalterado, broker e contêiner íntegros). Regressão do
-    candidato bloqueia e dispara recuperação/rollback antes de substituir o registro
-    saudável; indisponibilidade externa mantém o estado `Com problema` com motivo e
-    próxima ação sem derrubar o core saudável por terceiro indisponível. Caminhos de
-    retomada (`conclude_activation` e `already`) também reportam os estados do gestor.
-  - Saída compatível (também usada pela Fase 4 item 4.3): estender `write_status`/
-    `read_status` com `mcpResults` opcional (ausente nos caminhos core-only, formato
-    antigo inalterado) e gravar `mcp-installation-result.json` (`0600`, privado).
-    Em `install_bootstrap.py`, emitir linhas adicionais `percival-install: mcp <json>`
-    (um por app, com `serverId`, `name` amigável, `status`, `statusLabel` do gestor,
-    `intent`, `lastTest`, `toolsCount`, `missing` (só nomes de requisitos), `containerPresent`,
-    `problemCode`, `reason`/`reasonText`, `nextAction`/`nextActionText` e `condition`
-    quando aplicável) e `mcp-summary ...` **mantendo intactos** `result=`, `state=`,
-    `diagnosis stage=... action=...`, canal stderr e códigos de saída atuais; `--inspect`
-    continua read-only e sem linhas `mcp`. Cada resultado de servidor tem motivo e
-    próxima ação determinísticos por código (sem valores de env nem caminhos privados).
-    Na saída guiada, linha por MCP com o nome amigável e rótulo (`Pronto`,
-    `Aguardando configuração`, `Desativado`, `Com problema` no PT), motivo/próxima ação
-    quando `Com problema` e indicação de configurar pendentes na área MCP da WebUI
-    (fluxo do Plano 20), mesmo sem provedor de modelo configurado.
+- Classificação por componente e escopo de dados em `classify_swap_components`:
+  `componentChange` (`initial`, `core`, `broker`, `mcp` ou combinações com `+`,
+  `bootstrap`, `none`) e `dataScope` (`none`, `runtime-only`, `core-state`,
+  `mcp-data`, `core-state+mcp-data`); `classification` por contrato de estado do
+  core (`state_contract.classify`) continua sendo calculada antes de parar writers e
+  recusa `downgrade`/`incompatible` com nada parado. Ambos são emitidos e gravados na
+  attempt e no `install.log`.
+- Ordem de escrita em swap: validações de identidade, migração schema 1 autorizada e
+  contrato do core antes de parar → pré-verificação de preservação da geração anterior
+  (`preserve` stage: Compose anterior presente e imagens anteriores de core, broker
+  e pins MCP da composição preservada presentes no Engine com `RepoDigests` e
+  plataforma; falha recusa com `reconciliation` exit 11 **sem parar writers**) →
+  **quiesce dos MCPs pelo gestor/broker** (`state_backup.quiesce_managed_servers` →
+  `manager_driver` modo `quiesce`, antes de `stop_writers`) → IaC para writers do
+  Compose (`stop_writers` com sidecar antes do gateway) → backup do state e verificação
+  → `mcp-preservation.json` (`0600`) e `backup_app_mounts` verificados → `update_attempt("backup")`
+  → bind/token/init/credencial → IaC sobe gateway e broker (`start_gateway` com `pair`
+  da receita e `force_recreate` em swap, `--pull never`) → `run_manager` (gestor
+  registra/configura/testa/publica) → se `configChanged`, IaC recria o par
+  (`start_gateway(force_recreate=True)`) para o processo do gateway carregar as tools
+  publicadas no `MCPProvider` e repete `wait_ready` → `consolidate_mcp` →
+  `activation.verify` → `write_deployment_record` (lock por último, atomicamente).
+- `manager_driver` modo `quiesce`: reconcilia `recover_pending()` primeiro e falha
+  se sobrar journal não resolvido; faz **duas passadas** — primeiro verifica
+  `inspect-owner` de todos os IDs oficiais para recusar qualquer `foreign` **antes**
+  de parar qualquer MCP e coleta snapshot (`intent`, `active`, `state`,
+  `serverRevision`, `dataSources`, `secretPaths` — só caminhos, nunca valores de env
+  ou conteúdo de segredos) — depois interrompe via broker (`hydrate` se o `_STORE`
+  volátil do broker está vazio, seguido de `deactivate` com SIGTERM e grace do perfil)
+  sem reescrever `active`/`intent` em `config.json`. Roda via `docker exec` no gateway
+  atual quando ele está rodando ou em contêiner helper no namespace de rede do broker
+  (`--network container:<id>`, `--pull never`, imagem core local) quando só o broker
+  está vivo; se nenhum está vivo, só passa quando não restam containers com label
+  `percival.mcp-docker.managed-by=percival-broker`, senão recusa diagnóstica.
+- Limpeza e CAS no script do gestor: antes de `test_official` ou `configure_official`
+  faz `stop_owned` (`hydrate` + `deactivate` do broker para container `owned` ou
+  `server.active` residual), eliminando `probe` HTTP 409 por container existente e
+  `deactivate` 404 em broker recém-reiniciado. Chamadas com CAS (`configure_official`,
+  `test_official`, `register_official_set`, `migrate_schema`) usam wrapper `cas()` que
+  relê `load_config` a cada tentativa (até 4) somente em `"revision conflict"` HTTP 409,
+  sem mascarar outras recusas 409. AgentMail/Deep Research com requisitos ausentes
+  ficam registrados, `active=False` e **sem contêiner** (`inspect-owner` `absent`);
+  com requisitos presentes e `intent != "disabled"` são testados/publicados.
+  `export_capabilities()` roda ao final e `consolidate_mcp` agora exige
+  `capabilitiesSha256` (projeção `capabilities.lock` gerada pelo gestor).
+- Backups de dados por app (`state_backup.backup_app_data`/`verify_app_data`/
+  `compare_app_data`/`restore_app_data`): helper root descartável (`docker run --rm
+  --pull never --network none --user 0:0 --entrypoint python3 <core local>`) com
+  script Python stdlib embutido, lê diretórios `0700` de outro UID (vault do Notes em
+  `65532:65532`) sem alargar permissões no host, grava `manifest.json` com SHA-256,
+  tamanho, modo, UID e GID por arquivo/diretório e links simbólicos, usa staging
+  `.incoming-<pid>` e troca por `rename` para `backups/<gen>/app-data/<server_id>/`.
+  Falha ou falha de verificação antes de `update_attempt("backup")` impede a migração
+  do gestor e, após `stop_writers`, aciona o rollback existente.
+- Gate `consolidate_mcp`: `statusLabel` amigável além de `label`, `reason`/`nextAction`/
+  `condition` determinísticos distinguindo `candidate-regression` (apps locais
+  Notes/Khan `network="none"`) de `external-dependency` (AgentMail/Deep Research
+  `network="bridge"`). Em upgrades (`freshInstallation=False`), apps oficiais com
+  `missing` e `intent != "disabled"` também precisam estar `awaiting-configuration`
+  sem contêiner. Último `deployment.lock` saudável nunca é substituído por candidato
+  reprovado no gate (escrita só após todos os gates, com rollback automático após
+  writers parados).
+- Base do runtime reusada (sem modificar o pacote): executada a suíte focada existente
+  `tests/mcp_docker/test_official_set.py`, `test_broker_call_lifecycle.py` e
+  `test_broker_shutdown.py` no checkout do Percival (20 testes aprovados — recriação e
+  ciclo de Notes/Khan, `restore_backup`/exclusão preservando `official_lifecycle` e
+  intenção no schema 2, cancelamento que não bloqueia em lock de chamada e chamada
+  seguinte funcionando, timeout/ciclo de chamadas e shutdown do broker). Os casos
+  integrados equivalentes na candidata com seis imagens ficam para a prova DinD da
+  retomada.
 
-### Registro de execução da Fase 2
+</details>
 
-- [x] **2.1 · Renderizar o Compose.** Incluir gateway e broker com referências imutáveis, socket
-  exclusivo do broker, canal autenticado em loopback e mounts mínimos. Provisionar e verificar
-  o token com grupo dedicado no contexto efetivo de UID/GID dos dois serviços.
-  Provisionar a raiz de segredos fora do estado protegido e do workspace, com as
-  visões do gateway e do broker apontando para a mesma raiz dedicada. Verificar a
-  travessia dos diretórios `0710` pelo grupo dedicado e os binds individuais
-  somente leitura para o UID do app. Vincular a identidade do broker,
-  o projeto e o Engine ao registro da instalação. Preservar os contratos atuais de WebUI, TUI,
-  `Work`, autenticação e KG. Os contêineres dos quatro apps são criados e reconciliados
-  exclusivamente pelo gestor.
-  [Receita atual](../../../positronic-bean-IaC/scripts/distribution_compose.py) ·
-  [Diagnóstico do token](15-2026-12-27-percival-diagnostico-broker-mcp-docker.md)
+<details>
+<summary>3.3 — Recuperação com a geração preservada e retorno ao último conjunto aceito</summary>
 
-  **Execução — 2026-12-31 (IaC `9fcb8c5`).** A receita agora materializa o par gateway/broker
-  com referências OCI imutáveis, `network_mode: service:nanobot-gateway`, portas somente no
-  gateway em loopback e socket Docker exclusivo do broker. O bootstrap resolve o grupo privado
-  do usuário, lê o GID real do socket, provisiona token `0640`, política `0444`, raiz de segredos
-  e entrada do gestor fora de estado/`Work`, e recusa sobreposições ou permissões divergentes.
-  O Compose valida o token e os binds individuais somente leitura, o broker usa `user 65532:65532`,
-  `group_add`, `cap_drop ALL`, `no-new-privileges`, limites e healthcheck; o gateway mantém
-  WebUI/TUI, `Work`, autenticação e KG. Lifecycle, activation e recovery reconhecem o broker como
-  sidecar e param/reiniciam o par sem tratá-lo como escritor adicional. Assets foram regenerados.
-  **Checkpoint intermediário:** `build_install_assets.py --check`, `py_compile`, `git diff --check`
-  e 52 testes focados de Compose/recovery passaram. A suíte ampla permanecia limitada pelos testes de rede do
-  sandbox; a publicação/pull do broker é gate posterior de release.
-- [x] **2.2 · Integrar a operação do gestor.** Entregar a composição verificada em entrada somente
-  leitura e protegida contra escrita da sessão do agente. Vincular o pedido à instalação e à
-  autorização do bootstrap. Reusar a exclusão de escritores da etapa protegida e a operação
-  tipada do Plano 18. O gateway permanece escritor da configuração quando ativo. Inicializar
-  o schema 2 em instalações novas. Preparar dados novos de Notes e Khan somente para instalações
-  elegíveis, em caminhos dedicados fora das raízes protegidas pelo broker. Aplicar
-  `mounts: []` e declarar os binds graváveis em
-  `app_mounts` para `/vault` (`65532:65532`) e `/data` (`1000:1000`), respectivamente,
-  com rede `none`. Usar `KHAN_WORKSPACE_DIR=/data`, lock habilitado e os defaults
-  `nanobot` e `America/Sao_Paulo` no caso novo. No broker, a parada gerenciada do
-  Khan usa SIGTERM com 15 s de graça.
-  AgentMail e Deep Research usam bridge e recebem apenas os binds individuais de segredo
-  quando configurados. O broker aplica o modo de rede, e o acesso aos destinos externos
-  depende da rede do host. Usar os tetos padrão de 1 GiB e 256 processos verificados com
-  a carga sintética gerenciada, com limites superiores sujeitos à política do deployment.
-  O Deep Research retorna relatórios como texto. Em upgrade, respeitar
-  instâncias e escolhas existentes e apresentar conflitos de ID ou de ownership para
-  resolução explícita. Em upgrade de schema 1, consultar o estado. Quando a revisão for conhecida,
-  pedir autorização para a migração na confirmação da instalação. Caso só seja conhecida depois, pedir a
-  confirmação no passo de migração, antes de alterar o estado. Uma confirmação aplicável pode
-  ser reusada na retomada. Sem autorização, preservar a geração anterior.
+- Sem novo pull em qualquer caminho (`--pull never` em `reactivate`/`compose up`,
+  probes e helpers). `preserved_image` exige imagem local com `RepoDigests` contendo
+  o digest pinado; `preserved_generation_images` exige também imagem do broker
+  (`broker.reference` da receita preservada) e cada imagem MCP de
+  `composition.servers` (`generation.json`) quando o destino tem sidecar. Imagem
+  anterior ausente ou divergente recusa antes de parar writers.
+- **Retorno explícito ao último conjunto aceito sem `attempt`**: `--operation recover`
+  lê `deployment.previous.lock`; `recovery.plan(..., previous_lock=...)` usa esse
+  registro como destino quando `attempt is None` (sem `previous_lock` mantém a recusa
+  legada por segurança — comportamento coberto pelos testes anteriores). Recusa se
+  `previous_lock` tem identidade de instalação divergente (ambiguidade) ou aponta o
+  mesmo deployment já saudável (`nothing to return to`). No retorno explícito, antes
+  de sobrescrever o state vivo tira **backup fresco do state de origem** em
+  `backups/<chave_do_origin>/` (com writers parados), verifica e grava também
+  preservação/dados por app de origem; ao concluir escreve o lock do destino e rota
+  `deployment.previous.lock` para a origem — permitindo alternar A↔B entre os dois
+  últimos conjuntos aceitos. No caminho com `attempt` mantém a referência de
+  `deployment.lock` (deployment saudável que a tentativa substituía), com comparação
+  de `previous_digest` e `previous_composition_sha256` em `identity_divergences`.
+- **Destino sem sidecar (perfil público anterior sem sidecar)**: antes de parar o
+  broker, reconcilia journals e interrompe/remove containers MCP pelo gestor
+  (`quiesce_managed_servers`); depois `lifecycle.stop_writers` (IaC) e
+  `lifecycle.remove_broker_sidecar` (só containers do projeto com
+  `INSTALLATION_LABEL` e serviço `percival-mcp-broker` verificados, parados e
+  removidos com `docker rm`, sem volumes nem imagens). `reactivate` sobe a receita
+  preservada sem broker (`pair` lido de `has_broker_service`, `--force-recreate
+  --pull never`, somente `nanobot-gateway` nos serviços quando `pair=False`), e não
+  executa gestor pós-start nesse perfil.
+- **Legibilidade real da configuração pelo gateway de destino**: `probe_config_readable`
+  executa `load_config(Path(.../config.json))` da imagem de destino em contêiner
+  descartável (`--network none`, `--read-only`, `--pull never`, bind read-only,
+  `--user` do gateway). Motivo de falha nunca inclui stderr do Pydantic (que pode
+  trazer `input_value` sensível). Evidência real local obtida na sessão: a imagem
+  publicada `pbeanlabs/percival:0.2.5-3b15a6f` declara `mcp-docker-config` com
+  `reads: [1, 2]` no `state contract`, mas seu `McpDockerConfig` (`extra="forbid"`)
+  **rejeita** `config.json` com `officialLifecycle` e `officialRelease`
+  (`ConfigLoadError`: `Unknown setting`). Por isso o contrato declarado sozinho não
+  basta na recuperação.
+- Decisão de estado na recuperação: restaura o backup verificado (`state_backup.verify`
+  antes de parar writers) quando faltam arquivos duráveis (`missing`),
+  `classification == "upgrade"` (regra anterior preservada), destino sem sidecar vindo
+  de perfil com sidecar, ou config viva ilegível pelo gateway de destino. Se a config
+  viva não é legível e o backup também não for legível, ou no caminho de restore o
+  backup não for legível pelo gateway de destino, recusa (`RecoveryError` com
+  `reconciliation`) **antes de parar writers**, com `config.json` vivo e lock
+  byte-por-byte intactos. No rollback sem backup (falha antes do backup), mantém state
+  vivo se legível. `recovery.reactivate` usa `--force-recreate --pull never` para
+  subir a receita preservada limpa.
+- **Separação entre retorno de imagem e restauração de dados por app**: para apps com
+  `dataSources` no `mcp-preservation.json` do backup do destino,
+  `plan_app_data_restore` verifica o backup daquele app e compara com o vivo via helper
+  root; só inclui apps que perderam arquivos do manifesto (`missing` durável, ignorando
+  sidecars SQLite consolidados) ou cuja pasta viva desapareceu. Apps sem perda mantêm
+  seus dados vivos (incluindo arquivos novos criados durante a tentativa). Restauração
+  de cada app elegível ocorre com todos os writers e MCPs parados e antes de
+  `reactivate`, restaurando conteúdo, UID, GID e modo do manifesto. Arquivos de
+  segredo referenciados em `secretPaths` têm presença verificada sem nunca serem
+  copiados para backups novos; ausência de segredo referenciado recusa com dados e
+  backup preservados. Quando o destino tem sidecar, após `wait_ready` exige
+  `health_gate.verify_broker_sidecar` (sem recibo de aquisição, comparando com imagem
+  local pinada preservada) e reconcilia pelo gestor do gateway restaurado via
+  `manager_driver.reconcile_recovery` (`validate_composition` e `verify-local`
+  `--pull never` pelo broker, alinhamento de `register_official_set` só se
+  `official_release` divergente, `recover_pending`, preservação de `disabled` e
+  prontos, teste/publicação dos demais com requisitos, `export_capabilities()`).
+  Gate exige `journalReconciled`, `capabilitiesSha256`, 4 IDs, `disabled` sem
+  container e Notes/Khan habilitados `ready`; AgentMail/Deep Research reportam seu
+  estado real sem derrubar core saudável por indisponibilidade de terceiro. Projeções
+  vão para `write_status` (`mcpResults` opcional, formato antigo intacto).
 
-  **Execução — 2026-12-31 (IaC `f451b26`, assets `94f2cd8`).** O `manager_driver.py` sela
-  `official-set.json`, `receipt.json` e `delivery.json` em diretório `0555`, com
-  arquivos `0444`, hashes da composição/recibo, identidade da instalação/Engine/projeto,
-  autorização do bootstrap e binds dedicados de dados. O Compose monta essa entrada
-  como `read_only`; o driver executa dentro do gateway, verifica `ST_RDONLY`, modos,
-  hashes, composição, Engine e `imageId` revalidado pelo broker e usa exclusivamente
-  `DockerMcpService` para migração, registro, configuração, teste e `export_capabilities`.
-  Instalações novas migram para schema 2 com backup; schema 1 existente exige
-  `--authorize-mcp-migration` (ou confirmação guiada) e grava autorização `0600` para
-  retomada. Notes/Khan recebem diretórios dedicados provisionados por helper root
-  descartável com `/vault`/`/data`; o caminho core-only não chama o gestor.
-  **Checkpoint intermediário:** `build_install_assets.py --check`, `py_compile`, `git diff --check`,
-  69 testes focados (incluindo `test_manager_driver`) passaram. A suíte ampla chegou a
-  474 testes; duas fixtures recusam porque criam o socket com o mesmo GID do grupo
-  privado, condição que a política de grupo dedicado deve rejeitar. A publicação do
-  broker e a prova runtime completa seguem gates posteriores.
-- [x] **2.3 · Consolidar a geração e informar o estado.** Exigir gateway e broker operacionais,
-  as quatro imagens verificadas e um resultado do gestor para os quatro IDs. Em instalação
-  limpa, o registro oficial sozinho deixa os apps pendentes. Configurar os diretórios
-  de Notes e Khan pelo gestor, testar `initialize`, `tools/list` e uma chamada segura,
-  e publicar as ferramentas pelo gestor antes de reportá-los **Pronto**.
-  AgentMail e Deep Research sem configuração devem aparecer **Aguardando configuração**.
-  Verificar que o gestor mantém esses dois registros sem contêiner enquanto a configuração
-  estiver ausente e disponibiliza as ferramentas depois da ativação bem-sucedida.
-  Um servidor instalado que falhe em ativação aparece **Com problema**, com motivo e próxima
-  ação. Imagem ausente, registro incompleto ou falha de prontidão de Notes ou Khan quando
-  deveriam iniciar impedem marcar a geração como concluída. Reusar a recuperação da fase 3.
-  Na atualização, respeitar desativações e pendências existentes. Se um serviço antes pronto
-  falhar na troca, distinguir uma regressão do candidato de indisponibilidade externa e
-  registrar a condição real. Aplicar a política de recuperação antes de substituir o último
-  registro saudável quando a troca falhar. A saída guiada e a saída estruturada mostram o
-  resultado da operação e os estados dos MCPs, com acesso à configuração do Plano 20. [Etapa protegida](../../../positronic-bean-IaC/scripts/installation_record.py)
+</details>
 
-  **Execução — 2026-12-31 (IaC `a0957ac`).** A etapa protegida
-  agora só consolida a geração depois de provar gateway correlacionado, sidecar único do
-  broker com imagem/digest do recibo, health `healthy`, UID/GID `65532:65532`, grupos
-  efetivos, 401 sem token, política de aquisição e os quatro resultados do gestor.
-  Notes/Khan precisam estar `ready`, ativos, testados e com tools; AgentMail/Deep Research
-  permanecem `awaiting-configuration`, sem tools nem contêiner em instalação limpa.
-  Falhas dos apps elegíveis recusam antes de escrever o novo `deployment.lock`, acionando
-  o rollback existente em uma troca. O arquivo privado `mcp-installation-result.json`
-  (`0600`) registra broker, gate e projeções sem segredos. `write_status` mantém o formato
-  antigo e adiciona `mcpResults`; o bootstrap emite linhas `mcp <json>` e `mcp-summary`
-  sem alterar `result=`, `state=`, diagnóstico ou códigos de saída.
-  **Checkpoint intermediário:** assets sem drift, `py_compile`, `git diff --check`, 86 testes focados
-  aprovados. A suíte ampla chegou a 475 testes; 2 fixtures recusam sockets criados com o
-  mesmo GID do grupo privado, recusa exigida pela política de grupo dedicado.
+### Correções de integração da Fase 2
 
-## Fase 3 — Reexecução, atualização e recuperação
+<details>
+<summary>Correções registradas na revisão IaC 93f3982</summary>
 
-**Registro de pausa — 2027-01-01 (implementação no código, ainda sem prova runtime DinD).**
-A pausa foi solicitada citando "Fase 4", mas todo o trabalho desta sessão foi na **Fase 3**
-(itens 3.1–3.3); a Fase 4 não foi alterada e permanece com seus checkboxes originais.
-Os três checkboxes da Fase 3 continuam `[ ]` até que a prova runtime em DinD 29.10.1
-isolado com gateway, broker e gestor reais seja executada na retomada e os critérios de
-fechamento sejam conferidos. Todo o código da Fase 3 está na IaC (`positronic-bean-IaC`);
-o pacote Python `nanobot` não foi alterado — a IaC chama `DockerMcpService`, `BrokerClient`
-e `load_config` tipados dentro do contêiner do gateway.
-
-### O que está implementado no código da IaC (3.1–3.3)
-
-- **3.1 — Identidade da composição em geração, lock, attempt e decisões.**
-  - Identidade de composição: `composition_sha256` de `composition.json` para bundles
-    schema 3 (`release_composition.composition_sha256`) e
-    `deployment_lock.core_composition_sha256(manifest_digest, platform)` (SHA-256 do
-    descritor canônico core-only) para core-only. Helper `composition_id_of(record)`
-    deriva a identidade de locks antigos que não têm o campo, mantendo leitura compatível.
-  - `deployment.lock` (schema `pblabs-deployment-lock/v1` preservado): campos **opcionais**
-    `composition_sha256`, `asset_sha256`, `bundle_sha256` e `broker_reference`, validados
-    quando presentes; locks anteriores sem eles seguem `ok` e o launcher `percival`
-    instalado continua lendo o formato (campos extras ignorados pelo leitor antigo e
-    `LAUNCHER_MODULES` inalterado). Regra de par `state_schema`/`state_contract` separada
-    dos novos campos em `OPTIONAL_LOCK_FIELDS`.
-  - Origem dos hashes registrados: `asset_sha256` vem de `PERCIVAL_ASSET_SHA256` exportado
-    pelos templates Bash/PowerShell (SHA-256 do arquivo do asset quando executado de
-    arquivo; do bootstrap Python embutido quando via pipe; fallback para o arquivo
-    executado em `asset_sha256()`); `bundle_sha256` é o SHA-256 do manifesto
-    `bundle.json` verificado, que cobre o SHA-256 de todos os arquivos do bundle e não
-    varia com timestamps de cabeçalho gzip ao reempacotar o mesmo conteúdo.
-  - `deployment.attempt.json` (`ATTEMPT_SCHEMA` preservado) ganha campos com leitura
-    default `""` em attempts antigas: `composition_sha256`, `previous_composition_sha256`,
-    `asset_sha256`, `bundle_sha256`, `broker_reference`, `component_change` e
-    `data_scope`. Em retomada (`resumed=True`) preserva esses campos existentes quando
-    não informados, junto com `started_at` e `backup_path`.
-  - Novo registro privado **`deployment.previous.lock`** (escrito por `write_lock` com
-    `previous_lock_path()`, modo `0600`): guarda o último conjunto saudável aceito
-    imediatamente anterior a uma mudança de geração/composição. Só rota quando o
-    conjunto muda — reaproveitamento de mesma composição ou troca só de bootstrap não
-    empurra a mesma geração para `previous`.
-  - Geração preservada e chave de backup unificadas em
-    `deployment_lock.generation_key(manifest_digest, composition_sha256, with_broker=...)`:
-    composições com broker usam `sha256-<composition_sha256>` (Compose em
-    `compose/sha256-<composition_sha256>` e backup em `backups/sha256-<composition_sha256>`),
-    de modo que **mudança só de broker ou só de MCP com o mesmo digest do core não
-    sobrescreve** a receita nem o backup anteriores; core-only mantém os caminhos
-    históricos `sha256-<core_digest>`. A pasta da geração com broker guarda também
-    `generation.json` (`pblabs-deployment-generation/v1`) com a composição verificada,
-    perfil e referências — puro função da composição, determinístico.
-  - `preserve_compose` com `generation_meta` é idempotente (reutiliza o diretório
-    existente sem tocar inode quando `compose.yml` e `generation.json` são idênticos) e
-    recusa sobrescrever geração existente com conteúdo divergente. `prune_generations`
-    preserva as pastas de `compose_path` do novo lock, do `previous` e de
-    `deployment.previous.lock` (basenames reais, compatível com caminhos legados).
-    `state_backup.prune` aceita `str | Sequence[str]` (com `str` mantém comportamento
-    anterior) e os backups preservam GID de arquivos compartilhados (`broker-token`
-    mantém `token_gid` em backup/restore por `os.chown` best-effort).
-  - `lifecycle`: `compare_record`/`compare_resume` comparam `composition_sha256` alvo e
-    saudável — attempt de composição diferente é `ambiguous`, e `concluded` exige a
-    mesma composição (não basta o mesmo digest de core). Para composição alvo com
-    broker, `target_running` exige também o sidecar broker rodando com a imagem alvo
-    (`_broker_sidecar_facts`). `expected_compose` usa `compose_path_for` com a mesma
-    chave da ativação. Os oito `COMPARED_ITEMS` continuam inalterados.
-  - Na etapa protegida, `swap` é decidido por mudança de composição/digest:
-    `target_comp != composition_id_of(previous)` mesmo com `manifest_digest` de core
-    igual dispara swap completo; mesma composição (`swap=False`) reaproveita geração e
-    não para writers. Troca só de bootstrap (`asset_sha256`/`bundle_sha256` diferentes,
-    composição igual) emite `composition=reused ... runtime-generation=reused
-    asset-changed=yes/no bundle-changed=yes/no`, grava evento `composition-reuse` no
-    `install.log` e atualiza os hashes no `deployment.lock` sem recriar contêineres nem
-    rotacionar `previous`.
-  - O gestor (`manager_driver`, modos `apply` e `reconcile-recovery`) preserva digests
-    ativos (`register_official_set` idempotente retorna `unchanged` sem incrementar
-    revisão quando nada muda), credenciais, diretórios escolhidos (`data_source=None`
-    quando já existe bind `kind="data"` gravável elegível em `data_target`, usando o
-    diretório dedicado só quando o bind elegível falta) e `intent="disabled"` (nunca
-    retesta, reconfigura nem publica tools em servidor desativado; limpa container
-    `owned` residual via broker sem alterar `intent` em `config.json`). Apps já
-    `ready` (`status == "ready"`, `active`, `state == "running"`, `lastTest == "passed"`)
-    não são reconfigurados nem retestados. Apps `ready` já ativos não duplicam contêineres.
-
-- **3.2 — Coordenação de escritores por componente e contrato de dados.**
-  - Classificação por componente e escopo de dados em `classify_swap_components`:
-    `componentChange` (`initial`, `core`, `broker`, `mcp` ou combinações com `+`,
-    `bootstrap`, `none`) e `dataScope` (`none`, `runtime-only`, `core-state`,
-    `mcp-data`, `core-state+mcp-data`); `classification` por contrato de estado do
-    core (`state_contract.classify`) continua sendo calculada antes de parar writers e
-    recusa `downgrade`/`incompatible` com nada parado. Ambos são emitidos e gravados na
-    attempt e no `install.log`.
-  - Ordem de escrita em swap: validações de identidade, migração schema 1 autorizada e
-    contrato do core antes de parar → pré-verificação de preservação da geração anterior
-    (`preserve` stage: Compose anterior presente e imagens anteriores de core, broker
-    e pins MCP da composição preservada presentes no Engine com `RepoDigests` e
-    plataforma; falha recusa com `reconciliation` exit 11 **sem parar writers**) →
-    **quiesce dos MCPs pelo gestor/broker** (`state_backup.quiesce_managed_servers` →
-    `manager_driver` modo `quiesce`, antes de `stop_writers`) → IaC para writers do
-    Compose (`stop_writers` com sidecar antes do gateway) → backup do state e verificação
-    → `mcp-preservation.json` (`0600`) e `backup_app_mounts` verificados → `update_attempt("backup")`
-    → bind/token/init/credencial → IaC sobe gateway e broker (`start_gateway` com `pair`
-    da receita e `force_recreate` em swap, `--pull never`) → `run_manager` (gestor
-    registra/configura/testa/publica) → se `configChanged`, IaC recria o par
-    (`start_gateway(force_recreate=True)`) para o processo do gateway carregar as tools
-    publicadas no `MCPProvider` e repete `wait_ready` → `consolidate_mcp` →
-    `activation.verify` → `write_deployment_record` (lock por último, atomicamente).
-  - `manager_driver` modo `quiesce`: reconcilia `recover_pending()` primeiro e falha
-    se sobrar journal não resolvido; faz **duas passadas** — primeiro verifica
-    `inspect-owner` de todos os IDs oficiais para recusar qualquer `foreign` **antes**
-    de parar qualquer MCP e coleta snapshot (`intent`, `active`, `state`,
-    `serverRevision`, `dataSources`, `secretPaths` — só caminhos, nunca valores de env
-    ou conteúdo de segredos) — depois interrompe via broker (`hydrate` se o `_STORE`
-    volátil do broker está vazio, seguido de `deactivate` com SIGTERM e grace do perfil)
-    sem reescrever `active`/`intent` em `config.json`. Roda via `docker exec` no gateway
-    atual quando ele está rodando ou em contêiner helper no namespace de rede do broker
-    (`--network container:<id>`, `--pull never`, imagem core local) quando só o broker
-    está vivo; se nenhum está vivo, só passa quando não restam containers com label
-    `percival.mcp-docker.managed-by=percival-broker`, senão recusa diagnóstica.
-  - Limpeza e CAS no script do gestor: antes de `test_official` ou `configure_official`
-    faz `stop_owned` (`hydrate` + `deactivate` do broker para container `owned` ou
-    `server.active` residual), eliminando `probe` HTTP 409 por container existente e
-    `deactivate` 404 em broker recém-reiniciado. Chamadas com CAS (`configure_official`,
-    `test_official`, `register_official_set`, `migrate_schema`) usam wrapper `cas()` que
-    relê `load_config` a cada tentativa (até 4) somente em `"revision conflict"` HTTP 409,
-    sem mascarar outras recusas 409. AgentMail/Deep Research com requisitos ausentes
-    ficam registrados, `active=False` e **sem contêiner** (`inspect-owner` `absent`);
-    com requisitos presentes e `intent != "disabled"` são testados/publicados.
-    `export_capabilities()` roda ao final e `consolidate_mcp` agora exige
-    `capabilitiesSha256` (projeção `capabilities.lock` gerada pelo gestor).
-  - Backups de dados por app (`state_backup.backup_app_data`/`verify_app_data`/
-    `compare_app_data`/`restore_app_data`): helper root descartável (`docker run --rm
-    --pull never --network none --user 0:0 --entrypoint python3 <core local>`) com
-    script Python stdlib embutido, lê diretórios `0700` de outro UID (vault do Notes em
-    `65532:65532`) sem alargar permissões no host, grava `manifest.json` com SHA-256,
-    tamanho, modo, UID e GID por arquivo/diretório e links simbólicos, usa staging
-    `.incoming-<pid>` e troca por `rename` para `backups/<gen>/app-data/<server_id>/`.
-    Falha ou falha de verificação antes de `update_attempt("backup")` impede a migração
-    do gestor e, após `stop_writers`, aciona o rollback existente.
-  - Gate `consolidate_mcp`: `statusLabel` amigável além de `label`, `reason`/`nextAction`/
-    `condition` determinísticos distinguindo `candidate-regression` (apps locais
-    Notes/Khan `network="none"`) de `external-dependency` (AgentMail/Deep Research
-    `network="bridge"`). Em upgrades (`freshInstallation=False`), apps oficiais com
-    `missing` e `intent != "disabled"` também precisam estar `awaiting-configuration`
-    sem contêiner. Último `deployment.lock` saudável nunca é substituído por candidato
-    reprovado no gate (escrita só após todos os gates, com rollback automático após
-    writers parados).
-  - Base do runtime reusada (sem modificar o pacote): executada a suíte focada existente
-    `tests/mcp_docker/test_official_set.py`, `test_broker_call_lifecycle.py` e
-    `test_broker_shutdown.py` no checkout do Percival (20 testes aprovados — recriação e
-    ciclo de Notes/Khan, `restore_backup`/exclusão preservando `official_lifecycle` e
-    intenção no schema 2, cancelamento que não bloqueia em lock de chamada e chamada
-    seguinte funcionando, timeout/ciclo de chamadas e shutdown do broker). Os casos
-    integrados equivalentes na candidata com seis imagens ficam para a prova DinD da
-    retomada.
-
-- **3.3 — Recuperação com a geração preservada e retorno ao último conjunto aceito.**
-  - Sem novo pull em qualquer caminho (`--pull never` em `reactivate`/`compose up`,
-    probes e helpers). `preserved_image` exige imagem local com `RepoDigests` contendo
-    o digest pinado; `preserved_generation_images` exige também imagem do broker
-    (`broker.reference` da receita preservada) e cada imagem MCP de
-    `composition.servers` (`generation.json`) quando o destino tem sidecar. Imagem
-    anterior ausente ou divergente recusa antes de parar writers.
-  - **Retorno explícito ao último conjunto aceito sem `attempt`**: `--operation recover`
-    lê `deployment.previous.lock`; `recovery.plan(..., previous_lock=...)` usa esse
-    registro como destino quando `attempt is None` (sem `previous_lock` mantém a recusa
-    legada por segurança — comportamento coberto pelos testes anteriores). Recusa se
-    `previous_lock` tem identidade de instalação divergente (ambiguidade) ou aponta o
-    mesmo deployment já saudável (`nothing to return to`). No retorno explícito, antes
-    de sobrescrever o state vivo tira **backup fresco do state de origem** em
-    `backups/<chave_do_origin>/` (com writers parados), verifica e grava também
-    preservação/dados por app de origem; ao concluir escreve o lock do destino e rota
-    `deployment.previous.lock` para a origem — permitindo alternar A↔B entre os dois
-    últimos conjuntos aceitos. No caminho com `attempt` mantém a referência de
-    `deployment.lock` (deployment saudável que a tentativa substituía), com comparação
-    de `previous_digest` e `previous_composition_sha256` em `identity_divergences`.
-  - **Destino sem sidecar (perfil público anterior sem sidecar)**: antes de parar o
-    broker, reconcilia journals e interrompe/remove containers MCP pelo gestor
-    (`quiesce_managed_servers`); depois `lifecycle.stop_writers` (IaC) e
-    `lifecycle.remove_broker_sidecar` (só containers do projeto com
-    `INSTALLATION_LABEL` e serviço `percival-mcp-broker` verificados, parados e
-    removidos com `docker rm`, sem volumes nem imagens). `reactivate` sobe a receita
-    preservada sem broker (`pair` lido de `has_broker_service`, `--force-recreate
-    --pull never`, somente `nanobot-gateway` nos serviços quando `pair=False`), e não
-    executa gestor pós-start nesse perfil.
-  - **Legibilidade real da configuração pelo gateway de destino**: `probe_config_readable`
-    executa `load_config(Path(.../config.json))` da imagem de destino em contêiner
-    descartável (`--network none`, `--read-only`, `--pull never`, bind read-only,
-    `--user` do gateway). Motivo de falha nunca inclui stderr do Pydantic (que pode
-    trazer `input_value` sensível). Evidência real local obtida na sessão: a imagem
-    publicada `pbeanlabs/percival:0.2.5-3b15a6f` declara `mcp-docker-config` com
-    `reads: [1, 2]` no `state contract`, mas seu `McpDockerConfig` (`extra="forbid"`)
-    **rejeita** `config.json` com `officialLifecycle` e `officialRelease`
-    (`ConfigLoadError`: `Unknown setting`). Por isso o contrato declarado sozinho não
-    basta na recuperação.
-  - Decisão de estado na recuperação: restaura o backup verificado (`state_backup.verify`
-    antes de parar writers) quando faltam arquivos duráveis (`missing`),
-    `classification == "upgrade"` (regra anterior preservada), destino sem sidecar vindo
-    de perfil com sidecar, ou config viva ilegível pelo gateway de destino. Se a config
-    viva não é legível e o backup também não for legível, ou no caminho de restore o
-    backup não for legível pelo gateway de destino, recusa (`RecoveryError` com
-    `reconciliation`) **antes de parar writers**, com `config.json` vivo e lock
-    byte-por-byte intactos. No rollback sem backup (falha antes do backup), mantém state
-    vivo se legível. `recovery.reactivate` usa `--force-recreate --pull never` para
-    subir a receita preservada limpa.
-  - **Separação entre retorno de imagem e restauração de dados por app**: para apps com
-    `dataSources` no `mcp-preservation.json` do backup do destino,
-    `plan_app_data_restore` verifica o backup daquele app e compara com o vivo via helper
-    root; só inclui apps que perderam arquivos do manifesto (`missing` durável, ignorando
-    sidecars SQLite consolidados) ou cuja pasta viva desapareceu. Apps sem perda mantêm
-    seus dados vivos (incluindo arquivos novos criados durante a tentativa). Restauração
-    de cada app elegível ocorre com todos os writers e MCPs parados e antes de
-    `reactivate`, restaurando conteúdo, UID, GID e modo do manifesto. Arquivos de
-    segredo referenciados em `secretPaths` têm presença verificada sem nunca serem
-    copiados para backups novos; ausência de segredo referenciado recusa com dados e
-    backup preservados. Quando o destino tem sidecar, após `wait_ready` exige
-    `health_gate.verify_broker_sidecar` (sem recibo de aquisição, comparando com imagem
-    local pinada preservada) e reconcilia pelo gestor do gateway restaurado via
-    `manager_driver.reconcile_recovery` (`validate_composition` e `verify-local`
-    `--pull never` pelo broker, alinhamento de `register_official_set` só se
-    `official_release` divergente, `recover_pending`, preservação de `disabled` e
-    prontos, teste/publicação dos demais com requisitos, `export_capabilities()`).
-    Gate exige `journalReconciled`, `capabilitiesSha256`, 4 IDs, `disabled` sem
-    container e Notes/Khan habilitados `ready`; AgentMail/Deep Research reportam seu
-    estado real sem derrubar core saudável por indisponibilidade de terceiro. Projeções
-    vão para `write_status` (`mcpResults` opcional, formato antigo intacto).
-
-### Defeitos pré-existentes das Fases 2.1–2.3 descobertos e corrigidos na sessão
-
-A Fase 2 foi implementada sem uma execução ponta a ponta real (a prova DinD planejada para
-o fechamento da fase não existe em `docs/reports/evidence/` do checkout). Ao ligar os caminhos
-da Fase 3, encontramos defeitos que impediriam a instalação real de concluir:
+A integração da Fase 3 revelou os defeitos abaixo. A prova DinD ponta a ponta
+permanece pendente.
 
 1. `consolidate_mcp` usava `release_composition` sem `import release_composition` em
    `installation_record.py` (`NameError` garantido no primeiro gate com broker); e
@@ -1044,10 +1322,32 @@ da Fase 3, encontramos defeitos que impediriam a instalação real de concluir:
    para garantir `write_status` e `outcome=reconciliation` em vez de traceback sem
    status file.
 
-### Verificação executada até a pausa
+</details>
 
-Esta é a verificação consolidada e substitui as contagens intermediárias dos registros
-da Fase 2 para fins de estado atual. Ela não substitui a prova runtime DinD pendente.
+### Verificação das Fases 1 a 3
+
+| Revisão IaC | Resultado registrado |
+| --- | --- |
+| `f37fb34` · 1.1–1.3 | Suíte de 468 testes com uma falha preexistente de quebra do caminho no modo guiado e 11 ignorados. As duas falhas anteriores de drift dos assets passaram. |
+| `9fcb8c5` · 2.1 | 52 testes focados de Compose e recuperação passaram. O sandbox limitou a suíte ampla nos testes de rede. |
+| `f451b26` · 2.2 | 69 testes focados passaram, incluindo `test_manager_driver`. Na suíte de 474 testes, duas fixtures usaram o GID do grupo privado no socket e foram recusadas pela política de grupo dedicado. |
+| `a0957ac` · 2.3 | 86 testes focados passaram. A suíte de 475 testes ainda teve as duas recusas das fixtures de socket. |
+| `93f3982` · Fase 3 | **498 aprovados, 11 ignorados, 112 subtestes aprovados e 1 falha preexistente** na IaC. Os 20 testes focados do runtime Percival passaram. |
+
+As verificações dos assets, compilação Python e `git diff --check` passaram nos
+checkpoints da Fase 2. Na Fase 3 também passou `bash -n` do asset Bash. A suíte
+completa da IaC levou 133,69 s (`python -m pytest tests/ -q -p no:cacheprovider`).
+A falha restante é
+`test_install_assets.py::InstallModeTests::test_guided_explanation_comes_before_confirmation`.
+O `textwrap` quebra o caminho `/tmp/.../home/.percival` a 40 colunas (item 4.1).
+Na linha de base da sessão houve 461 aprovados e três falhas. As duas falhas
+de GID em `SchemaThreeAssetTests` e os dois E2E afetados pelos defeitos da
+Fase 2 passaram após os ajustes. A suíte focada do Percival cobriu
+`tests/mcp_docker/test_official_set.py`, `test_broker_call_lifecycle.py` e
+`test_broker_shutdown.py`.
+
+<details>
+<summary>Ambiente de teste e cobertura da Fase 3</summary>
 
 - Ambiente: Python `3.12.14` do venv `/home/bill/.venvs/percival-main`, Engine do host
   `29.10.1` (`3ff6ad9a-7b61-4001-847a-8bffd1742cc7`) apenas para leituras e contêineres
@@ -1108,370 +1408,5 @@ da Fase 2 para fins de estado atual. Ela não substitui a prova runtime DinD pen
     `~/.config/pblabs/percival/backups` sem patch de `os.environ["HOME"]` — defeito
     pré-existente de isolamento que deixava um diretório `sha256-cdcd…` sintético no
     HOME real; os resíduos foram removidos e conferidos).
-- Resultados de `pytest`:
-  - Suíte completa da IaC (`python -m pytest tests/ -q -p no:cacheprovider`, executada em
-    133,69 s sobre os arquivos commitados nesta pausa): **498 passed, 11 skipped,
-    112 subtests passed, 1 failed**. A única falha é a pré-existente
-    `test_install_assets.py::InstallModeTests::test_guided_explanation_comes_before_confirmation`
-    (`textwrap` quebra o caminho `/tmp/.../home/.percival` em terminal de 40 colunas,
-    reproduzida na linha de base antes destas mudanças e pertencente à Fase 4.1). Na
-    linha de base medida nesta sessão havia 3 falhas e 461 aprovados; as outras duas
-    (`SchemaThreeAssetTests` por GID do socket) e os dois testes E2E que falhavam por
-    causa dos defeitos da Fase 2 passaram a ser aprovados.
-  - Suíte focada do runtime Percival (sem alteração de código no pacote):
-    `tests/mcp_docker/test_official_set.py`, `test_broker_call_lifecycle.py` e
-    `test_broker_shutdown.py`: **20 passed**.
-  - A diretoria real `~/.config/pblabs/percival/` do host teve o último backup sintético
-    `sha256-cdcd…` removido após a correção do isolamento de teste; o `deployment.lock`,
-    `installation.json` e backups reais do Bill permaneceram intactos.
 
-### Pendências para retomar a Fase 3 (não concluídas nesta pausa)
-
-1. **Prova runtime real em DinD 29.10.1 isolado** (próximo passo ao retomar): subir um
-   `docker:29.10.1-dind` descartável sem publicar nada no Docker Hub, servir core local
-   candidato (imagem do checkout com `official_set.py`/`service.py` atuais — a imagem
-   local `pbeanlabs/percival:0.2.5-3b15a6f` não contém `official_set.py`) e o broker
-   local (`percival-mcp-broker:plan18-local-gates`/`plan18-fase4-cancel`, ambos com
-   `officialSetSha256` `3c677402…` verificado nesta sessão) via registry mirror OCI
-   local isolado para obter `RepoDigests` reais, carregar as 4 imagens MCP oficiais com
-   seus `RepoDigests` homologados via `docker save`/`load` (já presentes no host) e
-   rodar com o grupo dedicado de token real (ou contexto/config de socket simulado só
-   no host auxiliar, mantendo dentro do DinD o contrato `resolve_token_gid`). Exercitar:
-   - instalação limpa (`Notes`/`Khan` `Pronto`, `AgentMail`/`Deep Research`
-     `Aguardando configuração` sem contêiner e `capabilities.lock` gerado);
-   - composição mudando só broker ou só um MCP/perfil com core digest idêntico;
-   - troca só de bootstrap reutilizando contêineres (IDs inalterados);
-   - preservação de vault/calendário, diretório customizado e desativação de um app
-     (`disabled` mantido após reexecução e upgrade);
-   - interrupção real entre commits do gestor e consolidação + retomada;
-   - upgrade a partir de perfil público sem sidecar e retorno `--operation recover` ao
-     último conjunto aceito (prova real de `load_config` falhando no config com
-     `officialLifecycle` e restaurando o backup verificado) e volta A↔B;
-   - casos na candidata inspirados nas provas do Plano 18 (recriação de Notes e Khan,
-     backup/restore no schema 2 com intenção preservada e timeout/cancelamento do Deep
-     Research sintético).
-
-   A evidência deve ser registrada em `docs/reports/evidence/plan19-fase2/` e incluir,
-   sem alegar publicação no Docker Hub: pull anônimo real das cinco imagens publicadas
-   dentro do DinD; broker local servido por registry OCI local com TLS/CA própria para
-   obter um `RepoDigest` real; par gateway/broker iniciado pelo Compose renderizado e
-   validado; Notes/Khan `Pronto` com tools e `MCPProvider` conectado a uma chamada segura;
-   AgentMail/Deep Research sem contêiner; recusa de migração schema 1 sem autorização
-   preservando `config.json`; migração autorizada com backup; reexecução preservando dados
-   e desativação de Notes; e prova de que a instalação viva `host-percival` e os
-   contêineres parados do Plano 18 no Engine do host não foram tocados. Os validadores
-   de release permanecem inalterados. Essa evidência não existe ainda no checkout.
-2. **Alinhar a documentação operacional da IaC** (`docs/deployment-lock.md`,
-   `docs/recovery.md`, `docs/installation-record.md`, `docs/state-backup.md`) com os
-   novos campos e estados antes de marcar os checkboxes da Fase 3. Nesta pausa o commit
-   registra o trabalho em andamento da Fase 3 na IaC e este plano em Percival; push
-   remoto e publicação não foram solicitados nem executados.
-3. Limites externos inalterados: `docker.io/pbeanlabs/percival-mcp-broker` continua
-   ausente do Docker Hub (gate de publicação/release); homologação por alvo segue na
-   Fase 9; a única falha de pytest conhecida é a pré-existente da Fase 4.1.
-
-- [ ] **3.1 · Reconciliar pela composição completa.** Adotar a identidade da composição em
-  seleção da geração, registro saudável, tentativa e decisões de atualização e recuperação.
-  Reconhecer uma composição que muda apenas o broker ou um MCP, mesmo com o digest do core
-  idêntico. Registrar também os hashes do asset e do bundle usados na operação. Uma troca
-  apenas de bootstrap deve ser rastreável e reaproveitar uma geração de runtime idêntica.
-  A reexecução do mesmo comando retoma uma falha parcial sem duplicar contêineres ou apagar
-  dados. Uma composição já aplicada preserva digests ativos, credenciais,
-  diretórios escolhidos e desativações. O `deployment.lock` identifica a composição de release;
-  o gestor mantém a configuração ativa de cada MCP e gera sua projeção de capacidades.
-  [Registro de deployment](../../../positronic-bean-IaC/scripts/deployment_lock.py) ·
-  [Reconciliação atual](../../../positronic-bean-IaC/scripts/installation_record.py:1757)
-- [ ] **3.2 · Coordenar os escritores no upgrade.** Classificar a troca por componente e por
-  contrato de dados. Usar o gestor para interromper e retomar seus MCPs e a IaC para a troca do
-  gateway e do broker. Se houver mudança de dados, parar os escritores envolvidos e verificar
-  o backup correspondente antes da migração. Exercitar interrupção entre o commit de um app e
-  a consolidação da geração. Reconciliar o journal antes de retomar. Exigir preservação do vault,
-  do calendário, dos arquivos privados e de outros dados persistentes já configurados em
-  cada ação aplicável. Reusar as provas de recriação de Notes e Khan,
-  recuperação do AgentMail via backup no schema 2 com a intenção preservada e
-  timeout e cancelamento do Deep Research como base dos casos na candidata.
-  [Evidências do gestor](evidencias/plan18-fase4/README.md)
-- [ ] **3.3 · Recuperar com a geração preservada.** Manter receita, composição e imagens anteriores
-  para recuperação sem novo pull. Separar retorno de imagem e restauração de dados por app.
-  Exercitar retorno ao último conjunto aceito, incluindo o upgrade a partir do perfil público
-  anterior sem sidecar. Reconciliar o estado dos MCPs pelo gestor antes de remover o broker
-  quando o destino for o perfil sem sidecar. Conferir se o schema de configuração e os dados
-  continuam legíveis pelo gateway de destino, usando o backup verificado quando a restauração
-  for necessária e aplicável. Tratar estado incompatível, imagem anterior ausente ou identidade
-  ambígua como recusa diagnosticável com os dados preservados.
-  [Recuperação atual](../../../positronic-bean-IaC/scripts/recovery.py)
-
-## Fase 4 — Experiência guiada no terminal e primeiro acesso
-
-### O que a sessão atual mostrou
-
-A sessão da `v0.2.5` fornecida por Bill é uma **retomada**, identificada por `outcome=resume`
-e `verdict=resumable`. O instalador confirmou a operação, encontrou os dados, configurou a senha
-e iniciou o gateway. Na apresentação, `stage=state` aparece duas vezes e os eventos da reconciliação
-ocupam mais espaço que a informação de que a instalação foi retomada. O bootstrap imprime a
-narrativa e os eventos `percival-install:` no mesmo fluxo, e a etapa protegida e o launcher
-também emitem suas próprias linhas. O cabeçalho mostra a versão de distribuição `0.2.5`, enquanto
-`product_version=0.2.3` vem do contrato da imagem da sessão. Os dois números respondem a perguntas
-diferentes e aparecem sem essa explicação. [Asset v0.2.5](../../../positronic-apps/releases/v0.2.5/install-percival.sh)
-· [Bootstrap](../../../positronic-bean-IaC/scripts/install_bootstrap.py:407)
-· [Reconciliação](../../../positronic-bean-IaC/scripts/installation_record.py:1795)
-
-A senha muda para inglês porque o produto conduz `auth init`. A orientação de `PATH` aparece em
-inglês no launcher e em português no resumo. A quebra automática de texto do resumo divide o
-próprio caminho que o usuário deve copiar. A mensagem final do cliente para reconectar e usar
-`/sessions` é emitida ao sair ou se desconectar da TUI instalada. A sessão fornecida mostra essa
-mensagem e a volta ao shell. O trecho disponível é insuficiente para determinar como a TUI foi
-encerrada ou comprovar uma falha de inicialização. [Senha](../../nanobot/cli/auth.py:54)
-· [Launcher](../../../positronic-bean-IaC/scripts/installed_client.py:265)
-· [Quebra de linhas](../../../positronic-bean-IaC/scripts/install_bootstrap.py:318)
-· [Saída da TUI](../../tui/src/index.ts:92)
-
-### Implementação
-
-- [ ] **4.1 · Mostrar o que será instalado em uma confirmação.** Abrir com o nome Percival,
-  operação em linguagem natural, versão da distribuição e caminhos efetivos de dados e projetos
-  em linhas próprias. Acrescentar o resumo das dependências detectadas na fase 5. Nomear as
-  quatro integrações e explicar que a instalação baixa o agente,
-  o serviço auxiliar do Docker e as quatro imagens pelo Docker Hub. Avisar que a senha da instância
-  pode ser solicitada no terminal e que credenciais dos serviços externos serão configuradas
-  depois, pela WebUI. Manter uma única confirmação guiada, com Enter para cancelar, sem prompts
-  por MCP. Mostrar **Retomando instalação** só após confirmar a reconciliação. Usar a identidade
-  da composição e as versões internas para diagnóstico. [Confirmação atual](../../../positronic-bean-IaC/scripts/install_bootstrap.py:454)
-- [ ] **4.2 · Dar ritmo e hierarquia à saída.** Usar um cabeçalho, espaço entre blocos e quatro
-  etapas com nome e resultado visível. A ordem de leitura é **Preparar dependências e verificar o pacote**,
-  **Obter imagens do Docker Hub**, **Preparar dados e acesso** e **Iniciar e verificar o Percival**.
-  Mostrar uma linha por imagem, com nome e resultado do download ou do reaproveitamento verificado.
-  Durante operações longas, indicar o item em andamento e o tempo decorrido ou a contagem de
-  imagens verificadas. Usar animação discreta apenas em terminal compatível e pausá-la durante
-  a leitura da senha. Manter linhas estáticas e marcadores textuais em `TERM=dumb`, sem cor em
-  `NO_COLOR` e apresentação legível em terminal estreito, sem depender de Unicode. Marcar etapas
-  concluídas a partir do resultado real, inclusive quando uma etapa foi retomada. Reusar o
-  bootstrap Python dos dois assets e a biblioteca padrão para as etapas após selecionar o
-  interpretador. A apresentação anterior ao Python fica nos pontos de entrada da fase 5,
-  com idioma, confirmação e formato compartilhados. [Bootstrap compartilhado](../../../positronic-bean-IaC/docs/install-entry-assets.md)
-  · [Aquisição por digest](../../../positronic-bean-IaC/scripts/distribution_compose.py:587)
-- [ ] **4.3 · Apresentar retomadas e falhas pelo que o usuário pode fazer.** Alimentar a saída
-  guiada com eventos tipados da aquisição, da etapa protegida e do launcher. Resumir a decisão da
-  reconciliação uma vez, com o ponto de retomada e os dados preservados quando comprovados. Em
-  falha, informar a etapa, o componente afetado, o que chegou a ser ativado e a ação aplicável.
-  Quando a retomada for segura, mostrar o comando do asset de entrada, com argumentos públicos
-  reusáveis e escapados para o shell. Expor os detalhes por uma opção explícita de diagnóstico
-  e reusar o log privado onde já existir. Aplicar redação em ambas as saídas. Conservar o contrato
-  de campos, canais e códigos de saída de `--non-interactive` e `--inspect`, testar consumidores
-  de saída estruturada e manter a inspeção somente leitura. Publicar os resultados dos MCPs pela extensão compatível
-  definida na fase 2, com cobertura dos consumidores atuais. [Resultados atuais](../../../positronic-bean-IaC/scripts/install_bootstrap.py:411)
-  · [Log privado](../../../positronic-bean-IaC/scripts/deployment_lock.py:675)
-- [ ] **4.4 · Manter a senha e o primeiro acesso no mesmo idioma.** Propagar o idioma selecionado
-  pelo instalador à apresentação de `auth init` e do cliente instalado, cobrindo português,
-  inglês e espanhol. Explicar no momento do prompt que é a senha usada no navegador e no terminal
-  e que a digitação fica oculta. Manter a leitura no componente de autenticação com TTY, sem
-  transferir a senha ao bootstrap. Se o verificador estiver utilizável, informar que a senha existente
-  foi mantida e seguir sem pedi-la nessa etapa. Se faltar TTY ou a credencial estiver inutilizável,
-  apresentar a ação correspondente à condição. Na abertura da TUI, distinguir erro de login, conexão
-  indisponível, falha de inicialização e saída normal. Mencionar `/sessions` como orientação para
-  retomar uma conversa ao reabrir a TUI. [Etapa de credencial](../../../positronic-bean-IaC/scripts/credential.py)
-  · [Login da TUI](../../tui/src/client/instance-login.ts:54)
-- [ ] **4.5 · Encerrar com um resumo acionável.** Exibir o estado do Percival e uma linha por MCP,
-  a partir do resultado do gestor na fase 2. Informar que os serviços pendentes podem ser configurados
-  no gerenciador da WebUI mesmo antes de escolher um provedor de modelo. Apresentar o comando de
-  terminal e o endereço do navegador em linhas copiáveis. Oferecer `percival` quando o `PATH`
-  resolver o launcher desta instalação, e o caminho integral escapado quando estiver fora do `PATH`
-  ou houver outro executável com o mesmo nome. Dar a orientação de `PATH` uma vez, sem editar
-  o perfil do shell. Em Linux x86-64, verificar o cliente e o launcher da distribuição.
-  Em macOS e Windows, mostrar somente o acesso pela WebUI enquanto não houver cliente publicado
-  para o alvo. Se um launcher previsto falhar, apontar o acesso pela WebUI e como retomar a
-  instalação do cliente. Explicar que o endereço abre na máquina que executa o serviço
-  e orientar túnel SSH quando o navegador estiver em outra máquina. Vincular o próximo passo ao
-  [Plano 20](20-2026-12-28-percival-skill-configuracao-mcps.md#fase-1--estado-e-configuração-na-webui).
-
-Rodapé de uma instalação limpa em Linux com o launcher fora do `PATH`.
-
-```text
-[OK] Percival em execução
-
-Integrações incluídas
-  Notes            Pronto
-  Khan Calendar    Pronto
-  AgentMail        Aguardando configuração
-  Deep Research    Aguardando configuração
-
-Abrir no navegador da máquina onde o Percival foi instalado
-  http://127.0.0.1:8765
-  Para configurar as integrações pendentes, abra a área MCP na WebUI.
-
-Abrir no terminal
-  "$HOME/.local/bin/percival"
-  Para usar só percival, adicione "$HOME/.local/bin" ao PATH do seu shell.
-```
-
-- [ ] **4.6 · Exercitar a experiência no terminal real.** Usar os testes dos assets, da etapa de
-  credencial, do launcher e da TUI com PTY. Cobrir instalação limpa, cancelamento antes do download,
-  reaproveitamento das imagens, retomada após falha no pull de um MCP, falha de ativação, senha nova
-  e preservada, terminal estreito, idioma PT/EN/ES, modo sem cor e execução sem TTY. Verificar que
-  comandos com espaços e URLs continuam copiáveis, que a tela não mostra marcadores de diagnóstico
-  no modo guiado padrão e que a saída de automação continua consumível. No caso de primeiro acesso,
-  verificar a abertura da TUI após o login e o retorno esperado ao shell nos alvos com cliente
-  publicado. Em cada alvo, verificar o acesso à área MCP na WebUI sem provedor de modelo. Usar a
-  transcrição redigida da sessão da fase 9 como evidência do fluxo completo.
-  [Testes da IaC](../../../positronic-bean-IaC/tests/test_install_assets.py)
-  · [Testes PTY da TUI](../../nanobot/channels/websocket/tests/test_installed_tui_pty.py)
-
-## Fase 5 — Preparação de dependências no instalador
-
-- [ ] **5.1 · Preparar o ponto de entrada que funciona sem Python.** Alterar os templates Bash
-  e PowerShell e regenerar os assets pela IaC. Detectar SO, arquitetura, Python utilizável,
-  capacidade do `gh` e presença de Docker e Compose antes de propor alterações. Se o script
-  tiver sido baixado pelo navegador, aceitar o mesmo fluxo a partir do arquivo local. Documentar
-  no guia como baixar e conferir o hash do asset antes de executá-lo, incluindo a alternativa
-  ao `curl`. Antes de propor alterações, validar `PERCIVAL_PYTHON` quando definido e orientar
-  a correção de um override inválido. Revalidar e selecionar o interpretador depois da
-  preparação. O ponto de entrada transfere ao bootstrap a decisão daquela execução e evita
-  pedir a mesma confirmação outra vez. [Templates](../../../positronic-bean-IaC/scripts/templates)
-  · [Gerador](../../../positronic-bean-IaC/scripts/build_install_assets.py)
-- [ ] **5.2 · Apresentar e aplicar a preparação em ordem.** Na confirmação da fase 4, mostrar
-  o que já atende, os componentes que serão instalados, a origem dos pacotes e onde pode haver
-  elevação. Usar a autorização da execução para o preparo local previsto. A oferta pública de
-  instalação automática do Docker depende da decisão de Bill para esse percurso e do aceite
-  do perfil na fase 9. Após o consentimento, preparar Python e `gh` para executar o verificador.
-  Em seguida, verificar a atestação e a composição da release. Só então instalar ou iniciar o Docker quando
-  necessário, usando a matriz do Plano 18, e revalidar acesso com o usuário do Percival. Dividir
-  o preflight atual para que a verificação de procedência possa rodar antes da preparação do
-  Engine. Usar repositórios de pacotes assinados ou artefatos oficiais de versão fixada com
-  assinatura ou digest esperado obtido de fonte confiável. Conferir no `gh` a capacidade de
-  executar `gh attestation verify` com `--bundle` e `--signer-workflow`, preservando o
-  fluxo atual de verificação do bundle público e a política para repositório e signatário.
-  [Decisão de instalação da IaC](../../../positronic-bean-IaC/docs/decisions/2026-12-06-user-machine-install-and-percival-docker-installer.md#instalador-docker-do-percival)
-  [Política de procedência](../../../positronic-bean-IaC/docs/decisions/2026-10-30-iac-a011-bundle-provenance.md)
-  · [Verificação no GitHub CLI](https://cli.github.com/manual/gh_attestation_verify)
-- [ ] **5.3 · Manter a preparação retomável e limitada.** Elevar apenas as operações nativas que
-  precisarem de privilégio. Caso o usuário cancele a elevação, haja conflito de pacotes, falte
-  permissão ou seja necessário reiniciar ou abrir nova sessão, indicar o que já foi preparado
-  e exibir o comando do mesmo asset para retomar. Na reexecução, redetectar o estado do host e
-  reaproveitar componentes válidos. Preservar instalações existentes, contextos Docker e dados.
-  Manter `--inspect` somente leitura e o contrato de `--non-interactive` sem instalações ou
-  solicitações de elevação implícitas. Em ambos os modos, retornar o requisito faltante e a
-  orientação de preparo, preservando a saída estruturada aplicável. Em recuperação, manter
-  o uso da geração local preservada da fase 3, inclusive quando o registry estiver indisponível.
-  Testar essas invariantes com gerenciadores de pacotes simulados antes de ensaiar a mutação
-  em hosts descartáveis.
-
-A preparação dos três alvos usa o perfil de entrada do Plano 18 para validar o
-daemon e o Compose e identificar a plataforma OCI do bundle. A oferta automática
-é habilitada por alvo após o aceite da Fase 9.
-[Perfil de entrada para o instalador](18-2026-12-28-percival-runtime-mcps-incluidos.md#perfil-de-entrada-para-o-instalador)
-
-## Fase 6 — Dependências no Linux x86-64
-
-- [ ] **6.1 · Implementar a preparação por APT.** Usar Ubuntu 24.04 LTS x86-64 como primeiro
-  candidato para o provisionamento automático. Detectar distribuição e versão por `/etc/os-release`
-  e arquitetura pelo host. Instalar Python compatível e `gh` por fontes assinadas aplicáveis.
-  Para o Docker ausente, habilitar a fonte oficial com chave vinculada àquela origem e instalar
-  Engine, CLI e plugin Compose na combinação qualificada. Resolver conflitos de pacotes e
-  versões incompatíveis como diagnóstico antes de executar alterações. Em distribuições fora
-  da matriz de provisionamento, preservar a instalação do Percival com dependências já válidas
-  ou indicar o preparo manual. [Instalação do Engine por APT](https://docs.docker.com/engine/install/ubuntu/)
-  · [Pacotes do GitHub CLI](https://github.com/cli/cli/blob/trunk/docs/install_linux.md)
-- [ ] **6.2 · Validar acesso ao daemon como usuário do Percival.** Distinguir serviço parado,
-  contexto incompatível e falta de permissão. Obter consentimento explícito se for necessário
-  adicionar a conta ao grupo `docker`, que concede privilégios equivalentes a root. Ensaiar a
-  retomada em nova sessão quando a associação de grupo exigir. Fazer `docker info`, a validação
-  do Compose e a instalação do Percival sob a conta original, incluindo a escrita efetiva em
-  `~/.percival`, `~/Work` e nos diretórios dos MCPs. Exercitar host limpo, Engine já válido e
-  a recusa de substituir um Engine em uso fora da matriz. [Acesso ao socket no Linux](https://docs.docker.com/engine/install/linux-postinstall/)
-
-## Fase 7 — Dependências no macOS Apple Silicon
-
-- [ ] **7.1 · Implementar a preparação no asset Bash.** Detectar Apple Silicon e a versão do
-  macOS, resolver Python compatível e `gh` no host e tratar o caso de `python3` resolver para um
-  shim incapaz de rodar. Quando faltarem, preparar o instalador oficial do Python e um artefato
-  oficial e verificado do `gh` para o host. Disponibilizar esse percurso em um Mac sem Homebrew.
-  Revalidar os executáveis mesmo quando ainda estiverem fora do `PATH` da sessão atual.
-  [Python no macOS](https://docs.python.org/3/using/mac.html) · [Distribuição do GitHub CLI](https://github.com/cli/cli#installation)
-- [ ] **7.2 · Integrar a instalação e a abertura do Docker Desktop.** Ao detectar que o Desktop
-  está ausente, baixar o instalador oficial da arquitetura e versão qualificadas, verificá-lo
-  e iniciar a instalação suportada pela Docker. Preservar o aceite de termos e as decisões de
-  compartilhamento para o usuário no próprio Docker Desktop. Se já estiver instalado e parado,
-  iniciar o aplicativo com o consentimento do fluxo. Aguardar prontidão por tempo limitado ou
-  orientar a retomada, sem trocar o contexto global para forçar a seleção. Provar o bind dos
-  caminhos reais do perfil do usuário, inclusive com espaços, e o suporte às seis imagens pelo
-  perfil de execução escolhido no Plano 18. [Docker Desktop no macOS](https://docs.docker.com/desktop/setup/install/mac-install/)
-  · [Runtime em Docker Desktop](18-2026-12-28-percival-runtime-mcps-incluidos.md#fase-5--qualificar-o-runtime-em-docker-desktop)
-
-## Fase 8 — Dependências no Windows 11 x64
-
-- [ ] **8.1 · Implementar a preparação no asset PowerShell.** Usar o ponto de entrada nativo
-  com as versões de PowerShell declaradas na matriz e preservar as políticas locais de
-  execução. Obter Python e `gh` por instaladores oficiais verificados, usando os modos por
-  usuário quando o fornecedor os suportar. Redetectar `py` e `python` no perfil original após
-  a instalação e distinguir alias da Microsoft Store de um interpretador válido. Exercitar
-  o acesso sem gerenciador de pacotes adicional, perfis com espaços no caminho e a orientação
-  quando a política do host impedir a execução do asset baixado.
-  [Python no Windows](https://docs.python.org/3/using/windows.html) · [Distribuição do GitHub CLI](https://github.com/cli/cli#installation)
-- [ ] **8.2 · Preparar o backend e o Docker Desktop.** Detectar disponibilidade de virtualização
-  e do WSL 2 no host. Quando o backend precisar de habilitação ou atualização, executar o
-  percurso suportado com autorização e indicar eventual reinício. Retomar pelo mesmo asset
-  após o login. Baixar, verificar e iniciar o instalador oficial do Docker Desktop quando
-  ausente, com o aceite de termos pelo usuário. Aguardar o Engine local com containers Linux
-  e distinguir daemon indisponível, backend inadequado e permissão insuficiente. O script
-  continua no PowerShell do Windows. Exercitar o named pipe, o compartilhamento dos caminhos
-  do host, a ACL dos temporários e o loopback do gateway.
-  [WSL 2 no Windows](https://learn.microsoft.com/en-us/windows/wsl/install)
-  · [Docker Desktop no Windows](https://docs.docker.com/desktop/setup/install/windows-install/)
-
-## Fase 9 — Homologação por sistema
-
-A rodada de cada alvo usa o roteiro de captura, fixtures de runtime e casos de
-recusa preparados no [item 5.3 do Plano 18](18-2026-12-28-percival-runtime-mcps-incluidos.md#preparação-da-rodada-do-item-53).
-Linux x86-64 abre a rodada. As sessões bloqueadas por ambiente ou backend
-seguem pendentes na ficha do respectivo alvo. Usar a mesma sessão para o
-runtime gerenciado do Plano 18, o instalador e o aceite integrado do Plano 20.
-
-- [ ] Gerar os instaladores pelos scripts da IaC. Validar o manifesto do bundle, `--inspect`,
-  a receita e a identidade das seis imagens. Exercitar bundle alterado, falha de pull parcial,
-  Engine incompatível e ausência de broker válido. Confirmar que a instalação pode ser retomada
-  e que o estado anterior permanece utilizável quando a falha ocorre antes da ativação.
-  Para o parecer da candidata, vincular os checks do Percival, da IaC e das imagens aos SHAs,
-  digests e hashes efetivamente testados. Registrar o alcance da verificação de procedência na
-  candidata. O workflow de `positronic-apps` gera a atestação oficial na tag autorizada.
-  [Workflow de atestação](../../../positronic-apps/.github/workflows/attest-bundle.yml)
-- [ ] **Percurso de host limpo por alvo.** Na mesma rodada por alvo, registrar o hash
-  do asset daquela plataforma e o hash do bundle da candidata usados desde o download até o
-  primeiro acesso. Identificar as duas gerações usadas na atualização e recuperação. Começar fora dos
-  checkouts, com conta comum, sem Docker Desktop ou Engine preparado e com Python e `gh`
-  ausentes ou incompatíveis segundo as condições da plataforma. Exercitar a ação nativa e a
-  retomada se houver troca de sessão ou reinício. Confirmar que uma reexecução reaproveita as
-  dependências sem reinstalá-las. Registrar a fronteira entre a preparação nativa do Docker
-  e a primeira operação de pull do Percival para comprovar que o bundle já estava verificado.
-  Para macOS e Windows, exigir Docker Desktop local do perfil
-  ensaiado. Usar fixtures de CI para recusas e caminhos que elas conseguem reproduzir, mantendo
-  o aceite de Desktop ligado à sessão real do host.
-  [Matriz de referência da IaC](../../../positronic-bean-IaC/docs/plans/02-percival-instalacao-maquina-usuario.md#matriz-de-qualificação-e-acesso)
-- [ ] **Percurso de uso na mesma candidata.** Verificar a procedência antes do preparo do Docker,
-  conferir os seis pins e iniciar gateway e broker. Na rodada pré-publicação, usar os artefatos
-  da candidata verificados por identidade e registrar quais já permitem pull anônimo. Fazer login,
-  usar a WebUI sem provedor de modelo e abrir o launcher quando a candidata fornecer cliente
-  para o alvo. Confirmar Notes e Khan prontos, AgentMail e Deep Research pendentes sem credenciais
-  e a skill disponível.
-  Usar as fixtures dos Planos 18 e 20 para verificar configuração, chamadas seguras, desativação
-  e reativação. No Desktop, confirmar o mapeamento canônico dos binds e o acesso efetivo aos
-  dados e aos arquivos de segredo antes de considerar o perfil apto. Reusar a leitura real
-  do AgentMail nas condições da ficha e registrar validação complementar se o perfil
-  integrado mudar essas condições. A prova do Deep Research usa serviços sintéticos.
-  Reiniciar o daemon ou Desktop, reexecutar o instalador e provar
-  persistência e a desativação mantida após reexecução/upgrade. Exercitar atualização e
-  recuperação na mesma rodada, com a última geração compatível disponível para o alvo.
-  Cobrir também uma alteração isolada de digest MCP para demonstrar a identidade da
-  composição. Reusar essa prova em outros alvos quando ela independer do host e as
-  revisões e o contrato forem os mesmos. No primeiro suporte sem
-  release anterior daquele perfil, usar duas gerações compatíveis identificadas para o ensaio
-  de troca e recuperação. [Runtime do Plano 18](18-2026-12-28-percival-runtime-mcps-incluidos.md#fase-5--qualificar-o-runtime-em-docker-desktop)
-  · [Aceite do Plano 20](20-2026-12-28-percival-skill-configuracao-mcps.md#fase-3--aceite-pelo-fluxo-real-do-cliente)
-- [ ] Após a aprovação B13 da candidata exata e a publicação autorizada por Bill, verificar os
-  assets públicos, a atestação oficial e o pull anônimo dos digests publicados. Exercitar
-  o comando público e reusar a prova da sessão quando a
-  identidade dos bytes e do perfil estiver preservada. Registrar na ficha canônica da IaC os
-  resultados por sistema, versão do SO, shell, arquitetura, dependências, Engine, Compose,
-  versão e backend do Desktop, digests, transcrição redigida e limites observados. Compartilhar
-  a evidência com os Planos 18 e 20. Atualizar README, instruções geradas e tarefa recorrente
-  conforme o estado de cada alvo. [Governança B13](../percival-governance.md#b13-release-authority)
-  · [Ficha da IaC](../../../positronic-bean-IaC/docs/plans/02-percival-instalacao-maquina-usuario.md#aceite-e-registro-por-release)
+</details>
